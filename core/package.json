@@ -1,0 +1,16 @@
+{
+  "name": "securite-scientific-core",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": "./src/index.mjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node tests/contracts.mjs && node tests/repeats.mjs && node tests/coverage.mjs && node tests/assessment.mjs",
+    "criteria": "node tests/criteria.mjs --table",
+    "verify": "node tools/integrity.mjs",
+    "fixtures": "python3 -B tools/generate.py"
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "application": "0057c9a9653a365bbaddd605000859b58de74b13450963816df13780f3ab176c",
+  "chromium": "156.0.8078.129",
+  "errors": [],
+  "cases": [
+    {
+      "matched": 31,
+      "device": "unresolved",
+      "mc": "f24d15acc8d39a45cb256f4cfc181a34b644515bfed678afc8cd5065431a773c",
+      "si": "a817989dae354a723e80b09e53b8368c4d82c444cfe2b8b7fccc20c08863c81d",
+      "window": 500,
+      "repeats": "coincident",
+      "coverage": null
+    },
+    {
+      "matched": 31,
+      "device": "different",
+      "mc": "c8961409bc7acac84691bf5f9625c3944346cafb3b41d88ec69094b59bda67d0",
+      "si": "2caaee453b06be404276346905cac09992ee626edc1feb470dadb9c8a44c16a9",
+      "window": 500,
+      "repeats": "coincident",
+      "coverage": "16478f8573751108e5e8b45a67613290c033e2554b140ec062ae7498394fe96e"
+    },
+    {
+      "matched": 6,
+      "device": "same",
+      "mc": "7dff4589f58a23352f04a23040b7161dd78d1464fabc597effe82b7d1ab8a9d2",
+      "si": "0442f90ff1d4960cc0e63b2b2ecd1a8caf6620b6e8bf8db60fa8ab2fff6ba88c",
+      "window": 500,
+      "repeats": "too-few-changes",
+      "coverage": "16478f8573751108e5e8b45a67613290c033e2554b140ec062ae7498394fe96e"
+    },
+    {
+      "matched": 0,
+      "device": "same",
+      "mc": "615c107140ffba153f49f6e0706cf62197ad33176db805972fbb72efbd076ca0",
+      "si": "ff1fdbe51183b4cbde067a95c8198a00a42c292cb38ab0c7e0209f6ff5eb5282",
+      "window": 100,
+      "repeats": "too-few-changes",
+      "coverage": "16478f8573751108e5e8b45a67613290c033e2554b140ec062ae7498394fe96e"
+    },
+    {
+      "matched": 6,
+      "device": "same",
+      "mc": "7dff4589f58a23352f04a23040b7161dd78d1464fabc597effe82b7d1ab8a9d2",
+      "si": "0442f90ff1d4960cc0e63b2b2ecd1a8caf6620b6e8bf8db60fa8ab2fff6ba88c",
+      "window": 500,
+      "repeats": "too-few-changes",
+      "coverage": "16478f8573751108e5e8b45a67613290c033e2554b140ec062ae7498394fe96e"
+    },
+    {
+      "matched": 6,
+      "device": "unresolved",
+      "mc": "86f9913351ed52e6d9d165efb2dba4bf8bb98bbb352223426de54fbf98146155",
+      "si": "25e345b86bfd20802448e9b22da823d6c79cc0f14ae654b9c9f82a7cecb2df95",
+      "window": 500,
+      "repeats": "too-few-changes",
+      "coverage": null
+    },
+    {
+      "matched": 31,
+      "device": "unresolved",
+      "mc": "f010cc7da5861456bc610d7e311f412038a457a0aef9e682968f1b066f32dbfc",
+      "si": "64b5a647b5dd9236f6119fdc8444658464fd8c7e31da529c8f31486b5dbd1beb",
+      "window": 500,
+      "repeats": "coincident",
+      "coverage": null
+    },
+    {
+      "matched": 119,
+      "device": "unresolved",
+      "mc": "6d50cd73b377d4c954023489724249a7cb3461961b6c2eac768ab3288655af65",
+      "si": "b6b5cdb86d3b80ea78733a4e902fe95eb03ef15221f59de0398e0be8d7467e10",
+      "window": 500,
+      "repeats": "sustained",
+      "coverage": null,
+      "input": "808469167bdc67bf22a16f5ea56346b7e93a2c3f378aed219db99681a0a16223"
+    }
+  ]
+}

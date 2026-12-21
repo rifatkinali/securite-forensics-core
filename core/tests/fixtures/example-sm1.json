@@ -1,0 +1,74 @@
+{
+  "schema": "SECURITE-SM1/1",
+  "vessel": "LAB-01",
+  "revision": "1",
+  "validFrom": "2026-01-01T12:00:00Z",
+  "validUntil": "2026-01-01T12:01:00Z",
+  "basis": "Synthetic wiring plan for example-mc1.txt only",
+  "devices": [
+    {
+      "id": "GYRO-A",
+      "label": "Port gyro"
+    },
+    {
+      "id": "GYRO-B",
+      "label": "Starboard gyro"
+    },
+    {
+      "id": "GNSS-1",
+      "label": "Position receiver"
+    }
+  ],
+  "multiplexers": [
+    {
+      "id": "MUX-1",
+      "label": "Navigation multiplexer"
+    }
+  ],
+  "rules": [
+    {
+      "id": "R1",
+      "header": "HEHDT",
+      "layout": "ISO Z + port",
+      "origin": {
+        "object": "Heading-A",
+        "port": "COM1"
+      },
+      "device": "GYRO-A",
+      "multiplexer": null
+    },
+    {
+      "id": "R2",
+      "header": "GPRMC",
+      "layout": "ISO Z + port",
+      "origin": {
+        "object": "GNSS-A",
+        "port": "COM3"
+      },
+      "device": "GNSS-1",
+      "multiplexer": "MUX-1"
+    },
+    {
+      "id": "R3",
+      "header": "HEHDT",
+      "layout": "ISO Z + port",
+      "origin": {
+        "object": "Heading-B",
+        "port": "COM2"
+      },
+      "device": "GYRO-B",
+      "multiplexer": null
+    },
+    {
+      "id": "R4",
+      "header": "GNRMC",
+      "layout": "ISO Z + port",
+      "origin": {
+        "object": "GNSS-B",
+        "port": "COM4"
+      },
+      "device": "GNSS-1",
+      "multiplexer": "MUX-1"
+    }
+  ]
+}

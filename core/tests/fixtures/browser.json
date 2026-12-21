@@ -1,0 +1,57 @@
+{
+  "chromium": "151.0.7922.34",
+  "external": [],
+  "errors": [],
+  "blobWorker": true,
+  "cases": [
+    {
+      "matched": 31,
+      "device": "unresolved",
+      "mc": "f24d15acc8d39a45cb256f4cfc181a34b644515bfed678afc8cd5065431a773c",
+      "si": "fcf0e33b6f1a26b9d0972619276acb8076c3cf35169d9464ae6f8b36b0e44d5f",
+      "window": 500
+    },
+    {
+      "matched": 31,
+      "device": "different",
+      "mc": "c8961409bc7acac84691bf5f9625c3944346cafb3b41d88ec69094b59bda67d0",
+      "si": "75a5b0e9a4f3c376a70e7d2bdbc6c8e18dba4a1745f225a5fb93dd446f19c17c",
+      "window": 500
+    },
+    {
+      "matched": 6,
+      "device": "same",
+      "mc": "7dff4589f58a23352f04a23040b7161dd78d1464fabc597effe82b7d1ab8a9d2",
+      "si": "3a43152a0f461563b19437d8ef5e97e2bb9fa524500505d3d9523cbe2d8158a8",
+      "window": 500
+    },
+    {
+      "matched": 0,
+      "device": "same",
+      "mc": "615c107140ffba153f49f6e0706cf62197ad33176db805972fbb72efbd076ca0",
+      "si": "513934e85106a5706962bc2708b270b88b8a07d9f81a80774ce4a09f68a4f35d",
+      "window": 100
+    },
+    {
+      "matched": 6,
+      "device": "same",
+      "mc": "7dff4589f58a23352f04a23040b7161dd78d1464fabc597effe82b7d1ab8a9d2",
+      "si": "3a43152a0f461563b19437d8ef5e97e2bb9fa524500505d3d9523cbe2d8158a8",
+      "window": 500
+    },
+    {
+      "matched": 6,
+      "device": "unresolved",
+      "mc": "86f9913351ed52e6d9d165efb2dba4bf8bb98bbb352223426de54fbf98146155",
+      "si": "e9a38566567d05403257f416da2a15607ea9fe328ceb772cbf943cd38b7e5f20",
+      "window": 500
+    },
+    {
+      "matched": 31,
+      "device": "unresolved",
+      "mc": "f010cc7da5861456bc610d7e311f412038a457a0aef9e682968f1b066f32dbfc",
+      "si": "ce882a5799cb088fe47061732dc3ed5a5c46406d4b9abff3c3b985e5b5bd3588",
+      "window": 500
+    }
+  ]
+}

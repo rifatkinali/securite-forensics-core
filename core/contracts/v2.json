@@ -1,0 +1,261 @@
+{
+  "version": "2.0.0",
+  "reference": "0.9.23-lab",
+  "schemas": {
+    "report": "SECURITE-MC1/1",
+    "mapping": [
+      "SECURITE-SM1-RESULT/1",
+      "SECURITE-SM1-RESULT/2"
+    ],
+    "assessment": "SECURITE-SI1/2",
+    "timing": "TU1",
+    "mapCoverage": "SECURITE-SM1-COVERAGE/1"
+  },
+  "keys": {
+    "exports": [
+      "analyzeSession",
+      "analyzeTiming",
+      "assessEvidence",
+      "auxiliary",
+      "channelPcap",
+      "channelScan",
+      "compareDeclarations",
+      "compareDecode",
+      "comparePairs",
+      "compareReport",
+      "compareSession",
+      "compareView",
+      "contractVersion",
+      "coverageReport",
+      "decodeSentence",
+      "eligibility",
+      "envelope",
+      "independenceAssessment",
+      "independenceObservations",
+      "matchingLimitNs",
+      "parseRmc",
+      "repeatAssessment",
+      "repeatObservations",
+      "sourceCoverage",
+      "sourceMapping",
+      "steeringReview",
+      "topologyEvidence",
+      "topologyIndex",
+      "topologyRoutes",
+      "tuAnchors",
+      "tuInterval",
+      "tuReport"
+    ],
+    "result": [
+      "view",
+      "paths",
+      "mapped",
+      "coverage",
+      "report",
+      "assessment",
+      "mc1",
+      "si1",
+      "mapCoverage"
+    ],
+    "artifact": [
+      "bytes",
+      "sha256"
+    ],
+    "view": [
+      "groups",
+      "summary"
+    ],
+    "sample": [
+      "t",
+      "ref",
+      "origin",
+      "layout",
+      "header",
+      "kind",
+      "body",
+      "v",
+      "reason",
+      "seg"
+    ],
+    "report": [
+      "schema",
+      "build",
+      "fixture",
+      "clock",
+      "files",
+      "counts",
+      "headers",
+      "segments",
+      "gaps",
+      "excluded",
+      "timeOrder",
+      "offsets",
+      "scope",
+      "grouping",
+      "pooled",
+      "series",
+      "comparison"
+    ],
+    "pair": [
+      "left",
+      "right",
+      "deltaNs",
+      "distance",
+      "identical"
+    ],
+    "location": [
+      "file",
+      "packet",
+      "line",
+      "range",
+      "sentence",
+      "tNs",
+      "seg",
+      "flow"
+    ],
+    "assessment": [
+      "schema",
+      "build",
+      "fixture",
+      "pooled",
+      "series",
+      "mapSha256",
+      "observations",
+      "declarations",
+      "assessment",
+      "repeats",
+      "reference"
+    ],
+    "comparison": [
+      "series",
+      "windowMs",
+      "gapThresholdNs",
+      "method",
+      "left",
+      "right",
+      "matched",
+      "identical",
+      "unit",
+      "distance",
+      "deltaMs",
+      "unmatchedLeft",
+      "unmatchedRight",
+      "pairs"
+    ],
+    "observations": [
+      "series",
+      "windowMs",
+      "matched",
+      "identical",
+      "comparableFields",
+      "samePathPairs",
+      "samePacketPairs",
+      "sharedPaths",
+      "paths",
+      "sharedFlows",
+      "sameFlowPairs",
+      "distinctIdenticalBodies",
+      "longestRun",
+      "examples"
+    ],
+    "mapping": [
+      "schema",
+      "sha256",
+      "confirmedVessel",
+      "declaration",
+      "series",
+      "scope"
+    ],
+    "timing": [
+      "format",
+      "version",
+      "parameters",
+      "source",
+      "analysis",
+      "correctionApplied",
+      "physicalDelayMs",
+      "cause"
+    ],
+    "declarations": [
+      "sides",
+      "device",
+      "multiplexer",
+      "receiver"
+    ],
+    "verdict": [
+      "independence",
+      "recording",
+      "fields",
+      "reasons",
+      "scope",
+      "repeats",
+      "repeatReading",
+      "contradictsMap"
+    ],
+    "repeats": [
+      "searchMs",
+      "comparableFields",
+      "complete",
+      "tested",
+      "testedSeries",
+      "valueChanges",
+      "lag",
+      "same",
+      "different",
+      "unaligned",
+      "distinctStrings",
+      "changes",
+      "examples",
+      "criteria"
+    ],
+    "mapCoverage": [
+      "schema",
+      "build",
+      "fixture",
+      "mapSha256",
+      "vessel",
+      "revision",
+      "validFrom",
+      "validUntil",
+      "files",
+      "declared",
+      "observed",
+      "missing",
+      "rules",
+      "scope"
+    ]
+  },
+  "units": {
+    "t": "epoch ns bigint",
+    "tNs": "epoch ns decimal string",
+    "deltaNs": "absolute ns decimal string",
+    "windowMs": [
+      1,
+      5000
+    ],
+    "maxGapMs": [
+      1,
+      60000
+    ],
+    "errorMs": [
+      0,
+      600000
+    ],
+    "gapThresholdNs": "10000000000",
+    "position": "latitude, longitude degrees",
+    "distance": [
+      "deg",
+      "m"
+    ],
+    "searchMs": 5000,
+    "lagMs": "signed, arrival in B minus arrival in A"
+  },
+  "index": {
+    "series": 1,
+    "pair": 1,
+    "file": 1,
+    "line": 1,
+    "packet": 1,
+    "byteRange": "zero-based half-open"
+  }
+}

@@ -1,0 +1,21 @@
+# Preparing a change
+
+The project does not currently seek external code contributions. Problem reports are useful when they can be reproduced with synthetic data. The repository is available under the [Apache License 2.0](LICENSE).
+
+## Review boundaries
+
+- Keep documentation under `docs/` and worked scripts under `examples/`. Use the root README as the entry point. Resolve links relative to the current document.
+- Preserve `core/` as a complete snapshot. A scientific change needs a separate review, an explanation of the behavioural change and comparisons against the original expectations.
+- Describe changed units, accepted inputs, time semantics or wire fields explicitly. Follow the [contract versioning rules](core/contracts/README.md).
+- Keep generated exports, personal declarations, conversations, incident data and source archives outside the tree. Use only the supplied synthetic material for demonstrations.
+
+## Local review checklist
+
+1. Explain the question, expected observation and limits of the interpretation.
+2. Run the [reproduction checks](docs/REPRODUCTION.md) from a clean copy and record the runtime versions.
+3. Confirm that the example output agrees with the text and that all relative links resolve.
+4. Record the origin of any proposed new material and any AI assistance. Flag unknown permissions for separate review.
+
+## Development disclosure
+
+Development involved ChatGPT, OpenAI Codex and Claude for coding assistance. Codex assisted with modularisation, packaging and this documentation. The 0.9.23 repeat search, map coverage, their tests and the related text were written with Claude. Tool use is documented at project level. The available history does not establish which tool contributed to every line. The repository includes synthetic fixtures and frozen regression expectations. Historic third-party datasets are not included.

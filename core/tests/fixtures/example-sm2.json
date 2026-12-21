@@ -1,0 +1,92 @@
+{
+  "schema": "SECURITE-SM1/2",
+  "vessel": "LAB-01",
+  "revision": "2",
+  "validFrom": "2026-01-01T12:00:00Z",
+  "validUntil": "2026-01-01T12:01:00Z",
+  "basis": "Synthetic bridge wiring · LAB-01 · plan 2",
+  "devices": [
+    {
+      "id": "GYRO-A",
+      "label": "Port gyro"
+    },
+    {
+      "id": "GYRO-B",
+      "label": "Starboard gyro"
+    },
+    {
+      "id": "GNSS-1",
+      "label": "Position receiver"
+    }
+  ],
+  "multiplexers": [
+    {
+      "id": "MUX-1",
+      "label": "Navigation multiplexer"
+    }
+  ],
+  "rules": [
+    {
+      "id": "R1",
+      "header": "HEHDT",
+      "layout": "ISO Z + port",
+      "origin": {
+        "object": "Heading-A",
+        "port": "COM1"
+      },
+      "device": "GYRO-A",
+      "multiplexer": "MUX-1",
+      "receiver": "ECDIS-1"
+    },
+    {
+      "id": "R2",
+      "header": "GPRMC",
+      "layout": "ISO Z + port",
+      "origin": {
+        "object": "GNSS-A",
+        "port": "COM3"
+      },
+      "device": "GNSS-1",
+      "multiplexer": "MUX-1",
+      "receiver": "ECDIS-1"
+    },
+    {
+      "id": "R3",
+      "header": "HEHDT",
+      "layout": "ISO Z + port",
+      "origin": {
+        "object": "Heading-B",
+        "port": "COM2"
+      },
+      "device": "GYRO-B",
+      "multiplexer": null,
+      "receiver": "RADAR-1"
+    },
+    {
+      "id": "R4",
+      "header": "GNRMC",
+      "layout": "ISO Z + port",
+      "origin": {
+        "object": "GNSS-B",
+        "port": "COM4"
+      },
+      "device": "GNSS-1",
+      "multiplexer": "MUX-1",
+      "receiver": "VDR-1"
+    }
+  ],
+  "receivers": [
+    {
+      "id": "ECDIS-1",
+      "label": "Chart display"
+    },
+    {
+      "id": "VDR-1",
+      "label": "Voyage recorder"
+    },
+    {
+      "id": "RADAR-1",
+      "label": "Radar display"
+    }
+  ]
+}

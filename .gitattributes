@@ -1,0 +1,2 @@
+* text=auto eol=lf
+core/tests/fixtures/** -text
