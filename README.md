@@ -1,27 +1,62 @@
 # SECURITE Forensics
 
-**Offline analysis of recorded marine navigation data**
+**Cyber inspection of ship recordings after an incident**
 
-Several devices on a ship's bridge show the heading and the position. When two of them agree, it looks like a confirmation. It may not be one, because a device can simply pass on what it received from the other.
+An engine stops or the steering fails, and it looks like a fault. Was it one, or did a command come over the network? The answer is often lost, because parts are replaced and computers restarted before anyone looks at the recordings.
 
-SECURITE Forensics reads the recordings of such devices after the event. It helps an investigator to find values that one device only repeats from another, and leads every result back to the recorded line or packet. It is meant for research, teaching and technical investigation. It supports an expert and gives no verdict by itself.
+SECURITE Forensics reads these recordings after the event: captures of the ship network, logs of the bridge and one export of voyage data recorders. It shows the traces that fit an intrusion and those that fit a fault or work on board, each with its line or packet. **It does not detect attacks and gives no verdict.** It shows an owner, a surveyor or an investigator what the recordings hold and where a specialist should look.
+
+![A report on a synthetic capture. A computer that is not on the list of the ship stops the propulsion.](docs/figures/network.png)
+
+*A synthetic case. A computer that is not on the list of the ship sets the propulsion from 1 to 0, and the shaft slows down at about the same time. Run `node examples/network.mjs --stranger` to print this page.*
+
+**Version 0.9.23-lab · API contract 2.0.0 · [Apache License 2.0](LICENSE)**
+
+[Examples](examples/README.md) · [Methods](docs/METHODS.md) · [Glossary](docs/GLOSSARY.md) · [Limitations](docs/LIMITATIONS.md) · [API contract](core/contracts/README.md) · [Reproduction](docs/REPRODUCTION.md)
+
+## What it can show
+
+| Question | What it needs |
+|---|---|
+| Did a command come over the network before the event, and [from which computer](docs/NETWORK.md)? | A capture of the control network with Modbus TCP |
+| Was this computer [allowed to give commands](docs/NETWORK.md#the-list-of-the-ship), and was service work noted? | The capture and a list that the ship fills in |
+| Did the engine or the rudder change [after a command, after an order or without either](docs/NETWORK.md#one-time-line)? | The capture and a log of the bridge |
+| Did several devices fall silent at once, as in a loss of power? | A capture or a log |
+| What did the rudder, the engine, the alarms, the heading and the speed do in the [minutes around the event](docs/REPORT.md#what-changed)? | A log of the bridge or a capture of its network |
+| How wrong was the [clock of the recorder](docs/REPORT.md#the-clock)? | The same |
+| Do two devices agree because one [only repeats the other](docs/RELAY.md)? | The same |
+
+**The first three need a capture that was running before the event.** Most ships may not have one, and a voyage data recorder does not hold this traffic. An intruder who sends a usual command from the usual computer looks like the crew. A command from a local panel or a program inside the device does not pass the network and is not seen. [What it cannot tell](docs/NETWORK.md#what-it-cannot-tell) lists the rest.
+
+## Look at a recording
+
+No installation is needed. Open [docs/index.html](docs/index.html) on GitHub, choose *Download raw file* and open the saved file in a browser. Drop the recordings on it and enter the time of the event. The recordings stay on your computer. The page reads network captures, text logs and one [export of voyage data recorders](docs/IMPORT.md#voyage-data-recorders). It also has two synthetic recordings to try.
+
+Work on a copy. Keep the original recording, the control device and the computers as they are until a specialist has copied them.
+
+If you use an AI assistant that can run commands, let it read [AGENTS.md](AGENTS.md) first. It explains which command fits which recording and what the results do not show.
+
+## What was tested
+
+| Part | Tested with | Not tested |
+|---|---|---|
+| Reading of control commands | 551,790 commands in 100 published laboratory captures, all counts equal to Wireshark | A capture from a ship |
+| Marks for unusual commands | Normal laboratory recordings: no mark at 24 moments of one long recording. A published attack that floods and cuts connections, but it was seen while the rules were made | A real capture in which an intruder gives a command. This case is synthetic |
+| List of the ship and common time line | Synthetic recordings | Recordings of a real event |
+| Navigation messages | [Published recordings](docs/FIELD_CHECKS.md) of five research vessels and a short log of a merchant ship. 12.5 million pairs equal to a separate program | A recording of a real accident |
+| Export of a voyage data recorder | Synthetic files | A real export |
+
+The totals and the errors that were found are in [the network report](docs/NETWORK.md#how-it-was-checked), [the field checks](docs/FIELD_CHECKS.md) and [the search for repeats](docs/RELAY.md#how-it-was-checked). This is research software. These checks do not measure how well it tells an intrusion from a fault.
+
+## Agreement is not confirmation
+
+Several devices on the bridge show the heading and the position. When two of them agree, it looks like a confirmation. It may not be one, because a device can simply pass on what it received from the other. This matters when a wrong value is suspected, and the tool searches for such repeats.
 
 ![Two charts of synthetic headings. Every INS value lies on the line of gyro 1. The values of gyro 2 scatter around it.](docs/figures/relay.svg)
 
 *To the eye both devices follow gyro 1. Only gyro 2 is a second measurement. Run `node examples/relay.mjs` to repeat this with synthetic records. On short records with coarse values, separate instruments can also look like copies. The [error rates](docs/RELAY.md#how-it-was-checked) are measured on ship recordings.*
 
-**Version 0.9.23-lab · API contract 2.0.0 · [Apache License 2.0](LICENSE)**  
-This is research software. This version has been checked with synthetic records and with [published recordings](docs/FIELD_CHECKS.md) from five research vessels and with a short log of a merchant ship. Its calculations matched a separate program on 12.5 million pairs. That is not a measure of how well it finds faults or attacks.
-
-[Examples](examples/README.md) · [Methods](docs/METHODS.md) · [Glossary](docs/GLOSSARY.md) · [Limitations](docs/LIMITATIONS.md) · [API contract](core/contracts/README.md) · [Reproduction](docs/REPRODUCTION.md)
-
-## See what a recording holds
-
-No installation is needed. Open [docs/index.html](docs/index.html) on GitHub, choose *Download raw file* and open the saved file in a browser. Drop the recording on it. A [one-page report](docs/REPORT.md) lists the devices, the interruptions, the largest differences, the repeats and the error of the recorder clock. Give the time of an event, and it shows what the rudder, the engine, the alarms, the heading and the speed did in the [minutes around it](docs/REPORT.md#what-changed). The recording stays on your computer. From a capture of the control network it lists the [commands given before the event](docs/NETWORK.md) and the computers that sent them. With the log of the bridge it puts the commands and the changes of the engine and the rudder on [one time line](docs/NETWORK.md#one-time-line), and with a [list of the ship](docs/NETWORK.md#the-list-of-the-ship) it tells which computers may give commands. This helps when a stop looks like a fault and an intrusion cannot be excluded. The page reads network captures, text logs and one [export of voyage data recorders](docs/IMPORT.md#voyage-data-recorders).
-
-If you use an AI assistant that can run commands, let it read [AGENTS.md](AGENTS.md) first. It explains which command fits which recording and what the results do not show.
-
-## Try a comparison
+## Try it on the command line
 
 The package requires Node.js 22 or later. This version was tested with Node.js 22.24.0 and 24.16.0. Run these commands from the repository root. The examples use bundled synthetic records and require no package installation, network connection or vessel data.
 
@@ -45,10 +80,10 @@ To use your own logger files or network captures, [prepare them](docs/IMPORT.md)
 
 | Question | Run from the repository root | What to inspect |
 |---|---|---|
+| Did a command come over the network before a stop? | `node examples/network.mjs` | An unknown computer, the usual computer and a loss of power, shown by commands, the list of the ship and silent devices |
+| What does a recording hold? | `node examples/report.mjs` | An interruption, two diverging GPS receivers and a repeated heading |
 | Which arrivals can be paired? | `node examples/compare.mjs` | Counts at two windows and the device declaration |
 | Does one feed repeat the other with a delay? | `node examples/repeats.mjs` | Lag, matching value changes and the paired count that misses them |
-| What does a recording hold? | `node examples/report.mjs` | An interruption, two diverging GPS receivers and a repeated heading |
-| Did a command come over the network before a stop? | `node examples/network.mjs` | An unknown computer, the usual computer and a loss of power, told apart by commands and silent devices |
 | Does an INS only repeat the gyro in another sentence type? | `node examples/relay.mjs` | Matching value changes of a copy and of a separate gyro |
 | Where do recorded positions diverge? | `node examples/packets.mjs` | Packet references and distances before and after a synthetic offset |
 | Can a single offset explain two clocks? | `node examples/anchors.mjs` | Compatibility under three uncertainty assumptions |
@@ -60,7 +95,7 @@ To use your own logger files or network captures, [prepare them](docs/IMPORT.md)
 |---|---|
 | [examples/](examples/README.md) | Executable walkthroughs with assertions and expected results |
 | [docs/](docs/METHODS.md) | Scientific methods, interpretation limits and reproducibility |
-| [tools/](docs/IMPORT.md) | Import of three ship logger formats, of network captures and of one voyage data recorder export, with an index back to the original bytes. A [search for repeated headings](docs/RELAY.md) across HDT and THS, a [one-page report](docs/REPORT.md) and a report on [control commands](docs/NETWORK.md) in a network capture |
+| [tools/](docs/IMPORT.md) | The report on [control commands](docs/NETWORK.md) with the list of the ship and the common time line, the [one-page report](docs/REPORT.md) of the bridge and the [search for repeated headings](docs/RELAY.md). Import of three ship logger formats, of network captures and of one voyage data recorder export, with an index back to the original bytes |
 | [web/](docs/REPORT.md#in-the-browser) | Source of the page in `docs/index.html`, which runs the core and the tools in a browser |
 | [validation/](docs/FIELD_CHECKS.md) | Scripts and results for the checks on published ship recordings |
 | [core/src/](core/src/index.mjs) | ES module entry point for `analyzeSession` and `analyzeTiming` |
