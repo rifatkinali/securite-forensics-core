@@ -9,8 +9,14 @@ const ROOT = realpathSync(join(dirname(fileURLToPath(import.meta.url)), '..'));
 const LIMITS = { sentences: 99000, lines: 240000, bytes: 31 * 1024 * 1024 };
 const LENGTHS = [1440, 720, 480, 360, 240, 180, 120, 60, 30, 10, 5, 1];                       // minutes
 
-export const DEFAULT_TYPES = ['GGA', 'RMC', 'HDT', 'THS'];
+export const COMPARED = ['GGA', 'RMC', 'HDT', 'THS'];                                      // the types that the core compares
+export const EVENT_TYPES = ['RSA', 'ROR', 'HTD', 'ETL', 'RPM', 'PRC', 'TRC', 'TRD', 'ALR', 'ALF'];   // read by events.mjs
+export const DEFAULT_TYPES = [...COMPARED, ...EVENT_TYPES];
 export const add = (map, key, n = 1) => map.set(key, (map.get(key) ?? 0) + n);
+
+// Only these sentences count towards the limit of the core for comparisons.
+const COUNTED = new RegExp('\\$[A-Z]{2}(?:' + COMPARED.join('|') + '),', 'g');
+export const compared = text => text.match(COUNTED)?.length ?? 0;
 
 export function typePattern(types, flags = '') {
   if (!types.length || types.some(t => !/^([A-Z]{2})?[A-Z]{3}$/.test(t))) throw Error('Types are three letters, or five with the talker.');

@@ -36,6 +36,8 @@ node tools/report.mjs --out=../result/report.html OUT/2024-02-11T0000.log
 node tools/report.mjs --json OUT/2024-02-11T0000.log > ../result/report.json
 ~~~
 
+If the person names the time of the event, add `--at=2024-02-11T03:25:00+03:00` to both commands. The time is recorder time, with `Z` or the offset of the ship. The page then starts with the minutes around it.
+
 Give the person the HTML file. Use the JSON for your own work. [docs/REPORT.md](docs/REPORT.md) explains every part.
 
 ### Read the JSON
@@ -44,6 +46,7 @@ Give the person the HTML file. Use the JSON for your own work. [docs/REPORT.md](
 - `series` lists the senders with an `id`. All other parts use this `id`.
 - `silences` are interruptions. `pairs` are comparisons, with the largest difference and its place in `at`. `bins` divides the whole recording into 60 equal parts and holds the largest difference in each, so it shows when a difference began.
 - `time` is the check of the recorder clock. `offset` is recorder minus UTC in seconds. If `varies` is true, one number is not enough. Then use `start` and `end` of each sender and the list `jumps`.
+- `changes.list` holds the changes of rudder, steering, engine, alarms, heading and speed with the message before and after. `changes.quantities` explains each `id`. `answer.seconds` is the time to the first reaction to an order, and `null` means none within 30 s. `moment.state` is what every sender last said before the time in `--at`.
 - `groups` are headings that are most likely one measurement and its repeats.
 - `rejected` counts messages without a usable value and gives only the first place of each kind.
 
@@ -51,13 +54,13 @@ Give the person the HTML file. Use the JSON for your own work. [docs/REPORT.md](
 
 - To see when something began, search the log around the time from `bins`. Do not stop at the largest value.
 - A line number in the report belongs to the prepared log. Line N of `X.log` is row N + 1 of `X.index.tsv`, because the first row is a heading. It gives the number of the source file in `import.json`, the line and the byte there. Give the person the original place.
-- The tools compare positions (GGA, RMC) and headings (HDT, THS) only. You may read other messages, such as rudder, engine or AIS, in the original files with your own program. Say then that this is your reading and not a result of the tools.
+- The tools read positions, headings, rudder, steering, engine, thrusters and alarms. You may read other messages, such as AIS, depth or tracked targets, in the original files with your own program. Say then that this is your reading and not a result of the tools.
 
 ### Rules for the answer
 
 1. **Every statement about the recording has a time and a place** (file and line or packet). If you cannot give one, do not make the statement.
 2. **Keep three things apart:** what is recorded, what it may mean, and what is not known.
-3. **Name no cause and no fault.** The recording cannot show that someone attacked, jammed or manipulated a system, or who is to blame. If asked, say so and name what could answer it, such as service reports, other recordings and interviews.
+3. **Name no cause and no fault.** Two events one after the other are not cause and effect. The recording cannot show that someone attacked, jammed or manipulated a system, or who is to blame. If asked, say so and name what could answer it, such as service reports, other recordings and interviews.
 4. **Agreement is not confirmation.** Devices in one group in `groups` count as one.
 5. **“Not found” is not proof** that two devices measured separately. Repeat the warning about short recordings when `weak` is true.
 6. **State the clock error** when you give times for a comparison with another recording. Say whether your times are recorder time or corrected. Correct as: UTC = recorder time − difference. Use the difference that holds at that moment, before or after a jump. The difference contains the delay of the message, often up to a second, so do not promise more accuracy than that.

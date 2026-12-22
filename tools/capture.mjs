@@ -1,10 +1,10 @@
 // Prepare PCAPNG and classic PCAP captures for a session comparison. See docs/IMPORT.md.
-// Usage: node tools/capture.mjs OUTPUT [--types=GGA,RMC,HDT,THS] [--join] [--text] FILE...
+// Usage: node tools/capture.mjs OUTPUT [--types=GGA,HDT,...] [--join] [--text] FILE...
 import { createHash } from 'node:crypto';
 import { closeSync, mkdirSync, openSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { channelPcap } from '../core/src/capture/pcap.mjs';
-import { DEFAULT_TYPES, add, blockLength, blockName, command, outputFolder, typePattern, writeReport } from './shared.mjs';
+import { DEFAULT_TYPES, add, blockLength, blockName, command, compared, outputFolder, typePattern, writeReport } from './shared.mjs';
 
 const SECTION = 0x0a0d0d0a, INTERFACE = 1, OLD_PACKET = 2, SIMPLE = 3, PACKET = 6;
 const CLASSIC = new Map([[0xa1b2c3d4, [false, 1000n]], [0xd4c3b2a1, [true, 1000n]], [0xa1b23c4d, [false, 1n]], [0x4d3cb2a1, [true, 1n]]]);
@@ -155,8 +155,8 @@ function* read(files, wanted, text, note) {
     const hash = createHash('sha256');
     for (const p of packets(file.path, hash, note.blocks(file))) {
       note.packet(file, p);
-      const content = p.data.toString('latin1'), sentences = content.match(wanted)?.length ?? 0;
-      if (!sentences) { note.plain(file); continue; }
+      const content = p.data.toString('latin1'), sentences = compared(content);
+      if (content.search(wanted) < 0) { note.plain(file); continue; }
       const track = `${p.at.link} ${p.at.name || p.at.index}`;
       if (p.ns === null) { note.aside(file, p, 'No time recorded'); continue; }
       if (p.ns < 0n || p.ns >= BILLION << 32n) { note.aside(file, p, 'Time outside 1970 to 2106'); continue; }
@@ -167,7 +167,7 @@ function* read(files, wanted, text, note) {
       if (text && found.binary) note.aside(file, p, 'Sentence with binary bytes left out');
       last.set(track, p.ns);
       const rows = text ? found.lines.map(l => [l.byte, Buffer.from(`${time(p.ns)} ${found.label}: ${l.text}\n`)]) : [[p.byte, Buffer.concat(record(p))]];
-      yield { ...base, rows, data: null, sentences: text ? rows.length : sentences, lines: text ? rows.length : content.split(/[\r\n]/).length };
+      yield { ...base, rows, data: null, sentences: text ? found.lines.reduce((n, l) => n + compared(l.text), 0) : sentences, lines: text ? rows.length : content.split(/[\r\n]/).length };
     }
     note.done(file, hash.digest('hex'));
   }
@@ -296,7 +296,7 @@ export function importCaptures({ output, files, types = DEFAULT_TYPES, join: joi
 }
 
 command(import.meta.url, { types: true, join: false, text: false }, ([output, ...files], options) => {
-  if (!output || !files.length) throw Error('Usage: node tools/capture.mjs OUTPUT [--types=GGA,RMC,HDT,THS] [--join] [--text] FILE...');
+  if (!output || !files.length) throw Error('Usage: node tools/capture.mjs OUTPUT [--types=GGA,HDT,...] [--join] [--text] FILE...');
   const r = importCaptures({ output, files, ...options });
   for (const t of r.interfaces) console.log(`Interface ${t.id}${t.name ? ' ' + JSON.stringify(t.name) : ''}: ${t.packets} packets, ${t.kept} kept${t.first ? `, ${t.first} to ${t.last}` : ''}`);
   console.log(`${r.parts.length} ${r.text ? 'logs' : 'captures'} written`);

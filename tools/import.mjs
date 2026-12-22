@@ -1,9 +1,9 @@
 // Prepare logger files for a session comparison. See docs/IMPORT.md.
-// Usage: node tools/import.mjs OUTPUT [--types=GGA,RMC,HDT,THS] [--zone=+00:00] LABEL=PATH...
+// Usage: node tools/import.mjs OUTPUT [--types=GGA,HDT,...] [--zone=+00:00] LABEL=PATH...
 import { createHash } from 'node:crypto';
 import { closeSync, mkdirSync, openSync, readSync, readdirSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { DEFAULT_TYPES, add, blockLength, blockWriter, command, outputFolder, typePattern, writeReport } from './shared.mjs';
+import { DEFAULT_TYPES, add, blockLength, blockWriter, command, compared, outputFolder, typePattern, writeReport } from './shared.mjs';
 
 const FORMATS = {
   'ISO Z': /^(?<y>\d{4})-(?<m>\d\d)-(?<d>\d\d)T(?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?Z (?<s>.*)$/s,
@@ -149,8 +149,9 @@ export function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null
     source.longestGap = 0;
     for (const x of read(source, wanted, shift, count)) {
       x.file.kept++;
-      const slot = slots.get(x.minute) ?? { sentences: 0, bytes: 0 };
-      slot.sentences++;
+      const slot = slots.get(x.minute) ?? { sentences: 0, lines: 0, bytes: 0 };
+      slot.sentences += compared(x.text);
+      slot.lines++;
       slot.bytes += x.text.length;
       slots.set(x.minute, slot);
       if (x.leap) continue;
@@ -213,7 +214,7 @@ export function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null
 }
 
 command(import.meta.url, { types: true, zone: true }, ([output, ...named], options) => {
-  if (!output || !named.length) throw Error('Usage: node tools/import.mjs OUTPUT [--types=GGA,RMC,HDT,THS] [--zone=+00:00] LABEL=PATH...');
+  if (!output || !named.length) throw Error('Usage: node tools/import.mjs OUTPUT [--types=GGA,HDT,...] [--zone=+00:00] LABEL=PATH...');
   const sources = named.map(n => {
     const at = n.indexOf('=');
     if (at < 1) throw Error('Write each source as LABEL=PATH.');

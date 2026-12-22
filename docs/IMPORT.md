@@ -14,7 +14,7 @@ node tools/import.mjs ../case-01 --types=GGA --zone=+00:00 GPS1=../logs/gps1 GPS
 
 - The first argument is a new or empty folder outside the repository.
 - Each source is a label and a file, or a label and a folder that holds only the files of one device. Files are ordered by their first recorded time.
-- `--types` selects sentence types. Use three letters for any talker or five for one, such as `INGGA`. The default is GGA, RMC, HDT and THS, the types that the core compares.
+- `--types` selects sentence types. Use three letters for any talker or five for one, such as `INGGA`. The default is GGA, RMC, HDT and THS, the types that the core compares, and RSA, ROR, HTD, ETL, RPM, PRC, TRC, TRD, ALR and ALF for the [list of changes](REPORT.md#what-changed).
 - `--zone` states the offset of the logger clock from UTC. It is required when the lines do not state it. Take it from the logger setup or the ship's records. The tool cannot check it.
 
 ### Supported lines

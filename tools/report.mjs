@@ -1,12 +1,14 @@
 // Write a one-page report of what a recording holds. See docs/REPORT.md.
 // Usage: node tools/report.mjs --out=REPORT.html FILE...   or   node tools/report.mjs --json FILE...
+// Add --at=2026-03-14T22:16:00Z to show the minutes around a moment of recorder time.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { analyzeSession } from '../core/src/index.mjs';
 import { clockCheck } from './clock.mjs';
+import { findChanges, readLog, readMoment, stateAt } from './events.mjs';
 import { findRelays } from './relay.mjs';
 import { render } from './report-page.mjs';
-import { command, outside } from './shared.mjs';
+import { COMPARED, EVENT_TYPES, command, outside } from './shared.mjs';
 
 export const RULES = {
   windowMs: 500,          // two arrivals up to this far apart are compared
@@ -19,7 +21,7 @@ export const RULES = {
 const REPEATS = { sustained: 'repeats', partial: 'partial', none: 'not-found', coincident: 'not-found', 'too-few-changes': 'too-few-changes' };
 
 // All results of the page as plain data. Times are nanoseconds since 1970 as text.
-export async function inspect(files) {
+export async function inspect(files, { at = null } = {}) {
   const { view } = await analyzeSession({ files }), { summary, groups } = view;
   const times = summary.files.filter(f => f.firstNs !== null).flatMap(f => [BigInt(f.firstNs), BigInt(f.lastNs)]);
   const start = times.reduce((a, b) => (b < a ? b : a), times[0] ?? 0n), end = times.reduce((a, b) => (b > a ? b : a), start);
@@ -92,22 +94,24 @@ export async function inspect(files) {
     for (const g of touched) linked.splice(linked.indexOf(g), 1);
     linked.push({ kind: p.kind, ids: new Set([p.left, p.right, ...touched.flatMap(g => [...g.ids])]) });
   }
+  const log = readLog(files, groups), known = new RegExp(`^(?!P)[A-Z]{2}(${[...COMPARED, ...EVENT_TYPES].join('|')})$`);
   return {
     format: 'SECURITE-REPORT/1', rules: RULES, clock: summary.clock,
     files: summary.files.map(({ name, sha256, bytes }) => ({ name, sha256, bytes })),
     start: String(start), end: String(end), seconds: span / 1e9, series, silences, pairs, time: clockCheck(groups),
+    changes: findChanges(log), moment: at === null ? null : stateAt(log, at, start, end),
     groups: linked.map(g => ({ kind: g.kind, ids: [...g.ids].sort((x, y) => x - y) })),
     weak: relays.notes.some(n => n.includes('shorter')),
     rejected: summary.excluded.map(({ reason, count, first }) => ({ reason, count, header: first.header, first })),
     unread: summary.counts.reviewLines,
-    others: Object.entries(summary.headers).map(([h, n]) => [h.replace(/^\w+:/, ''), n]).filter(([h]) => !/^(?!P)[A-Z]{2}(RMC|GGA|HDT|THS)$/.test(h)).sort((x, y) => y[1] - x[1])
+    others: Object.entries(summary.headers).map(([h, n]) => [h.replace(/^\w+:/, ''), n]).filter(([h]) => !known.test(h)).sort((x, y) => y[1] - x[1])
   };
 }
 
-await command(import.meta.url, { out: true, json: false }, (paths, { out, json }) => {
-  if (!paths.length || !out === !json) throw Error('Usage: node tools/report.mjs --out=REPORT.html FILE...');
+await command(import.meta.url, { out: true, json: false, at: true }, (paths, { out, json, at }) => {
+  if (!paths.length || !out === !json) throw Error('Usage: node tools/report.mjs --out=REPORT.html [--at=2026-03-14T22:16:00Z] FILE...');
   const target = json ? null : outside(out);
-  inspect(paths.map(p => ({ name: basename(p), bytes: readFileSync(p) }))).then(data => {
+  inspect(paths.map(p => ({ name: basename(p), bytes: readFileSync(p) })), { at: at ? readMoment(at) : null }).then(data => {
     if (json) return console.log(JSON.stringify(data, null, 1));
     writeFileSync(target, render(data), { flag: 'wx' });
     console.log('Written: ' + target);

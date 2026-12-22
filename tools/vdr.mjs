@@ -1,9 +1,9 @@
 // Prepare the export of a voyage data recorder for a session comparison. See docs/IMPORT.md.
-// Usage: node tools/vdr.mjs OUTPUT [--types=GGA,RMC,HDT,THS] FOLDER
+// Usage: node tools/vdr.mjs OUTPUT [--types=GGA,HDT,...] FOLDER
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_TYPES, add, blockLength, blockWriter, command, outputFolder, typePattern, writeReport } from './shared.mjs';
+import { DEFAULT_TYPES, add, blockLength, blockWriter, command, compared, outputFolder, typePattern, writeReport } from './shared.mjs';
 
 // The files that are read. Sound, pictures and all other files of the recorder stay closed.
 export const NEEDED = /^(?:Track(?:Info)?\.txt|VdrCheck(?:List|File)\.dat|(?:serial|configure)\.\d+\.\d+)$/;
@@ -151,8 +151,9 @@ export function importVdr({ output, folder, types = DEFAULT_TYPES }) {
     aside({ file, line, byte, text }, reason) { add(file.aside, reason); asides.push([file.id, line, byte, reason, visible(text)].join('\t')); }
   };
   for (const x of read(folder, blocks, wanted, dayFirst, devices, count)) {
-    const slot = slots.get(x.minute) ?? { sentences: 0, bytes: 0 }, source = sources.get(x.label), time = x.text.slice(0, 24);
-    slot.sentences++;
+    const slot = slots.get(x.minute) ?? { sentences: 0, lines: 0, bytes: 0 }, source = sources.get(x.label), time = x.text.slice(0, 24);
+    slot.sentences += compared(x.text);
+    slot.lines++;
     slot.bytes += x.text.length;
     slots.set(x.minute, slot);
     x.file.kept++;
@@ -196,7 +197,7 @@ export function importVdr({ output, folder, types = DEFAULT_TYPES }) {
 }
 
 command(import.meta.url, { types: true }, ([output, folder, ...more], options) => {
-  if (!output || !folder || more.length) throw Error('Usage: node tools/vdr.mjs OUTPUT [--types=GGA,RMC,HDT,THS] FOLDER');
+  if (!output || !folder || more.length) throw Error('Usage: node tools/vdr.mjs OUTPUT [--types=GGA,HDT,...] FOLDER');
   const r = importVdr({ output, folder, ...options });
   for (const s of r.sources) console.log(`${s.label}: ${s.kept} sentences${s.first ? `, ${s.first} to ${s.last}` : ''}`);
   console.log(`${r.blocks.length} logs of up to ${r.blockMinutes} minutes`);
