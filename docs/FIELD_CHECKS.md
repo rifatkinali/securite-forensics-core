@@ -1,8 +1,8 @@
 # Checks on ship recordings
 
-The unmodified core was run on published recordings from five research vessels on six cruises and on AIS traffic received at a river station. A separate Python program repeated each calculation from the original files. The two agreed on every pair and every AIS position report. Two later checks cover receivers during real jamming and spoofing tests on land and the clock offsets on the ships.
+The unmodified core was run on published recordings from five research vessels on six cruises and on AIS traffic received at a river station. A separate Python program repeated each calculation from the original files. The two agreed on every pair and every AIS position report. Two later checks cover receivers during real jamming and spoofing tests on land and the clock offsets on the ships. A third adds known errors to the ship recordings and counts which ones the exported figures show.
 
-This shows that the core reads these recordings and computes what the [methods](METHODS.md) describe. It does not show which sensor was right. The ship recordings contain no known attack or fault label, so detection rates cannot be derived from them.
+This shows that the core reads these recordings and computes what the [methods](METHODS.md) describe. It does not show which sensor was right. The ship recordings contain no known attack or fault label, so detection rates cannot be derived from them as they are.
 
 ## Recordings
 
@@ -104,6 +104,46 @@ TU1 was run on 84 sessions, one per position feed and day of the six cruises. An
 
 The [result file](../validation/clock-results.json) lists every day.
 
+## Known errors added to ship recordings
+
+This check asks which errors the exported figures would show, and from what size. Known errors were added to real recordings, so the result is semi-synthetic. It covers the 12 pairs of different devices that send the same sentence type.
+
+For each pair, 30 windows of 10 minutes from the first half of the voyage set the normal range. Another 30 from the second half were then tested, first untouched and then with each error on one of the two series. A window is flagged when any of these leaves the range:
+
+- the median or maximum difference, or the median time difference
+- the number of pairs, if it falls below the lowest normal value
+- the repeat reading, if it is `sustained` or `partial`
+
+The core has no such alarm. This rule belongs to the check. The rule, the error sizes and the windows were fixed before the first run and were not changed afterwards.
+
+The table gives the smallest tested size from which at least 95% of the windows were flagged, at that size and every larger one. "None" means that no tested size reached this. The largest tested sizes were 200 m or 10° for an offset, 500 m or 10° for a drift over the window, 300 s for a freeze, 5 s for a delay and 60% for loss.
+
+| Cruise | Series | Untouched windows flagged, of 30 | Offset | Drift | Freeze | Delay | Loss |
+|---|---|---|---|---|---|---|---|
+| AR86-01 | Position: DPS112, C-Nav | 7 | 10 m | 10 m | 30 s | 2 s | 60% |
+| AR86-02 | Position: DPS112, C-Nav | 0 | 50 m | 20 m | none | none | 60% |
+| TN420 | Position: C-Nav, POS MV | 3 | 50 m | 20 m | none | none | none |
+| RR2401 | Position: GP-170 aft, GP-170 forward | 5 | 20 m | 50 m | none | none | 30% |
+| RR2401 | Position: GP-170 aft, Trimble | 5 | 100 m | 100 m | none | none | 30% |
+| RR2401 | Position: Trimble, Seapath 330+ | 7 | 20 m | 20 m | none | none | 10% |
+| SR2410 | Position: Seapath 380+ 5, Seapath 380-R3 | 7 | 1 m | 10 m | 30 s | 0.1 s | 60% |
+| SR2410 | Position: Hemisphere, Seapath 380+ 5 | 14 | 100 m | 20 m | 30 s | 1 s | 10% |
+| TN420 | Heading: Gyro 1, Gyro 2 | 10 | 0.5° | 0.5° | 30 s | 1 s | 30% |
+| RR2401 | Heading: Gyro, Seapath 330+ | 5 | 0.5° | 0.5° | 30 s | 2 s | 10% |
+| SR2410 | Heading: Seapath 380+ 5, Seapath 380-R3 | 8 | 0.5° | 0.5° | 30 s | 0.1 s | 10% |
+| SR2410 | Heading: Hemisphere, Seapath 380+ 5 | 6 | 5° | 10° | none | none | 10% |
+
+- **False flags are common.** 48 of 240 untouched position windows and 29 of 120 untouched heading windows were flagged. The range comes from 30 windows and has six limits, so chance alone could explain up to about 19%. A window outside the earlier range is a reason to look, not a finding.
+- **An error shared by both sensors stays invisible.** Both positions were moved by 100 m and by 10 km, and both headings by 10°. No additional window was flagged.
+- **A frozen position is often missed.** A freeze of 30 s was flagged in 177 of 240 position windows and a freeze of 5 minutes in 206. A held position differs little when the ship hardly moves.
+- **A delay of one second can hide.** It was flagged in 130 of 240 position windows, fewer than a delay of 0.5 s with 179. MC1 then pairs a sentence with a neighbouring one, and the time difference looks normal again.
+- **The repeat search found copies and nothing else.** It found all 360 exact copies, all 360 with 10% of the sentences lost and 330 of 360 with ±20 ms of jitter. The 30 misses are all in the Trimble and Seapath pair. It gave no `sustained` or `partial` reading in any window without a copy.
+- **A shortened copy escapes the repeat search.** With the last digit removed, it found 0 of 360. The other figures flagged all of these windows, because they no longer matched the earlier range.
+
+These sizes apply to these sensors on these voyages. They are not error rates for other ships. Real faults can look different from the added ones. The [result file](../validation/faults-results.json) lists every size, pair and flag.
+
+A separate program read 396 logs again: one window per pair, untouched and with every error. Each added error had the stated size, and the core figures equalled a separate calculation. The remaining windows were not read again.
+
 ## What the recordings showed
 
 - **Logger clock.** On AR86-02 a few lines carry an hour field that is one hour behind, and some carry second 60. The core refuses a block when time runs backwards. It excludes lines with second 60 and counts them.
@@ -118,7 +158,7 @@ The [result file](../validation/clock-results.json) lists every day.
 - Only the two compared sentence types were kept in each session.
 - The acceptance rules for the ship comparisons were fixed before the first run. The AIS script was adjusted twice after its first runs: once for the message that ends early and once for a file with a different time prefix.
 - The rules for the jamming and clock checks were also written down before those runs. The limit from the early blocks was added afterwards.
-- Packet captures, wiring maps, TU1 steering and AIS comparison were not tested on real recordings. The public captures found for this purpose came from simulators.
+- Packet captures, wiring maps, TU1 steering and AIS comparison were not tested on real recordings. The public captures found for this purpose came from simulators. No recording from a voyage data recorder was available.
 - Five research vessels do not represent other ships, sensors or recorders. The figures are not error rates.
 
 ## Run it again
@@ -133,7 +173,8 @@ find ../../field-work/log -name '*.log' -o -name '*.unedited' | xargs -P 3 -n 4 
 python3 -B check.py ../../field-work
 python3 -B ais.py ../../vessels-monitoring
 python3 -B clock.py ../../field-work
+python3 -B faults.py ../../field-work
 python3 -B attack.py ../../field-work
 ~~~
 
-`check.py` and `ais.py` write `results.json`. `clock.py` and `attack.py` write their own result files. `attack.py` downloads its table and does not need the ship recordings. Every check stops at the first difference. The run used Node.js 22.24.0, Python 3.13.18 and numpy 2.5.3 on Linux. Continuous integration does not repeat it because of the download size.
+`check.py` and `ais.py` write `results.json`. `clock.py`, `faults.py` and `attack.py` write their own result files. `faults.py` runs `faults.mjs` on four pairs at a time and took about 5 minutes on four cores. `attack.py` downloads its table and does not need the ship recordings. Every check stops at the first difference. The run used Node.js 22.24.0, Python 3.13.18 and numpy 2.5.3 on Linux. Continuous integration does not repeat it because of the download size.

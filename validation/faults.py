@@ -185,7 +185,7 @@ def main():
                 'lowestPair': round(min(shares), 3), 'highestPair': round(max(shares), 3)}
     text = json.dumps({'logsChecked': checked, 'total': total, 'pairs': results}, indent=1)
     (HERE / 'faults-results.json').write_text(text + '\n')
-    print(f'{checked} edited logs read again, all as stated and equal to the core.')
+    print(f'{checked} logs read again, all as stated and equal to the core.')
     for unit, t in total.items():
         print(unit, t['pairs'], 'pairs,', t['test'], 'windows, untouched flagged', t['falseAlarms'])
         for n, v in t['faults'].items():

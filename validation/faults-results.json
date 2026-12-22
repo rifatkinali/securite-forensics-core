@@ -1,0 +1,4278 @@
+{
+ "logsChecked": 396,
+ "total": {
+  "m": {
+   "pairs": 8,
+   "test": 240,
+   "falseAlarms": 48,
+   "faults": {
+    "offset_1": {
+     "flagged": 98,
+     "added": 54,
+     "missed": 142,
+     "lowestPair": 0.1,
+     "highestPair": 1.0
+    },
+    "offset_2": {
+     "flagged": 126,
+     "added": 81,
+     "missed": 114,
+     "lowestPair": 0.233,
+     "highestPair": 1.0
+    },
+    "offset_5": {
+     "flagged": 164,
+     "added": 120,
+     "missed": 76,
+     "lowestPair": 0.233,
+     "highestPair": 1.0
+    },
+    "offset_10": {
+     "flagged": 210,
+     "added": 164,
+     "missed": 30,
+     "lowestPair": 0.7,
+     "highestPair": 1.0
+    },
+    "offset_20": {
+     "flagged": 227,
+     "added": 179,
+     "missed": 13,
+     "lowestPair": 0.833,
+     "highestPair": 1.0
+    },
+    "offset_50": {
+     "flagged": 229,
+     "added": 182,
+     "missed": 11,
+     "lowestPair": 0.733,
+     "highestPair": 1.0
+    },
+    "offset_100": {
+     "flagged": 240,
+     "added": 192,
+     "missed": 0,
+     "lowestPair": 1.0,
+     "highestPair": 1.0
+    },
+    "offset_200": {
+     "flagged": 240,
+     "added": 192,
+     "missed": 0,
+     "lowestPair": 1.0,
+     "highestPair": 1.0
+    },
+    "drift_10": {
+     "flagged": 184,
+     "added": 139,
+     "missed": 56,
+     "lowestPair": 0.4,
+     "highestPair": 1.0
+    },
+    "drift_20": {
+     "flagged": 220,
+     "added": 174,
+     "missed": 20,
+     "lowestPair": 0.567,
+     "highestPair": 1.0
+    },
+    "drift_50": {
+     "flagged": 238,
+     "added": 191,
+     "missed": 2,
+     "lowestPair": 0.933,
+     "highestPair": 1.0
+    },
+    "drift_100": {
+     "flagged": 240,
+     "added": 192,
+     "missed": 0,
+     "lowestPair": 1.0,
+     "highestPair": 1.0
+    },
+    "drift_200": {
+     "flagged": 240,
+     "added": 192,
+     "missed": 0,
+     "lowestPair": 1.0,
+     "highestPair": 1.0
+    },
+    "drift_500": {
+     "flagged": 240,
+     "added": 192,
+     "missed": 0,
+     "lowestPair": 1.0,
+     "highestPair": 1.0
+    },
+    "freeze_30": {
+     "flagged": 177,
+     "added": 129,
+     "missed": 63,
+     "lowestPair": 0.4,
+     "highestPair": 1.0
+    },
+    "freeze_60": {
+     "flagged": 182,
+     "added": 134,
+     "missed": 58,
+     "lowestPair": 0.433,
+     "highestPair": 1.0
+    },
+    "freeze_120": {
+     "flagged": 186,
+     "added": 138,
+     "missed": 54,
+     "lowestPair": 0.433,
+     "highestPair": 1.0
+    },
+    "freeze_300": {
+     "flagged": 206,
+     "added": 158,
+     "missed": 34,
+     "lowestPair": 0.667,
+     "highestPair": 1.0
+    },
+    "delay_0.1": {
+     "flagged": 159,
+     "added": 125,
+     "missed": 81,
+     "lowestPair": 0.0,
+     "highestPair": 1.0
+    },
+    "delay_0.25": {
+     "flagged": 161,
+     "added": 119,
+     "missed": 79,
+     "lowestPair": 0.167,
+     "highestPair": 1.0
+    },
+    "delay_0.5": {
+     "flagged": 179,
+     "added": 139,
+     "missed": 61,
+     "lowestPair": 0.133,
+     "highestPair": 1.0
+    },
+    "delay_1": {
+     "flagged": 130,
+     "added": 86,
+     "missed": 110,
+     "lowestPair": 0.0,
+     "highestPair": 1.0
+    },
+    "delay_2": {
+     "flagged": 166,
+     "added": 120,
+     "missed": 74,
+     "lowestPair": 0.267,
+     "highestPair": 1.0
+    },
+    "delay_5": {
+     "flagged": 185,
+     "added": 137,
+     "missed": 55,
+     "lowestPair": 0.4,
+     "highestPair": 1.0
+    },
+    "loss_10": {
+     "flagged": 99,
+     "added": 53,
+     "missed": 141,
+     "lowestPair": 0.0,
+     "highestPair": 1.0
+    },
+    "loss_30": {
+     "flagged": 159,
+     "added": 112,
+     "missed": 81,
+     "lowestPair": 0.233,
+     "highestPair": 1.0
+    },
+    "loss_60": {
+     "flagged": 221,
+     "added": 173,
+     "missed": 19,
+     "lowestPair": 0.367,
+     "highestPair": 1.0
+    },
+    "copy_exact": {
+     "flagged": 240,
+     "added": 192,
+     "missed": 0,
+     "lowestPair": 1.0,
+     "highestPair": 1.0
+    },
+    "copy_lost10": {
+     "flagged": 240,
+     "added": 192,
+     "missed": 0,
+     "lowestPair": 1.0,
+     "highestPair": 1.0
+    },
+    "copy_jitter20ms": {
+     "flagged": 240,
+     "added": 192,
+     "missed": 0,
+     "lowestPair": 1.0,
+     "highestPair": 1.0
+    },
+    "copy_shortened": {
+     "flagged": 240,
+     "added": 192,
+     "missed": 0,
+     "lowestPair": 1.0,
+     "highestPair": 1.0
+    },
+    "common_100": {
+     "flagged": 47,
+     "added": 0,
+     "missed": 193,
+     "lowestPair": 0.0,
+     "highestPair": 0.467
+    },
+    "common_10000": {
+     "flagged": 48,
+     "added": 0,
+     "missed": 192,
+     "lowestPair": 0.0,
+     "highestPair": 0.467
+    }
+   }
+  },
+  "deg": {
+   "pairs": 4,
+   "test": 120,
+   "falseAlarms": 29,
+   "faults": {
+    "offset_0.1": {
+     "flagged": 40,
+     "added": 20,
+     "missed": 80,
+     "lowestPair": 0.2,
+     "highestPair": 0.533
+    },
+    "offset_0.2": {
+     "flagged": 80,
+     "added": 54,
+     "missed": 40,
+     "lowestPair": 0.3,
+     "highestPair": 0.9
+    },
+    "offset_0.5": {
+     "flagged": 101,
+     "added": 74,
+     "missed": 19,
+     "lowestPair": 0.367,
+     "highestPair": 1.0
+    },
+    "offset_1": {
+     "flagged": 101,
+     "added": 74,
+     "missed": 19,
+     "lowestPair": 0.367,
+     "highestPair": 1.0
+    },
+    "offset_2": {
+     "flagged": 109,
+     "added": 83,
+     "missed": 11,
+     "lowestPair": 0.633,
+     "highestPair": 1.0
+    },
+    "offset_5": {
+     "flagged": 120,
+     "added": 91,
+     "missed": 0,
+     "lowestPair": 1.0,
+     "highestPair": 1.0
+    },
+    "offset_10": {
+     "flagged": 120,
+     "added": 91,
+     "missed": 0,
+     "lowestPair": 1.0,
+     "highestPair": 1.0
+    },
+    "drift_0.5": {
+     "flagged": 100,
+     "added": 71,
+     "missed": 20,
+     "lowestPair": 0.333,
+     "highestPair": 1.0
+    },
+    "drift_1": {
+     "flagged": 104,
+     "added": 75,
+     "missed": 16,
+     "lowestPair": 0.467,
+     "highestPair": 1.0
+    },
+    "drift_2": {
+     "flagged": 101,
+     "added": 75,
+     "missed": 19,
+     "lowestPair": 0.367,
+     "highestPair": 1.0
+    },
+    "drift_5": {
+     "flagged": 114,
+     "added": 87,
+     "missed": 6,
+     "lowestPair": 0.8,
+     "highestPair": 1.0
+    },
+    "drift_10": {
+     "flagged": 120,
+     "added": 91,
+     "missed": 0,
+     "lowestPair": 1.0,
+     "highestPair": 1.0
+    },
+    "freeze_30": {
+     "flagged": 94,
+     "added": 65,
+     "missed": 26,
+     "lowestPair": 0.2,
+     "highestPair": 1.0
+    },
+    "freeze_60": {
+     "flagged": 95,
+     "added": 66,
+     "missed": 25,
+     "lowestPair": 0.233,
+     "highestPair": 1.0
+    },
+    "freeze_120": {
+     "flagged": 97,
+     "added": 68,
+     "missed": 23,
+     "lowestPair": 0.267,
+     "highestPair": 1.0
+    },
+    "freeze_300": {
+     "flagged": 101,
+     "added": 73,
+     "missed": 19,
+     "lowestPair": 0.367,
+     "highestPair": 1.0
+    },
+    "delay_0.1": {
+     "flagged": 60,
+     "added": 37,
+     "missed": 60,
+     "lowestPair": 0.067,
+     "highestPair": 1.0
+    },
+    "delay_0.25": {
+     "flagged": 76,
+     "added": 52,
+     "missed": 44,
+     "lowestPair": 0.233,
+     "highestPair": 1.0
+    },
+    "delay_0.5": {
+     "flagged": 84,
+     "added": 59,
+     "missed": 36,
+     "lowestPair": 0.367,
+     "highestPair": 1.0
+    },
+    "delay_1": {
+     "flagged": 84,
+     "added": 57,
+     "missed": 36,
+     "lowestPair": 0.233,
+     "highestPair": 1.0
+    },
+    "delay_2": {
+     "flagged": 96,
+     "added": 67,
+     "missed": 24,
+     "lowestPair": 0.233,
+     "highestPair": 1.0
+    },
+    "delay_5": {
+     "flagged": 97,
+     "added": 69,
+     "missed": 23,
+     "lowestPair": 0.233,
+     "highestPair": 1.0
+    },
+    "loss_10": {
+     "flagged": 101,
+     "added": 72,
+     "missed": 19,
+     "lowestPair": 0.367,
+     "highestPair": 1.0
+    },
+    "loss_30": {
+     "flagged": 120,
+     "added": 91,
+     "missed": 0,
+     "lowestPair": 1.0,
+     "highestPair": 1.0
+    },
+    "loss_60": {
+     "flagged": 120,
+     "added": 91,
+     "missed": 0,
+     "lowestPair": 1.0,
+     "highestPair": 1.0
+    },
+    "copy_exact": {
+     "flagged": 120,
+     "added": 91,
+     "missed": 0,
+     "lowestPair": 1.0,
+     "highestPair": 1.0
+    },
+    "copy_lost10": {
+     "flagged": 120,
+     "added": 91,
+     "missed": 0,
+     "lowestPair": 1.0,
+     "highestPair": 1.0
+    },
+    "copy_jitter20ms": {
+     "flagged": 120,
+     "added": 91,
+     "missed": 0,
+     "lowestPair": 1.0,
+     "highestPair": 1.0
+    },
+    "copy_shortened": {
+     "flagged": 120,
+     "added": 91,
+     "missed": 0,
+     "lowestPair": 1.0,
+     "highestPair": 1.0
+    },
+    "common_10": {
+     "flagged": 29,
+     "added": 0,
+     "missed": 91,
+     "lowestPair": 0.167,
+     "highestPair": 0.333
+    }
+   }
+  }
+ },
+ "pairs": [
+  {
+   "pair": "AR86-01_DPS112-CNAV_GGA",
+   "unit": "m",
+   "windows": 567,
+   "usable": 567,
+   "calibration": 30,
+   "test": 30,
+   "refused": 0,
+   "limits": {
+    "median": [
+     12.580803830544198,
+     13.692935148066681
+    ],
+    "max": 14.506707420445563,
+    "time": [
+     20,
+     45.5
+    ],
+    "matched": 280
+   },
+   "untouched": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "D",
+    "D",
+    "",
+    "",
+    "",
+    "D",
+    "",
+    "",
+    "T",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "T",
+    "",
+    "D",
+    "D"
+   ],
+   "faults": {
+    "offset_1": {
+     "flagged": 15,
+     "added": 9,
+     "D": 15,
+     "T": 2,
+     "L": 0,
+     "R": 0
+    },
+    "offset_2": {
+     "flagged": 27,
+     "added": 20,
+     "D": 27,
+     "T": 2,
+     "L": 0,
+     "R": 0
+    },
+    "offset_5": {
+     "flagged": 28,
+     "added": 21,
+     "D": 27,
+     "T": 2,
+     "L": 0,
+     "R": 0
+    },
+    "offset_10": {
+     "flagged": 29,
+     "added": 22,
+     "D": 29,
+     "T": 2,
+     "L": 0,
+     "R": 0
+    },
+    "offset_20": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 2,
+     "L": 0,
+     "R": 0
+    },
+    "offset_50": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 2,
+     "L": 0,
+     "R": 0
+    },
+    "offset_100": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 2,
+     "L": 0,
+     "R": 0
+    },
+    "offset_200": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 2,
+     "L": 0,
+     "R": 0
+    },
+    "drift_10": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 2,
+     "L": 0,
+     "R": 0
+    },
+    "drift_20": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 2,
+     "L": 0,
+     "R": 0
+    },
+    "drift_50": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 2,
+     "L": 0,
+     "R": 0
+    },
+    "drift_100": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 2,
+     "L": 0,
+     "R": 0
+    },
+    "drift_200": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 2,
+     "L": 0,
+     "R": 0
+    },
+    "drift_500": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 2,
+     "L": 0,
+     "R": 0
+    },
+    "freeze_30": {
+     "flagged": 29,
+     "added": 22,
+     "D": 28,
+     "T": 2,
+     "L": 0,
+     "R": 0
+    },
+    "freeze_60": {
+     "flagged": 29,
+     "added": 22,
+     "D": 28,
+     "T": 2,
+     "L": 0,
+     "R": 0
+    },
+    "freeze_120": {
+     "flagged": 29,
+     "added": 22,
+     "D": 28,
+     "T": 2,
+     "L": 0,
+     "R": 0
+    },
+    "freeze_300": {
+     "flagged": 30,
+     "added": 23,
+     "D": 29,
+     "T": 2,
+     "L": 0,
+     "R": 0
+    },
+    "delay_0.1": {
+     "flagged": 30,
+     "added": 23,
+     "D": 5,
+     "T": 30,
+     "L": 0,
+     "R": 0
+    },
+    "delay_0.25": {
+     "flagged": 30,
+     "added": 23,
+     "D": 5,
+     "T": 30,
+     "L": 0,
+     "R": 0
+    },
+    "delay_0.5": {
+     "flagged": 30,
+     "added": 23,
+     "D": 25,
+     "T": 30,
+     "L": 1,
+     "R": 0
+    },
+    "delay_1": {
+     "flagged": 27,
+     "added": 20,
+     "D": 26,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    },
+    "delay_2": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    },
+    "delay_5": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    },
+    "loss_10": {
+     "flagged": 6,
+     "added": 0,
+     "D": 5,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    },
+    "loss_30": {
+     "flagged": 7,
+     "added": 0,
+     "D": 5,
+     "T": 2,
+     "L": 1,
+     "R": 0
+    },
+    "loss_60": {
+     "flagged": 30,
+     "added": 23,
+     "D": 5,
+     "T": 3,
+     "L": 30,
+     "R": 0
+    },
+    "copy_exact": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 30,
+     "L": 0,
+     "R": 30
+    },
+    "copy_lost10": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 30,
+     "L": 1,
+     "R": 30
+    },
+    "copy_jitter20ms": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 30,
+     "L": 0,
+     "R": 30
+    },
+    "copy_shortened": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 30,
+     "L": 0,
+     "R": 0
+    },
+    "common_100": {
+     "flagged": 7,
+     "added": 0,
+     "D": 5,
+     "T": 2,
+     "L": 0,
+     "R": 0
+    },
+    "common_10000": {
+     "flagged": 7,
+     "added": 0,
+     "D": 5,
+     "T": 2,
+     "L": 0,
+     "R": 0
+    }
+   },
+   "detectable": {
+    "offset": 10.0,
+    "drift": 10.0,
+    "freeze": 30.0,
+    "delay": 2.0,
+    "loss": 60.0
+   }
+  },
+  {
+   "pair": "AR86-02_DPS112-CNAV_GGA",
+   "unit": "m",
+   "windows": 753,
+   "usable": 733,
+   "calibration": 30,
+   "test": 30,
+   "refused": 0,
+   "limits": {
+    "median": [
+     8.278812266694176,
+     14.233040660471175
+    ],
+    "max": 16.005794497942574,
+    "time": [
+     18,
+     177.5
+    ],
+    "matched": 428
+   },
+   "untouched": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   "faults": {
+    "offset_1": {
+     "flagged": 3,
+     "added": 3,
+     "D": 3,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    },
+    "offset_2": {
+     "flagged": 10,
+     "added": 10,
+     "D": 10,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    },
+    "offset_5": {
+     "flagged": 15,
+     "added": 15,
+     "D": 15,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    },
+    "offset_10": {
+     "flagged": 25,
+     "added": 25,
+     "D": 25,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    },
+    "offset_20": {
+     "flagged": 26,
+     "added": 26,
+     "D": 26,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    },
+    "offset_50": {
+     "flagged": 30,
+     "added": 30,
+     "D": 30,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    },
+    "offset_100": {
+     "flagged": 30,
+     "added": 30,
+     "D": 30,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    },
+    "offset_200": {
+     "flagged": 30,
+     "added": 30,
+     "D": 30,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    },
+    "drift_10": {
+     "flagged": 18,
+     "added": 18,
+     "D": 18,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    },
+    "drift_20": {
+     "flagged": 29,
+     "added": 29,
+     "D": 29,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    },
+    "drift_50": {
+     "flagged": 30,
+     "added": 30,
+     "D": 30,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    },
+    "drift_100": {
+     "flagged": 30,
+     "added": 30,
+     "D": 30,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    },
+    "drift_200": {
+     "flagged": 30,
+     "added": 30,
+     "D": 30,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    },
+    "drift_500": {
+     "flagged": 30,
+     "added": 30,
+     "D": 30,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    },
+    "freeze_30": {
+     "flagged": 12,
+     "added": 12,
+     "D": 12,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    },
+    "freeze_60": {
+     "flagged": 13,
+     "added": 13,
+     "D": 13,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    },
+    "freeze_120": {
+     "flagged": 13,
+     "added": 13,
+     "D": 13,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    },
+    "freeze_300": {
+     "flagged": 22,
+     "added": 22,
+     "D": 22,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    },
+    "delay_0.1": {
+     "flagged": 0,
+     "added": 0,
+     "D": 0,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    },
+    "delay_0.25": {
+     "flagged": 30,
+     "added": 30,
+     "D": 0,
+     "T": 30,
+     "L": 0,
+     "R": 0
+    },
+    "delay_0.5": {
+     "flagged": 30,
+     "added": 30,
+     "D": 0,
+     "T": 30,
+     "L": 1,
+     "R": 0
+    },
+    "delay_1": {
+     "flagged": 0,
+     "added": 0,
+     "D": 0,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    },
+    "delay_2": {
+     "flagged": 10,
+     "added": 10,
+     "D": 10,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    },
+    "delay_5": {
+     "flagged": 15,
+     "added": 15,
+     "D": 15,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    },
+    "loss_10": {
+     "flagged": 0,
+     "added": 0,
+     "D": 0,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    },
+    "loss_30": {
+     "flagged": 17,
+     "added": 17,
+     "D": 0,
+     "T": 0,
+     "L": 17,
+     "R": 0
+    },
+    "loss_60": {
+     "flagged": 30,
+     "added": 30,
+     "D": 0,
+     "T": 0,
+     "L": 30,
+     "R": 0
+    },
+    "copy_exact": {
+     "flagged": 30,
+     "added": 30,
+     "D": 30,
+     "T": 30,
+     "L": 0,
+     "R": 30
+    },
+    "copy_lost10": {
+     "flagged": 30,
+     "added": 30,
+     "D": 30,
+     "T": 30,
+     "L": 0,
+     "R": 30
+    },
+    "copy_jitter20ms": {
+     "flagged": 30,
+     "added": 30,
+     "D": 30,
+     "T": 30,
+     "L": 0,
+     "R": 30
+    },
+    "copy_shortened": {
+     "flagged": 30,
+     "added": 30,
+     "D": 30,
+     "T": 30,
+     "L": 0,
+     "R": 0
+    },
+    "common_100": {
+     "flagged": 0,
+     "added": 0,
+     "D": 0,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    },
+    "common_10000": {
+     "flagged": 0,
+     "added": 0,
+     "D": 0,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    }
+   },
+   "detectable": {
+    "offset": 50.0,
+    "drift": 20.0,
+    "freeze": null,
+    "delay": null,
+    "loss": 60.0
+   }
+  },
+  {
+   "pair": "TN420_GYRO1-GYRO2_HDT",
+   "unit": "deg",
+   "windows": 1325,
+   "usable": 1325,
+   "calibration": 30,
+   "test": 30,
+   "refused": 0,
+   "limits": {
+    "median": [
+     0.01999999999998181,
+     0.160000000000025
+    ],
+    "max": 0.339999999999975,
+    "time": [
+     172,
+     343
+    ],
+    "matched": 469
+   },
+   "untouched": [
+    "",
+    "",
+    "",
+    "",
+    "T",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "D",
+    "T",
+    "T",
+    "D",
+    "",
+    "",
+    "",
+    "",
+    "D",
+    "D",
+    "",
+    "",
+    "",
+    "D",
+    "",
+    "",
+    "",
+    "D",
+    "D",
+    ""
+   ],
+   "faults": {
+    "offset_0.1": {
+     "flagged": 10,
+     "added": 4,
+     "D": 7,
+     "T": 3,
+     "L": 0,
+     "R": 0
+    },
+    "offset_0.2": {
+     "flagged": 18,
+     "added": 11,
+     "D": 16,
+     "T": 3,
+     "L": 0,
+     "R": 0
+    },
+    "offset_0.5": {
+     "flagged": 30,
+     "added": 20,
+     "D": 30,
+     "T": 3,
+     "L": 0,
+     "R": 0
+    },
+    "offset_1": {
+     "flagged": 30,
+     "added": 20,
+     "D": 30,
+     "T": 3,
+     "L": 0,
+     "R": 0
+    },
+    "offset_2": {
+     "flagged": 30,
+     "added": 20,
+     "D": 30,
+     "T": 3,
+     "L": 0,
+     "R": 0
+    },
+    "offset_5": {
+     "flagged": 30,
+     "added": 20,
+     "D": 30,
+     "T": 3,
+     "L": 0,
+     "R": 0
+    },
+    "offset_10": {
+     "flagged": 30,
+     "added": 20,
+     "D": 30,
+     "T": 3,
+     "L": 0,
+     "R": 0
+    },
+    "drift_0.5": {
+     "flagged": 30,
+     "added": 20,
+     "D": 30,
+     "T": 3,
+     "L": 0,
+     "R": 0
+    },
+    "drift_1": {
+     "flagged": 30,
+     "added": 20,
+     "D": 30,
+     "T": 3,
+     "L": 0,
+     "R": 0
+    },
+    "drift_2": {
+     "flagged": 30,
+     "added": 20,
+     "D": 30,
+     "T": 3,
+     "L": 0,
+     "R": 0
+    },
+    "drift_5": {
+     "flagged": 30,
+     "added": 20,
+     "D": 30,
+     "T": 3,
+     "L": 0,
+     "R": 0
+    },
+    "drift_10": {
+     "flagged": 30,
+     "added": 20,
+     "D": 30,
+     "T": 3,
+     "L": 0,
+     "R": 0
+    },
+    "freeze_30": {
+     "flagged": 29,
+     "added": 19,
+     "D": 29,
+     "T": 3,
+     "L": 0,
+     "R": 0
+    },
+    "freeze_60": {
+     "flagged": 29,
+     "added": 19,
+     "D": 29,
+     "T": 3,
+     "L": 0,
+     "R": 0
+    },
+    "freeze_120": {
+     "flagged": 30,
+     "added": 20,
+     "D": 30,
+     "T": 3,
+     "L": 0,
+     "R": 0
+    },
+    "freeze_300": {
+     "flagged": 30,
+     "added": 20,
+     "D": 30,
+     "T": 3,
+     "L": 0,
+     "R": 0
+    },
+    "delay_0.1": {
+     "flagged": 13,
+     "added": 5,
+     "D": 10,
+     "T": 3,
+     "L": 0,
+     "R": 0
+    },
+    "delay_0.25": {
+     "flagged": 23,
+     "added": 14,
+     "D": 22,
+     "T": 2,
+     "L": 0,
+     "R": 0
+    },
+    "delay_0.5": {
+     "flagged": 27,
+     "added": 18,
+     "D": 27,
+     "T": 0,
+     "L": 0,
+     "R": 0
+    },
+    "delay_1": {
+     "flagged": 30,
+     "added": 20,
+     "D": 29,
+     "T": 4,
+     "L": 0,
+     "R": 0
+    },
+    "delay_2": {
+     "flagged": 30,
+     "added": 20,
+     "D": 30,
+     "T": 4,
+     "L": 0,
+     "R": 0
+    },
+    "delay_5": {
+     "flagged": 30,
+     "added": 20,
+     "D": 30,
+     "T": 2,
+     "L": 0,
+     "R": 0
+    },
+    "loss_10": {
+     "flagged": 11,
+     "added": 1,
+     "D": 7,
+     "T": 3,
+     "L": 1,
+     "R": 0
+    },
+    "loss_30": {
+     "flagged": 30,
+     "added": 20,
+     "D": 7,
+     "T": 1,
+     "L": 30,
+     "R": 0
+    },
+    "loss_60": {
+     "flagged": 30,
+     "added": 20,
+     "D": 6,
+     "T": 1,
+     "L": 30,
+     "R": 0
+    },
+    "copy_exact": {
+     "flagged": 30,
+     "added": 20,
+     "D": 28,
+     "T": 30,
+     "L": 0,
+     "R": 30
+    },
+    "copy_lost10": {
+     "flagged": 30,
+     "added": 20,
+     "D": 28,
+     "T": 30,
+     "L": 3,
+     "R": 30
+    },
+    "copy_jitter20ms": {
+     "flagged": 30,
+     "added": 20,
+     "D": 28,
+     "T": 30,
+     "L": 1,
+     "R": 30
+    },
+    "copy_shortened": {
+     "flagged": 30,
+     "added": 20,
+     "D": 28,
+     "T": 30,
+     "L": 0,
+     "R": 0
+    },
+    "common_10": {
+     "flagged": 10,
+     "added": 0,
+     "D": 7,
+     "T": 3,
+     "L": 0,
+     "R": 0
+    }
+   },
+   "detectable": {
+    "offset": 0.5,
+    "drift": 0.5,
+    "freeze": 30.0,
+    "delay": 1.0,
+    "loss": 30.0
+   }
+  },
+  {
+   "pair": "TN420_CNAV-POSMV_GGA",
+   "unit": "m",
+   "windows": 1325,
+   "usable": 1325,
+   "calibration": 30,
+   "test": 30,
+   "refused": 0,
+   "limits": {
+    "median": [
+     26.596127621699242,
+     29.283302419207324
+    ],
+    "max": 29.479374367227273,
+    "time": [
+     16,
+     235
+    ],
+    "matched": 371
+   },
+   "untouched": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "D",
+    "",
+    "T",
+    "",
+    "D",
+    "",
+    ""
+   ],
+   "faults": {
+    "offset_1": {
+     "flagged": 16,
+     "added": 13,
+     "D": 15,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    },
+    "offset_2": {
+     "flagged": 18,
+     "added": 16,
+     "D": 18,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    },
+    "offset_5": {
+     "flagged": 24,
+     "added": 21,
+     "D": 24,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    },
+    "offset_10": {
+     "flagged": 29,
+     "added": 26,
+     "D": 29,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    },
+    "offset_20": {
+     "flagged": 28,
+     "added": 25,
+     "D": 28,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    },
+    "offset_50": {
+     "flagged": 29,
+     "added": 26,
+     "D": 29,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    },
+    "offset_100": {
+     "flagged": 30,
+     "added": 27,
+     "D": 30,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    },
+    "offset_200": {
+     "flagged": 30,
+     "added": 27,
+     "D": 30,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    },
+    "drift_10": {
+     "flagged": 25,
+     "added": 22,
+     "D": 25,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    },
+    "drift_20": {
+     "flagged": 29,
+     "added": 26,
+     "D": 29,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    },
+    "drift_50": {
+     "flagged": 30,
+     "added": 27,
+     "D": 30,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    },
+    "drift_100": {
+     "flagged": 30,
+     "added": 27,
+     "D": 30,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    },
+    "drift_200": {
+     "flagged": 30,
+     "added": 27,
+     "D": 30,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    },
+    "drift_500": {
+     "flagged": 30,
+     "added": 27,
+     "D": 30,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    },
+    "freeze_30": {
+     "flagged": 12,
+     "added": 9,
+     "D": 12,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    },
+    "freeze_60": {
+     "flagged": 13,
+     "added": 10,
+     "D": 13,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    },
+    "freeze_120": {
+     "flagged": 16,
+     "added": 13,
+     "D": 16,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    },
+    "freeze_300": {
+     "flagged": 20,
+     "added": 17,
+     "D": 20,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    },
+    "delay_0.1": {
+     "flagged": 10,
+     "added": 8,
+     "D": 2,
+     "T": 8,
+     "L": 0,
+     "R": 0
+    },
+    "delay_0.25": {
+     "flagged": 5,
+     "added": 3,
+     "D": 3,
+     "T": 3,
+     "L": 0,
+     "R": 0
+    },
+    "delay_0.5": {
+     "flagged": 6,
+     "added": 3,
+     "D": 6,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    },
+    "delay_1": {
+     "flagged": 6,
+     "added": 3,
+     "D": 6,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    },
+    "delay_2": {
+     "flagged": 8,
+     "added": 5,
+     "D": 7,
+     "T": 2,
+     "L": 0,
+     "R": 0
+    },
+    "delay_5": {
+     "flagged": 12,
+     "added": 9,
+     "D": 11,
+     "T": 2,
+     "L": 0,
+     "R": 0
+    },
+    "loss_10": {
+     "flagged": 5,
+     "added": 2,
+     "D": 5,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    },
+    "loss_30": {
+     "flagged": 7,
+     "added": 4,
+     "D": 5,
+     "T": 3,
+     "L": 0,
+     "R": 0
+    },
+    "loss_60": {
+     "flagged": 11,
+     "added": 8,
+     "D": 6,
+     "T": 3,
+     "L": 7,
+     "R": 0
+    },
+    "copy_exact": {
+     "flagged": 30,
+     "added": 27,
+     "D": 30,
+     "T": 30,
+     "L": 0,
+     "R": 30
+    },
+    "copy_lost10": {
+     "flagged": 30,
+     "added": 27,
+     "D": 30,
+     "T": 30,
+     "L": 0,
+     "R": 30
+    },
+    "copy_jitter20ms": {
+     "flagged": 30,
+     "added": 27,
+     "D": 30,
+     "T": 30,
+     "L": 0,
+     "R": 30
+    },
+    "copy_shortened": {
+     "flagged": 30,
+     "added": 27,
+     "D": 30,
+     "T": 30,
+     "L": 0,
+     "R": 0
+    },
+    "common_100": {
+     "flagged": 3,
+     "added": 0,
+     "D": 2,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    },
+    "common_10000": {
+     "flagged": 3,
+     "added": 0,
+     "D": 2,
+     "T": 1,
+     "L": 0,
+     "R": 0
+    }
+   },
+   "detectable": {
+    "offset": 50.0,
+    "drift": 20.0,
+    "freeze": null,
+    "delay": null,
+    "loss": null
+   }
+  },
+  {
+   "pair": "RR2401_GYRO-SEAPATH_HDT",
+   "unit": "deg",
+   "windows": 409,
+   "usable": 409,
+   "calibration": 30,
+   "test": 30,
+   "refused": 0,
+   "limits": {
+    "median": [
+     0.009999999999990905,
+     0.4200000000000159
+    ],
+    "max": 0.5199999999999818,
+    "time": [
+     41.4265,
+     58.282
+    ],
+    "matched": 2989
+   },
+   "untouched": [
+    "L",
+    "",
+    "",
+    "",
+    "L",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "D",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "L",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "L"
+   ],
+   "faults": {
+    "offset_0.1": {
+     "flagged": 16,
+     "added": 11,
+     "D": 13,
+     "T": 0,
+     "L": 4,
+     "R": 0
+    },
+    "offset_0.2": {
+     "flagged": 27,
+     "added": 22,
+     "D": 26,
+     "T": 0,
+     "L": 4,
+     "R": 0
+    },
+    "offset_0.5": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 0,
+     "L": 4,
+     "R": 0
+    },
+    "offset_1": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 0,
+     "L": 4,
+     "R": 0
+    },
+    "offset_2": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 0,
+     "L": 4,
+     "R": 0
+    },
+    "offset_5": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 0,
+     "L": 4,
+     "R": 0
+    },
+    "offset_10": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 0,
+     "L": 4,
+     "R": 0
+    },
+    "drift_0.5": {
+     "flagged": 30,
+     "added": 25,
+     "D": 29,
+     "T": 0,
+     "L": 4,
+     "R": 0
+    },
+    "drift_1": {
+     "flagged": 30,
+     "added": 25,
+     "D": 29,
+     "T": 0,
+     "L": 4,
+     "R": 0
+    },
+    "drift_2": {
+     "flagged": 30,
+     "added": 25,
+     "D": 29,
+     "T": 0,
+     "L": 4,
+     "R": 0
+    },
+    "drift_5": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 0,
+     "L": 4,
+     "R": 0
+    },
+    "drift_10": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 0,
+     "L": 4,
+     "R": 0
+    },
+    "freeze_30": {
+     "flagged": 29,
+     "added": 24,
+     "D": 27,
+     "T": 0,
+     "L": 4,
+     "R": 0
+    },
+    "freeze_60": {
+     "flagged": 29,
+     "added": 24,
+     "D": 28,
+     "T": 0,
+     "L": 4,
+     "R": 0
+    },
+    "freeze_120": {
+     "flagged": 29,
+     "added": 24,
+     "D": 28,
+     "T": 0,
+     "L": 4,
+     "R": 0
+    },
+    "freeze_300": {
+     "flagged": 30,
+     "added": 25,
+     "D": 29,
+     "T": 0,
+     "L": 4,
+     "R": 0
+    },
+    "delay_0.1": {
+     "flagged": 2,
+     "added": 1,
+     "D": 1,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "delay_0.25": {
+     "flagged": 7,
+     "added": 6,
+     "D": 4,
+     "T": 3,
+     "L": 1,
+     "R": 0
+    },
+    "delay_0.5": {
+     "flagged": 11,
+     "added": 9,
+     "D": 10,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "delay_1": {
+     "flagged": 17,
+     "added": 14,
+     "D": 16,
+     "T": 0,
+     "L": 2,
+     "R": 0
+    },
+    "delay_2": {
+     "flagged": 29,
+     "added": 24,
+     "D": 28,
+     "T": 0,
+     "L": 2,
+     "R": 0
+    },
+    "delay_5": {
+     "flagged": 30,
+     "added": 25,
+     "D": 29,
+     "T": 0,
+     "L": 2,
+     "R": 0
+    },
+    "loss_10": {
+     "flagged": 30,
+     "added": 25,
+     "D": 1,
+     "T": 0,
+     "L": 30,
+     "R": 0
+    },
+    "loss_30": {
+     "flagged": 30,
+     "added": 25,
+     "D": 1,
+     "T": 0,
+     "L": 30,
+     "R": 0
+    },
+    "loss_60": {
+     "flagged": 30,
+     "added": 25,
+     "D": 1,
+     "T": 1,
+     "L": 30,
+     "R": 0
+    },
+    "copy_exact": {
+     "flagged": 30,
+     "added": 25,
+     "D": 5,
+     "T": 30,
+     "L": 1,
+     "R": 30
+    },
+    "copy_lost10": {
+     "flagged": 30,
+     "added": 25,
+     "D": 5,
+     "T": 30,
+     "L": 30,
+     "R": 30
+    },
+    "copy_jitter20ms": {
+     "flagged": 30,
+     "added": 25,
+     "D": 5,
+     "T": 30,
+     "L": 1,
+     "R": 30
+    },
+    "copy_shortened": {
+     "flagged": 30,
+     "added": 25,
+     "D": 6,
+     "T": 30,
+     "L": 1,
+     "R": 0
+    },
+    "common_10": {
+     "flagged": 5,
+     "added": 0,
+     "D": 1,
+     "T": 0,
+     "L": 4,
+     "R": 0
+    }
+   },
+   "detectable": {
+    "offset": 0.5,
+    "drift": 0.5,
+    "freeze": 30.0,
+    "delay": 2.0,
+    "loss": 10.0
+   }
+  },
+  {
+   "pair": "RR2401_AFT-FWD_GGA",
+   "unit": "m",
+   "windows": 409,
+   "usable": 409,
+   "calibration": 30,
+   "test": 30,
+   "refused": 0,
+   "limits": {
+    "median": [
+     27.765005433165395,
+     30.373703048537735
+    ],
+    "max": 39.39267837476444,
+    "time": [
+     232.307,
+     348.604
+    ],
+    "matched": 339
+   },
+   "untouched": [
+    "",
+    "",
+    "",
+    "T",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "D",
+    "",
+    "",
+    "",
+    "",
+    "D",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "D",
+    "",
+    "",
+    "DL"
+   ],
+   "faults": {
+    "offset_1": {
+     "flagged": 9,
+     "added": 5,
+     "D": 9,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    },
+    "offset_2": {
+     "flagged": 13,
+     "added": 8,
+     "D": 13,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    },
+    "offset_5": {
+     "flagged": 26,
+     "added": 21,
+     "D": 25,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    },
+    "offset_10": {
+     "flagged": 27,
+     "added": 22,
+     "D": 27,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    },
+    "offset_20": {
+     "flagged": 29,
+     "added": 24,
+     "D": 29,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    },
+    "offset_50": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    },
+    "offset_100": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    },
+    "offset_200": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    },
+    "drift_10": {
+     "flagged": 27,
+     "added": 22,
+     "D": 27,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    },
+    "drift_20": {
+     "flagged": 27,
+     "added": 22,
+     "D": 27,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    },
+    "drift_50": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    },
+    "drift_100": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    },
+    "drift_200": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    },
+    "drift_500": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    },
+    "freeze_30": {
+     "flagged": 20,
+     "added": 15,
+     "D": 19,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    },
+    "freeze_60": {
+     "flagged": 22,
+     "added": 17,
+     "D": 21,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    },
+    "freeze_120": {
+     "flagged": 23,
+     "added": 18,
+     "D": 22,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    },
+    "freeze_300": {
+     "flagged": 26,
+     "added": 21,
+     "D": 25,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    },
+    "delay_0.1": {
+     "flagged": 24,
+     "added": 21,
+     "D": 15,
+     "T": 0,
+     "L": 20,
+     "R": 0
+    },
+    "delay_0.25": {
+     "flagged": 20,
+     "added": 16,
+     "D": 20,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    },
+    "delay_0.5": {
+     "flagged": 30,
+     "added": 25,
+     "D": 20,
+     "T": 30,
+     "L": 1,
+     "R": 0
+    },
+    "delay_1": {
+     "flagged": 21,
+     "added": 16,
+     "D": 20,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    },
+    "delay_2": {
+     "flagged": 22,
+     "added": 17,
+     "D": 21,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    },
+    "delay_5": {
+     "flagged": 24,
+     "added": 19,
+     "D": 23,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    },
+    "loss_10": {
+     "flagged": 14,
+     "added": 9,
+     "D": 4,
+     "T": 1,
+     "L": 10,
+     "R": 0
+    },
+    "loss_30": {
+     "flagged": 30,
+     "added": 25,
+     "D": 5,
+     "T": 4,
+     "L": 30,
+     "R": 0
+    },
+    "loss_60": {
+     "flagged": 30,
+     "added": 25,
+     "D": 5,
+     "T": 11,
+     "L": 30,
+     "R": 0
+    },
+    "copy_exact": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 1,
+     "L": 1,
+     "R": 30
+    },
+    "copy_lost10": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 1,
+     "L": 6,
+     "R": 30
+    },
+    "copy_jitter20ms": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 1,
+     "L": 1,
+     "R": 30
+    },
+    "copy_shortened": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    },
+    "common_100": {
+     "flagged": 5,
+     "added": 0,
+     "D": 4,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    },
+    "common_10000": {
+     "flagged": 5,
+     "added": 0,
+     "D": 4,
+     "T": 1,
+     "L": 1,
+     "R": 0
+    }
+   },
+   "detectable": {
+    "offset": 20.0,
+    "drift": 50.0,
+    "freeze": null,
+    "delay": null,
+    "loss": 30.0
+   }
+  },
+  {
+   "pair": "RR2401_AFT-TRIMBLE_GGA",
+   "unit": "m",
+   "windows": 409,
+   "usable": 409,
+   "calibration": 30,
+   "test": 30,
+   "refused": 0,
+   "limits": {
+    "median": [
+     22.34048591227217,
+     34.466952127946215
+    ],
+    "max": 40.20814789220627,
+    "time": [
+     99.775,
+     184.1445
+    ],
+    "matched": 599
+   },
+   "untouched": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "D",
+    "",
+    "D",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "D",
+    "",
+    "",
+    "",
+    "",
+    "D",
+    "",
+    "L"
+   ],
+   "faults": {
+    "offset_1": {
+     "flagged": 5,
+     "added": 1,
+     "D": 4,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "offset_2": {
+     "flagged": 7,
+     "added": 2,
+     "D": 6,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "offset_5": {
+     "flagged": 7,
+     "added": 3,
+     "D": 6,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "offset_10": {
+     "flagged": 24,
+     "added": 19,
+     "D": 24,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "offset_20": {
+     "flagged": 25,
+     "added": 20,
+     "D": 25,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "offset_50": {
+     "flagged": 22,
+     "added": 18,
+     "D": 22,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "offset_100": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "offset_200": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "drift_10": {
+     "flagged": 12,
+     "added": 9,
+     "D": 11,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "drift_20": {
+     "flagged": 17,
+     "added": 14,
+     "D": 16,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "drift_50": {
+     "flagged": 28,
+     "added": 24,
+     "D": 27,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "drift_100": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "drift_200": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "drift_500": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "freeze_30": {
+     "flagged": 21,
+     "added": 16,
+     "D": 20,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "freeze_60": {
+     "flagged": 22,
+     "added": 17,
+     "D": 21,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "freeze_120": {
+     "flagged": 22,
+     "added": 17,
+     "D": 21,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "freeze_300": {
+     "flagged": 23,
+     "added": 18,
+     "D": 22,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "delay_0.1": {
+     "flagged": 22,
+     "added": 18,
+     "D": 3,
+     "T": 22,
+     "L": 1,
+     "R": 0
+    },
+    "delay_0.25": {
+     "flagged": 8,
+     "added": 3,
+     "D": 4,
+     "T": 3,
+     "L": 3,
+     "R": 0
+    },
+    "delay_0.5": {
+     "flagged": 4,
+     "added": 1,
+     "D": 3,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "delay_1": {
+     "flagged": 2,
+     "added": 0,
+     "D": 1,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "delay_2": {
+     "flagged": 15,
+     "added": 12,
+     "D": 14,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "delay_5": {
+     "flagged": 22,
+     "added": 17,
+     "D": 21,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "loss_10": {
+     "flagged": 7,
+     "added": 2,
+     "D": 5,
+     "T": 0,
+     "L": 3,
+     "R": 0
+    },
+    "loss_30": {
+     "flagged": 30,
+     "added": 25,
+     "D": 4,
+     "T": 0,
+     "L": 30,
+     "R": 0
+    },
+    "loss_60": {
+     "flagged": 30,
+     "added": 25,
+     "D": 5,
+     "T": 11,
+     "L": 30,
+     "R": 0
+    },
+    "copy_exact": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 29,
+     "L": 30,
+     "R": 30
+    },
+    "copy_lost10": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 29,
+     "L": 30,
+     "R": 30
+    },
+    "copy_jitter20ms": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 29,
+     "L": 30,
+     "R": 30
+    },
+    "copy_shortened": {
+     "flagged": 30,
+     "added": 25,
+     "D": 30,
+     "T": 29,
+     "L": 30,
+     "R": 0
+    },
+    "common_100": {
+     "flagged": 4,
+     "added": 0,
+     "D": 3,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "common_10000": {
+     "flagged": 5,
+     "added": 0,
+     "D": 4,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    }
+   },
+   "detectable": {
+    "offset": 100.0,
+    "drift": 100.0,
+    "freeze": null,
+    "delay": null,
+    "loss": 30.0
+   }
+  },
+  {
+   "pair": "RR2401_TRIMBLE-SEAPATH_GGA",
+   "unit": "m",
+   "windows": 409,
+   "usable": 409,
+   "calibration": 30,
+   "test": 30,
+   "refused": 0,
+   "limits": {
+    "median": [
+     3.1913000395538242,
+     10.88556543891438
+    ],
+    "max": 12.607374076680484,
+    "time": [
+     46.854,
+     58.442
+    ],
+    "matched": 1200
+   },
+   "untouched": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "DT",
+    "",
+    "",
+    "D",
+    "D",
+    "D",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "D",
+    "",
+    "",
+    "T",
+    "",
+    "",
+    "",
+    "TL"
+   ],
+   "faults": {
+    "offset_1": {
+     "flagged": 6,
+     "added": 0,
+     "D": 3,
+     "T": 3,
+     "L": 1,
+     "R": 0
+    },
+    "offset_2": {
+     "flagged": 7,
+     "added": 2,
+     "D": 4,
+     "T": 3,
+     "L": 1,
+     "R": 0
+    },
+    "offset_5": {
+     "flagged": 13,
+     "added": 9,
+     "D": 12,
+     "T": 3,
+     "L": 1,
+     "R": 0
+    },
+    "offset_10": {
+     "flagged": 21,
+     "added": 16,
+     "D": 21,
+     "T": 3,
+     "L": 1,
+     "R": 0
+    },
+    "offset_20": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 3,
+     "L": 1,
+     "R": 0
+    },
+    "offset_50": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 3,
+     "L": 1,
+     "R": 0
+    },
+    "offset_100": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 3,
+     "L": 1,
+     "R": 0
+    },
+    "offset_200": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 3,
+     "L": 1,
+     "R": 0
+    },
+    "drift_10": {
+     "flagged": 18,
+     "added": 12,
+     "D": 16,
+     "T": 3,
+     "L": 1,
+     "R": 0
+    },
+    "drift_20": {
+     "flagged": 29,
+     "added": 22,
+     "D": 28,
+     "T": 3,
+     "L": 1,
+     "R": 0
+    },
+    "drift_50": {
+     "flagged": 30,
+     "added": 23,
+     "D": 29,
+     "T": 3,
+     "L": 1,
+     "R": 0
+    },
+    "drift_100": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 3,
+     "L": 1,
+     "R": 0
+    },
+    "drift_200": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 3,
+     "L": 1,
+     "R": 0
+    },
+    "drift_500": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 3,
+     "L": 1,
+     "R": 0
+    },
+    "freeze_30": {
+     "flagged": 24,
+     "added": 17,
+     "D": 23,
+     "T": 3,
+     "L": 1,
+     "R": 0
+    },
+    "freeze_60": {
+     "flagged": 24,
+     "added": 17,
+     "D": 23,
+     "T": 3,
+     "L": 1,
+     "R": 0
+    },
+    "freeze_120": {
+     "flagged": 24,
+     "added": 17,
+     "D": 23,
+     "T": 3,
+     "L": 1,
+     "R": 0
+    },
+    "freeze_300": {
+     "flagged": 25,
+     "added": 18,
+     "D": 24,
+     "T": 3,
+     "L": 1,
+     "R": 0
+    },
+    "delay_0.1": {
+     "flagged": 30,
+     "added": 23,
+     "D": 3,
+     "T": 29,
+     "L": 1,
+     "R": 0
+    },
+    "delay_0.25": {
+     "flagged": 13,
+     "added": 9,
+     "D": 4,
+     "T": 11,
+     "L": 1,
+     "R": 0
+    },
+    "delay_0.5": {
+     "flagged": 30,
+     "added": 23,
+     "D": 7,
+     "T": 29,
+     "L": 1,
+     "R": 0
+    },
+    "delay_1": {
+     "flagged": 15,
+     "added": 9,
+     "D": 13,
+     "T": 3,
+     "L": 1,
+     "R": 0
+    },
+    "delay_2": {
+     "flagged": 21,
+     "added": 14,
+     "D": 20,
+     "T": 3,
+     "L": 1,
+     "R": 0
+    },
+    "delay_5": {
+     "flagged": 22,
+     "added": 15,
+     "D": 21,
+     "T": 3,
+     "L": 1,
+     "R": 0
+    },
+    "loss_10": {
+     "flagged": 30,
+     "added": 23,
+     "D": 4,
+     "T": 30,
+     "L": 30,
+     "R": 0
+    },
+    "loss_30": {
+     "flagged": 30,
+     "added": 23,
+     "D": 4,
+     "T": 30,
+     "L": 30,
+     "R": 0
+    },
+    "loss_60": {
+     "flagged": 30,
+     "added": 23,
+     "D": 3,
+     "T": 30,
+     "L": 30,
+     "R": 0
+    },
+    "copy_exact": {
+     "flagged": 30,
+     "added": 23,
+     "D": 28,
+     "T": 30,
+     "L": 1,
+     "R": 30
+    },
+    "copy_lost10": {
+     "flagged": 30,
+     "added": 23,
+     "D": 28,
+     "T": 30,
+     "L": 30,
+     "R": 30
+    },
+    "copy_jitter20ms": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 30,
+     "L": 2,
+     "R": 0
+    },
+    "copy_shortened": {
+     "flagged": 30,
+     "added": 23,
+     "D": 28,
+     "T": 30,
+     "L": 1,
+     "R": 0
+    },
+    "common_100": {
+     "flagged": 7,
+     "added": 0,
+     "D": 5,
+     "T": 3,
+     "L": 1,
+     "R": 0
+    },
+    "common_10000": {
+     "flagged": 7,
+     "added": 0,
+     "D": 5,
+     "T": 3,
+     "L": 1,
+     "R": 0
+    }
+   },
+   "detectable": {
+    "offset": 20.0,
+    "drift": 20.0,
+    "freeze": null,
+    "delay": null,
+    "loss": 10.0
+   }
+  },
+  {
+   "pair": "SR2410_SEAPATH5-SEAPATH3_HDT",
+   "unit": "deg",
+   "windows": 660,
+   "usable": 660,
+   "calibration": 30,
+   "test": 30,
+   "refused": 0,
+   "limits": {
+    "median": [
+     0.010000000000019327,
+     0.1500000000000341
+    ],
+    "max": 0.20000000000004547,
+    "time": [
+     5.839,
+     5.848
+    ],
+    "matched": 2996
+   },
+   "untouched": [
+    "D",
+    "D",
+    "",
+    "",
+    "",
+    "",
+    "D",
+    "",
+    "",
+    "T",
+    "",
+    "",
+    "D",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "D",
+    "",
+    "L",
+    "",
+    "",
+    "L"
+   ],
+   "faults": {
+    "offset_0.1": {
+     "flagged": 6,
+     "added": 3,
+     "D": 3,
+     "T": 1,
+     "L": 2,
+     "R": 0
+    },
+    "offset_0.2": {
+     "flagged": 26,
+     "added": 18,
+     "D": 26,
+     "T": 1,
+     "L": 2,
+     "R": 0
+    },
+    "offset_0.5": {
+     "flagged": 30,
+     "added": 22,
+     "D": 30,
+     "T": 1,
+     "L": 2,
+     "R": 0
+    },
+    "offset_1": {
+     "flagged": 30,
+     "added": 22,
+     "D": 30,
+     "T": 1,
+     "L": 2,
+     "R": 0
+    },
+    "offset_2": {
+     "flagged": 30,
+     "added": 22,
+     "D": 30,
+     "T": 1,
+     "L": 2,
+     "R": 0
+    },
+    "offset_5": {
+     "flagged": 30,
+     "added": 22,
+     "D": 30,
+     "T": 1,
+     "L": 2,
+     "R": 0
+    },
+    "offset_10": {
+     "flagged": 30,
+     "added": 22,
+     "D": 30,
+     "T": 1,
+     "L": 2,
+     "R": 0
+    },
+    "drift_0.5": {
+     "flagged": 30,
+     "added": 22,
+     "D": 30,
+     "T": 1,
+     "L": 2,
+     "R": 0
+    },
+    "drift_1": {
+     "flagged": 30,
+     "added": 22,
+     "D": 30,
+     "T": 1,
+     "L": 2,
+     "R": 0
+    },
+    "drift_2": {
+     "flagged": 30,
+     "added": 22,
+     "D": 30,
+     "T": 1,
+     "L": 2,
+     "R": 0
+    },
+    "drift_5": {
+     "flagged": 30,
+     "added": 22,
+     "D": 30,
+     "T": 1,
+     "L": 2,
+     "R": 0
+    },
+    "drift_10": {
+     "flagged": 30,
+     "added": 22,
+     "D": 30,
+     "T": 1,
+     "L": 2,
+     "R": 0
+    },
+    "freeze_30": {
+     "flagged": 30,
+     "added": 22,
+     "D": 30,
+     "T": 1,
+     "L": 2,
+     "R": 0
+    },
+    "freeze_60": {
+     "flagged": 30,
+     "added": 22,
+     "D": 30,
+     "T": 1,
+     "L": 2,
+     "R": 0
+    },
+    "freeze_120": {
+     "flagged": 30,
+     "added": 22,
+     "D": 30,
+     "T": 1,
+     "L": 2,
+     "R": 0
+    },
+    "freeze_300": {
+     "flagged": 30,
+     "added": 22,
+     "D": 30,
+     "T": 1,
+     "L": 2,
+     "R": 0
+    },
+    "delay_0.1": {
+     "flagged": 30,
+     "added": 22,
+     "D": 2,
+     "T": 30,
+     "L": 2,
+     "R": 0
+    },
+    "delay_0.25": {
+     "flagged": 30,
+     "added": 22,
+     "D": 2,
+     "T": 30,
+     "L": 2,
+     "R": 0
+    },
+    "delay_0.5": {
+     "flagged": 30,
+     "added": 22,
+     "D": 29,
+     "T": 30,
+     "L": 2,
+     "R": 0
+    },
+    "delay_1": {
+     "flagged": 30,
+     "added": 22,
+     "D": 30,
+     "T": 1,
+     "L": 2,
+     "R": 0
+    },
+    "delay_2": {
+     "flagged": 30,
+     "added": 22,
+     "D": 30,
+     "T": 1,
+     "L": 2,
+     "R": 0
+    },
+    "delay_5": {
+     "flagged": 30,
+     "added": 22,
+     "D": 30,
+     "T": 3,
+     "L": 2,
+     "R": 0
+    },
+    "loss_10": {
+     "flagged": 30,
+     "added": 22,
+     "D": 5,
+     "T": 1,
+     "L": 30,
+     "R": 0
+    },
+    "loss_30": {
+     "flagged": 30,
+     "added": 22,
+     "D": 5,
+     "T": 2,
+     "L": 30,
+     "R": 0
+    },
+    "loss_60": {
+     "flagged": 30,
+     "added": 22,
+     "D": 5,
+     "T": 1,
+     "L": 30,
+     "R": 0
+    },
+    "copy_exact": {
+     "flagged": 30,
+     "added": 22,
+     "D": 29,
+     "T": 30,
+     "L": 2,
+     "R": 30
+    },
+    "copy_lost10": {
+     "flagged": 30,
+     "added": 22,
+     "D": 29,
+     "T": 30,
+     "L": 30,
+     "R": 30
+    },
+    "copy_jitter20ms": {
+     "flagged": 30,
+     "added": 22,
+     "D": 29,
+     "T": 30,
+     "L": 2,
+     "R": 30
+    },
+    "copy_shortened": {
+     "flagged": 30,
+     "added": 22,
+     "D": 29,
+     "T": 30,
+     "L": 2,
+     "R": 0
+    },
+    "common_10": {
+     "flagged": 8,
+     "added": 0,
+     "D": 5,
+     "T": 1,
+     "L": 2,
+     "R": 0
+    }
+   },
+   "detectable": {
+    "offset": 0.5,
+    "drift": 0.5,
+    "freeze": 30.0,
+    "delay": 0.1,
+    "loss": 10.0
+   }
+  },
+  {
+   "pair": "SR2410_SEAPATH5-SEAPATH3_GGA",
+   "unit": "m",
+   "windows": 660,
+   "usable": 653,
+   "calibration": 30,
+   "test": 30,
+   "refused": 0,
+   "limits": {
+    "median": [
+     0.044400168176719004,
+     0.15842686151798419
+    ],
+    "max": 0.2503173679325348,
+    "time": [
+     5.841,
+     5.847
+    ],
+    "matched": 1516
+   },
+   "untouched": [
+    "",
+    "TL",
+    "",
+    "",
+    "",
+    "T",
+    "T",
+    "",
+    "",
+    "T",
+    "",
+    "T",
+    "",
+    "T",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "T",
+    "",
+    "",
+    ""
+   ],
+   "faults": {
+    "offset_1": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 7,
+     "L": 1,
+     "R": 0
+    },
+    "offset_2": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 7,
+     "L": 1,
+     "R": 0
+    },
+    "offset_5": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 7,
+     "L": 1,
+     "R": 0
+    },
+    "offset_10": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 7,
+     "L": 1,
+     "R": 0
+    },
+    "offset_20": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 7,
+     "L": 1,
+     "R": 0
+    },
+    "offset_50": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 7,
+     "L": 1,
+     "R": 0
+    },
+    "offset_100": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 7,
+     "L": 1,
+     "R": 0
+    },
+    "offset_200": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 7,
+     "L": 1,
+     "R": 0
+    },
+    "drift_10": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 7,
+     "L": 1,
+     "R": 0
+    },
+    "drift_20": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 7,
+     "L": 1,
+     "R": 0
+    },
+    "drift_50": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 7,
+     "L": 1,
+     "R": 0
+    },
+    "drift_100": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 7,
+     "L": 1,
+     "R": 0
+    },
+    "drift_200": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 7,
+     "L": 1,
+     "R": 0
+    },
+    "drift_500": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 7,
+     "L": 1,
+     "R": 0
+    },
+    "freeze_30": {
+     "flagged": 29,
+     "added": 22,
+     "D": 28,
+     "T": 7,
+     "L": 1,
+     "R": 0
+    },
+    "freeze_60": {
+     "flagged": 29,
+     "added": 22,
+     "D": 28,
+     "T": 7,
+     "L": 1,
+     "R": 0
+    },
+    "freeze_120": {
+     "flagged": 29,
+     "added": 22,
+     "D": 28,
+     "T": 7,
+     "L": 1,
+     "R": 0
+    },
+    "freeze_300": {
+     "flagged": 30,
+     "added": 23,
+     "D": 29,
+     "T": 7,
+     "L": 1,
+     "R": 0
+    },
+    "delay_0.1": {
+     "flagged": 30,
+     "added": 23,
+     "D": 29,
+     "T": 30,
+     "L": 1,
+     "R": 0
+    },
+    "delay_0.25": {
+     "flagged": 30,
+     "added": 23,
+     "D": 29,
+     "T": 30,
+     "L": 1,
+     "R": 0
+    },
+    "delay_0.5": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 30,
+     "L": 1,
+     "R": 0
+    },
+    "delay_1": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 10,
+     "L": 1,
+     "R": 0
+    },
+    "delay_2": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 9,
+     "L": 1,
+     "R": 0
+    },
+    "delay_5": {
+     "flagged": 30,
+     "added": 23,
+     "D": 30,
+     "T": 11,
+     "L": 1,
+     "R": 0
+    },
+    "loss_10": {
+     "flagged": 7,
+     "added": 1,
+     "D": 0,
+     "T": 6,
+     "L": 2,
+     "R": 0
+    },
+    "loss_30": {
+     "flagged": 8,
+     "added": 2,
+     "D": 0,
+     "T": 6,
+     "L": 2,
+     "R": 0
+    },
+    "loss_60": {
+     "flagged": 30,
+     "added": 23,
+     "D": 0,
+     "T": 7,
+     "L": 30,
+     "R": 0
+    },
+    "copy_exact": {
+     "flagged": 30,
+     "added": 23,
+     "D": 29,
+     "T": 30,
+     "L": 0,
+     "R": 30
+    },
+    "copy_lost10": {
+     "flagged": 30,
+     "added": 23,
+     "D": 29,
+     "T": 30,
+     "L": 0,
+     "R": 30
+    },
+    "copy_jitter20ms": {
+     "flagged": 30,
+     "added": 23,
+     "D": 29,
+     "T": 30,
+     "L": 0,
+     "R": 30
+    },
+    "copy_shortened": {
+     "flagged": 30,
+     "added": 23,
+     "D": 29,
+     "T": 30,
+     "L": 0,
+     "R": 0
+    },
+    "common_100": {
+     "flagged": 7,
+     "added": 0,
+     "D": 0,
+     "T": 7,
+     "L": 1,
+     "R": 0
+    },
+    "common_10000": {
+     "flagged": 7,
+     "added": 0,
+     "D": 0,
+     "T": 7,
+     "L": 1,
+     "R": 0
+    }
+   },
+   "detectable": {
+    "offset": 1.0,
+    "drift": 10.0,
+    "freeze": 30.0,
+    "delay": 0.1,
+    "loss": 60.0
+   }
+  },
+  {
+   "pair": "SR2410_HEMISPHERE-SEAPATH5_HDT",
+   "unit": "deg",
+   "windows": 660,
+   "usable": 660,
+   "calibration": 30,
+   "test": 30,
+   "refused": 0,
+   "limits": {
+    "median": [
+     0.6499999999999773,
+     3.1699999999999875
+    ],
+    "max": 5.550000000000011,
+    "time": [
+     49.06,
+     54.463
+    ],
+    "matched": 1197
+   },
+   "untouched": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "D",
+    "",
+    "",
+    "D",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "D",
+    "",
+    "D",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "D",
+    "",
+    "L"
+   ],
+   "faults": {
+    "offset_0.1": {
+     "flagged": 8,
+     "added": 2,
+     "D": 7,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "offset_0.2": {
+     "flagged": 9,
+     "added": 3,
+     "D": 8,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "offset_0.5": {
+     "flagged": 11,
+     "added": 7,
+     "D": 10,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "offset_1": {
+     "flagged": 11,
+     "added": 7,
+     "D": 10,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "offset_2": {
+     "flagged": 19,
+     "added": 16,
+     "D": 19,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "offset_5": {
+     "flagged": 30,
+     "added": 24,
+     "D": 30,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "offset_10": {
+     "flagged": 30,
+     "added": 24,
+     "D": 30,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "drift_0.5": {
+     "flagged": 10,
+     "added": 4,
+     "D": 9,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "drift_1": {
+     "flagged": 14,
+     "added": 8,
+     "D": 13,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "drift_2": {
+     "flagged": 11,
+     "added": 8,
+     "D": 10,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "drift_5": {
+     "flagged": 24,
+     "added": 20,
+     "D": 24,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "drift_10": {
+     "flagged": 30,
+     "added": 24,
+     "D": 30,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "freeze_30": {
+     "flagged": 6,
+     "added": 0,
+     "D": 5,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "freeze_60": {
+     "flagged": 7,
+     "added": 1,
+     "D": 7,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "freeze_120": {
+     "flagged": 8,
+     "added": 2,
+     "D": 8,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "freeze_300": {
+     "flagged": 11,
+     "added": 6,
+     "D": 11,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "delay_0.1": {
+     "flagged": 15,
+     "added": 9,
+     "D": 5,
+     "T": 11,
+     "L": 1,
+     "R": 0
+    },
+    "delay_0.25": {
+     "flagged": 16,
+     "added": 10,
+     "D": 5,
+     "T": 11,
+     "L": 1,
+     "R": 0
+    },
+    "delay_0.5": {
+     "flagged": 16,
+     "added": 10,
+     "D": 5,
+     "T": 13,
+     "L": 1,
+     "R": 0
+    },
+    "delay_1": {
+     "flagged": 7,
+     "added": 1,
+     "D": 6,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "delay_2": {
+     "flagged": 7,
+     "added": 1,
+     "D": 6,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "delay_5": {
+     "flagged": 7,
+     "added": 2,
+     "D": 6,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    },
+    "loss_10": {
+     "flagged": 30,
+     "added": 24,
+     "D": 5,
+     "T": 21,
+     "L": 28,
+     "R": 0
+    },
+    "loss_30": {
+     "flagged": 30,
+     "added": 24,
+     "D": 5,
+     "T": 30,
+     "L": 30,
+     "R": 0
+    },
+    "loss_60": {
+     "flagged": 30,
+     "added": 24,
+     "D": 5,
+     "T": 30,
+     "L": 30,
+     "R": 0
+    },
+    "copy_exact": {
+     "flagged": 30,
+     "added": 24,
+     "D": 30,
+     "T": 30,
+     "L": 1,
+     "R": 30
+    },
+    "copy_lost10": {
+     "flagged": 30,
+     "added": 24,
+     "D": 30,
+     "T": 30,
+     "L": 30,
+     "R": 30
+    },
+    "copy_jitter20ms": {
+     "flagged": 30,
+     "added": 24,
+     "D": 30,
+     "T": 30,
+     "L": 1,
+     "R": 30
+    },
+    "copy_shortened": {
+     "flagged": 30,
+     "added": 24,
+     "D": 30,
+     "T": 30,
+     "L": 1,
+     "R": 0
+    },
+    "common_10": {
+     "flagged": 6,
+     "added": 0,
+     "D": 5,
+     "T": 0,
+     "L": 1,
+     "R": 0
+    }
+   },
+   "detectable": {
+    "offset": 5.0,
+    "drift": 10.0,
+    "freeze": null,
+    "delay": null,
+    "loss": 10.0
+   }
+  },
+  {
+   "pair": "SR2410_HEMISPHERE-SEAPATH5_GGA",
+   "unit": "m",
+   "windows": 660,
+   "usable": 660,
+   "calibration": 30,
+   "test": 30,
+   "refused": 0,
+   "limits": {
+    "median": [
+     29.475447686041747,
+     36.970597491814246
+    ],
+    "max": 37.79460736866331,
+    "time": [
+     49.676,
+     52.5555
+    ],
+    "matched": 1197
+   },
+   "untouched": [
+    "",
+    "T",
+    "T",
+    "T",
+    "",
+    "T",
+    "T",
+    "",
+    "",
+    "",
+    "",
+    "T",
+    "T",
+    "",
+    "",
+    "",
+    "",
+    "T",
+    "",
+    "",
+    "",
+    "T",
+    "T",
+    "",
+    "T",
+    "T",
+    "T",
+    "",
+    "",
+    "L"
+   ],
+   "faults": {
+    "offset_1": {
+     "flagged": 14,
+     "added": 0,
+     "D": 0,
+     "T": 13,
+     "L": 1,
+     "R": 0
+    },
+    "offset_2": {
+     "flagged": 14,
+     "added": 0,
+     "D": 1,
+     "T": 13,
+     "L": 1,
+     "R": 0
+    },
+    "offset_5": {
+     "flagged": 21,
+     "added": 7,
+     "D": 11,
+     "T": 13,
+     "L": 1,
+     "R": 0
+    },
+    "offset_10": {
+     "flagged": 25,
+     "added": 11,
+     "D": 22,
+     "T": 13,
+     "L": 1,
+     "R": 0
+    },
+    "offset_20": {
+     "flagged": 29,
+     "added": 15,
+     "D": 26,
+     "T": 13,
+     "L": 1,
+     "R": 0
+    },
+    "offset_50": {
+     "flagged": 28,
+     "added": 14,
+     "D": 26,
+     "T": 13,
+     "L": 1,
+     "R": 0
+    },
+    "offset_100": {
+     "flagged": 30,
+     "added": 16,
+     "D": 30,
+     "T": 13,
+     "L": 1,
+     "R": 0
+    },
+    "offset_200": {
+     "flagged": 30,
+     "added": 16,
+     "D": 30,
+     "T": 13,
+     "L": 1,
+     "R": 0
+    },
+    "drift_10": {
+     "flagged": 24,
+     "added": 10,
+     "D": 19,
+     "T": 13,
+     "L": 1,
+     "R": 0
+    },
+    "drift_20": {
+     "flagged": 29,
+     "added": 15,
+     "D": 29,
+     "T": 13,
+     "L": 1,
+     "R": 0
+    },
+    "drift_50": {
+     "flagged": 30,
+     "added": 16,
+     "D": 30,
+     "T": 13,
+     "L": 1,
+     "R": 0
+    },
+    "drift_100": {
+     "flagged": 30,
+     "added": 16,
+     "D": 30,
+     "T": 13,
+     "L": 1,
+     "R": 0
+    },
+    "drift_200": {
+     "flagged": 30,
+     "added": 16,
+     "D": 30,
+     "T": 13,
+     "L": 1,
+     "R": 0
+    },
+    "drift_500": {
+     "flagged": 30,
+     "added": 16,
+     "D": 30,
+     "T": 13,
+     "L": 1,
+     "R": 0
+    },
+    "freeze_30": {
+     "flagged": 30,
+     "added": 16,
+     "D": 29,
+     "T": 13,
+     "L": 1,
+     "R": 0
+    },
+    "freeze_60": {
+     "flagged": 30,
+     "added": 16,
+     "D": 29,
+     "T": 13,
+     "L": 1,
+     "R": 0
+    },
+    "freeze_120": {
+     "flagged": 30,
+     "added": 16,
+     "D": 29,
+     "T": 13,
+     "L": 1,
+     "R": 0
+    },
+    "freeze_300": {
+     "flagged": 30,
+     "added": 16,
+     "D": 30,
+     "T": 13,
+     "L": 1,
+     "R": 0
+    },
+    "delay_0.1": {
+     "flagged": 13,
+     "added": 9,
+     "D": 0,
+     "T": 12,
+     "L": 1,
+     "R": 0
+    },
+    "delay_0.25": {
+     "flagged": 25,
+     "added": 12,
+     "D": 2,
+     "T": 25,
+     "L": 1,
+     "R": 0
+    },
+    "delay_0.5": {
+     "flagged": 19,
+     "added": 11,
+     "D": 11,
+     "T": 11,
+     "L": 2,
+     "R": 0
+    },
+    "delay_1": {
+     "flagged": 29,
+     "added": 15,
+     "D": 26,
+     "T": 13,
+     "L": 2,
+     "R": 0
+    },
+    "delay_2": {
+     "flagged": 30,
+     "added": 16,
+     "D": 29,
+     "T": 13,
+     "L": 2,
+     "R": 0
+    },
+    "delay_5": {
+     "flagged": 30,
+     "added": 16,
+     "D": 29,
+     "T": 14,
+     "L": 2,
+     "R": 0
+    },
+    "loss_10": {
+     "flagged": 30,
+     "added": 16,
+     "D": 0,
+     "T": 30,
+     "L": 26,
+     "R": 0
+    },
+    "loss_30": {
+     "flagged": 30,
+     "added": 16,
+     "D": 0,
+     "T": 30,
+     "L": 30,
+     "R": 0
+    },
+    "loss_60": {
+     "flagged": 30,
+     "added": 16,
+     "D": 0,
+     "T": 30,
+     "L": 30,
+     "R": 0
+    },
+    "copy_exact": {
+     "flagged": 30,
+     "added": 16,
+     "D": 30,
+     "T": 30,
+     "L": 1,
+     "R": 30
+    },
+    "copy_lost10": {
+     "flagged": 30,
+     "added": 16,
+     "D": 30,
+     "T": 30,
+     "L": 30,
+     "R": 30
+    },
+    "copy_jitter20ms": {
+     "flagged": 30,
+     "added": 16,
+     "D": 30,
+     "T": 30,
+     "L": 1,
+     "R": 30
+    },
+    "copy_shortened": {
+     "flagged": 30,
+     "added": 16,
+     "D": 30,
+     "T": 30,
+     "L": 1,
+     "R": 0
+    },
+    "common_100": {
+     "flagged": 14,
+     "added": 0,
+     "D": 0,
+     "T": 13,
+     "L": 1,
+     "R": 0
+    },
+    "common_10000": {
+     "flagged": 14,
+     "added": 0,
+     "D": 0,
+     "T": 13,
+     "L": 1,
+     "R": 0
+    }
+   },
+   "detectable": {
+    "offset": 100.0,
+    "drift": 20.0,
+    "freeze": 30.0,
+    "delay": 1.0,
+    "loss": 10.0
+   }
+  }
+ ]
+}
