@@ -1,0 +1,101 @@
+// Check the log import on synthetic logger files. Writes to a temporary folder only.
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { analyzeSession } from '../core/src/index.mjs';
+import { importLogs } from './import.mjs';
+
+const root = mkdtempSync(join(tmpdir(), 'securite-import-'));
+let folders = 0;
+const fresh = () => join(root, 'out' + ++folders);
+const put = (name, rows, end = '\r\n') => {
+  const path = join(root, name);
+  mkdirSync(join(path, '..'), { recursive: true });
+  writeFileSync(path, rows.join(end) + end, 'latin1');
+  return path;
+};
+const sentence = body => '$' + body + '*' + [...body].reduce((x, c) => x ^ c.charCodeAt(0), 0).toString(16).toUpperCase().padStart(2, '0');
+const heading = v => sentence(`HEHDT,${v.toFixed(2)},T`), two = n => String(n).padStart(2, '0');
+const names = folder => readdirSync(folder).sort();
+
+try {
+  // Three logger formats, one of them in two files with the later file first by name.
+  const scs = [], nav = [], iso = [];
+  for (let s = 0; s < 40; s++) {
+    scs.push(`07/18/2023,00:00:${two(s)}.100,${heading(100 + s / 10)}`);
+    nav.push(`NAV 2023/07/18 03:00:${two(s)}.200 GYRO ${heading(100.05 + s / 10)}`);
+    iso.push(`2023-07-18T00:00:${two(s)}.300400Z ${heading(100.1 + s / 10)}`);
+  }
+  nav.splice(5, 0, 'NAV 2023/07/18 03:00:04.900 GYRO $GPZDA,000004.90,18,07,2023,,*00');
+  put('nav/a.log', nav.slice(20));
+  put('nav/b.log', nav.slice(0, 20));
+  const a = put('scs.raw', scs), c = put('iso.txt', iso, '\n');
+
+  assert.throws(() => importLogs({ output: fresh(), sources: [{ label: 'A', path: a }] }), /time zone/);
+  let out = fresh();
+  let r = importLogs({ output: out, sources: [{ label: 'A', path: a }, { label: 'C', path: c }], zone: '+00:00' });
+  assert.deepEqual(names(out), ['2023-07-18T0000.index.tsv', '2023-07-18T0000.log', 'import.json', 'set-aside.tsv']);
+  assert.deepEqual([r.warnings, r.blocks[0].lines, r.blockMinutes], [[], 80, 1440]);
+  const bytes = readFileSync(join(out, r.blocks[0].name));
+  const { report } = await analyzeSession({ files: [{ name: 'log', bytes }], selection: { left: 1, right: 2, windowMs: 500 } });
+  assert.equal(report.comparison.matched, 40);
+  assert.ok(Math.abs(report.comparison.distance[1] - 0.1) < 1e-9 && Math.abs(report.comparison.deltaMs[1] - 200.4) < 1e-9);
+
+  // The index leads from each log line to the original bytes.
+  const raw = r.sources.flatMap(s => s.files).map(f => readFileSync(join(root, f.name), 'latin1'));
+  const index = readFileSync(join(out, '2023-07-18T0000.index.tsv'), 'latin1').trim().split('\n').slice(1);
+  bytes.toString('latin1').trim().split('\n').forEach((line, i) => {
+    const [file, number, byte] = index[i].split('\t').map(Number), text = line.split(': ')[1];
+    assert.ok(raw[file - 1].slice(byte).split(/\r?\n/)[0].endsWith(text));
+    assert.equal(raw[file - 1].slice(0, byte).split('\n').length, number);
+  });
+
+  // The offset is removed from local logger time only, and file order follows the recorded time.
+  out = fresh();
+  r = importLogs({ output: out, sources: [{ label: 'B', path: join(root, 'nav') }, { label: 'C', path: c }], zone: '+03:00' });
+  assert.deepEqual(r.sources[0].files.map(f => f.name), ['b.log', 'a.log']);
+  assert.deepEqual([r.sources[0].first, r.sources[1].first], ['2023-07-18T00:00:00.200Z', '2023-07-18T00:00:00.300400Z']);
+  assert.deepEqual(r.sources[0].files[0].otherSentences, { GPZDA: 1 });
+  r = importLogs({ output: fresh(), sources: [{ label: 'B', path: join(root, 'nav') }], zone: '+05:30' });
+  assert.equal(r.sources[0].first, '2023-07-17T21:30:00.200Z');
+
+  const mixed = put('mixed.log', [nav[0], nav[1].replace(' GYRO ', ' GYRO2 ')]);
+  r = importLogs({ output: fresh(), sources: [{ label: 'B', path: mixed }], zone: '+00:00' });
+  assert.match(r.warnings[0], /joins 2 logger device names: GYRO, GYRO2/);
+
+  // Nothing is dropped without a record.
+  const odd = [...iso.slice(0, 10), iso[4], '2023-07-18T00:00:60.000Z ' + heading(1), '2023-02-30T00:00:00Z ' + heading(1), 'power\x01loss', ...iso.slice(10),
+    '2023-07-18T00:01:00Z $HEHDT,12.3'];
+  out = fresh();
+  r = importLogs({ output: out, sources: [{ label: 'C', path: put('odd.txt', odd) }] });
+  const aside = readFileSync(join(out, 'set-aside.tsv'), 'latin1').trim().split('\n').slice(1).map(x => x.split('\t'));
+  assert.deepEqual(aside.map(x => [x[1], x[3]]), [['11', 'Time runs backwards'], ['13', 'Invalid time'], ['14', 'No supported time prefix']]);
+  assert.equal(aside[2][4], 'power\\x01loss');
+  assert.deepEqual([r.sources[0].files[0].kept, r.sources[0].files[0].second60, r.warnings.length], [42, 1, 4]);
+  assert.match(r.warnings[0], /by up to 5\.000 s/);
+  const file = r.sources[0].files[0];
+  assert.equal(file.kept + Object.values(file.setAside).reduce((x, y) => x + y) + Object.values(file.otherSentences).reduce((x, y) => x + y, 0), odd.length);
+
+  // Dates that cannot be month first, or cannot be told apart.
+  assert.throws(() => importLogs({ output: fresh(), sources: [{ label: 'A', path: put('day.raw', ['07/08/2023,00:00:00.1,' + heading(1), '18/07/2023,00:00:00.1,' + heading(1)]) }], zone: '+00:00' }), /day first/);
+  r = importLogs({ output: fresh(), sources: [{ label: 'A', path: put('may.raw', ['07/08/2023,00:00:00.1,' + heading(1)]) }], zone: '+00:00' });
+  assert.match(r.warnings[0], /month-first order is assumed/);
+
+  // Long recordings are divided so that every log fits the core.
+  const many = [];
+  for (let i = 0; i < 150000; i++) many.push(`${new Date(Date.UTC(2023, 6, 18) + i * 100).toISOString()} ${heading(i % 360)}`);
+  out = fresh();
+  r = importLogs({ output: out, sources: [{ label: 'C', path: put('many.txt', many) }] });
+  assert.deepEqual([r.blockMinutes, r.blocks.map(b => b.lines)], [120, [72000, 72000, 6000]]);
+
+  // Existing files stay as they are.
+  assert.throws(() => importLogs({ output: out, sources: [{ label: 'C', path: c }] }), /not empty/);
+  assert.throws(() => importLogs({ output: fileURLToPath(new URL('../import-output', import.meta.url)), sources: [{ label: 'C', path: c }] }), /outside the repository/);
+  assert.throws(() => importLogs({ output: fresh(), sources: [{ label: 'C', path: put('binary.dat', ['\x00\x01']) }] }), /No supported log line/);
+  assert.throws(() => importLogs({ output: fresh(), sources: [{ label: 'COM1', path: c }] }), /Unsupported label/);
+  console.log('Log import: three logger formats, time zones, set-aside lines, division and refusals pass.');
+} finally {
+  rmSync(root, { recursive: true });
+}
