@@ -49,6 +49,8 @@ jobs:
         run: node examples/compare.mjs
       - name: Example · repeats
         run: node examples/repeats.mjs
+      - name: Example · relay
+        run: node examples/relay.mjs
       - name: Example · packets
         run: node examples/packets.mjs
       - name: Example · anchors

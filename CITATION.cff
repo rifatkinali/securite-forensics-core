@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it as below.
+title: SECURITE Forensics
+type: software
+abstract: >-
+  Offline analysis of recorded marine navigation data. The software compares position and heading
+  series from NMEA 0183 logs and network captures, looks for values that one device repeats from
+  another, and traces each result back to the recorded line or packet. It is research software and
+  gives no incident verdict.
+authors:
+  - family-names: Kınalı
+    given-names: Rıfat
+version: 0.9.23-lab
+license: Apache-2.0
+repository-code: https://github.com/rifatkinali/securite-forensics-core
+keywords:
+  - marine navigation
+  - NMEA 0183
+  - digital forensics
+  - maritime cybersecurity
+  - network captures

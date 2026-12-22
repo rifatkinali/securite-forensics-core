@@ -75,6 +75,17 @@ Lag 600 ms | 119 of 119 value changes match | sustained
 
 At one message per second, each heading in series 2 is closer to the next heading in series 1 than to its own original. The paired count therefore shows no identical text. The repeat search tests constant lags up to 5 seconds and ignores the window. A repeated feed is a reason to check for forwarding. Physical independence stays `unverified`.
 
+## 6. Find a copy in another sentence type
+
+Run [relay.mjs](relay.mjs) with `node examples/relay.mjs`. The INS sends each heading of gyro 1 again as THS. Gyro 2 measures the same turn with its own small errors.
+
+~~~text
+INS | 251 of 251 value changes match gyro 1 | repeats
+GYRO2 | 78 of 256 value changes match gyro 1 | not-found
+~~~
+
+The search of the previous example cannot compare HDT with THS. The separate [relay search](../docs/RELAY.md) compares the values. The script also checks that the [figure](../docs/figures/relay.svg) in the overview shows these records. `node examples/relay.mjs --svg` prints the figure.
+
 ## Preserve results
 
 Use `result.mc1.bytes` and, when present, `result.si1.bytes` and `result.mapCoverage.bytes` for exact exports. Timing results provide `tu1.bytes`. Keep the matching `sha256` values and the original inputs together in a separate evidence location. Reformatting JSON changes its digest. The in-memory view contains BigInt values and cannot be directly serialized with ordinary JSON.stringify.
