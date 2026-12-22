@@ -1,0 +1,133 @@
+// Check the page on synthetic files. Its engine runs here as in the browser and must agree with the tools on real files.
+// Usage: node web/test.mjs     or     node web/test.mjs --compare FILE...   (writes to a temporary folder only)
+import assert from 'node:assert/strict';
+import { createHash, webcrypto } from 'node:crypto';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
+import vm from 'node:vm';
+import { capture, msg } from '../core/tests/support.mjs';
+import { importCaptures } from '../tools/capture.mjs';
+import { importLogs } from '../tools/import.mjs';
+import { inspect } from '../tools/report.mjs';
+import { render } from '../tools/report-page.mjs';
+import { syntheticEvent } from '../examples/event.mjs';
+import { engine, page } from './build.mjs';
+import { recognise } from './engine.mjs';
+import { createHash as shimHash } from './shim.mjs';
+
+// The engine sees only what a background script of a browser offers.
+const answers = [], self = { postMessage: m => answers.push(m) };
+vm.runInNewContext(engine(), { self, crypto: webcrypto, TextDecoder, TextEncoder, Uint8Array });
+async function call(message) {
+  await self.onmessage({ data: { id: 1, ...message } });
+  const { result, error } = answers.pop();
+  if (error !== undefined) throw Error(error);
+  return result;
+}
+const same = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
+const root = mkdtempSync(join(tmpdir(), 'securite-web-'));
+let folders = 0;
+
+// Every report of the page against the tools. Places must lead to the lines and packets of the chosen files.
+async function compare(files, options, prepare) {
+  const output = join(root, 'out' + ++folders), { parts } = await call({ step: 'start', files, options });
+  const made = prepare(output);
+  same(parts, (made.parts ?? made.blocks).map(p => p.name));
+  let places = 0;
+  for (const [index, name] of parts.entries()) {
+    const { page: shown, data: text } = await call({ step: 'report', index }), data = JSON.parse(text);
+    const direct = await inspect([{ name, bytes: readFileSync(join(output, name)) }]);
+    for (const key of ['start', 'end', 'groups', 'weak', 'unread']) same(data[key], direct[key]);
+    const bare = x => JSON.stringify(x, (k, v) => (['before', 'after', 'at', 'first', 'left', 'right'].includes(k) && v && typeof v === 'object' ? undefined : v));
+    for (const key of ['series', 'silences', 'pairs', 'rejected']) assert.equal(bare(data[key]), bare(direct[key]));
+    const lines = readFileSync(join(output, name), 'latin1').split('\n');
+    const check = (place, ref) => {
+      if (!ref) return assert.equal(place, null);
+      const sentence = lines[ref.line - 1].slice(lines[ref.line - 1].indexOf(': ') + 2), original = files.find(f => f.name === data.files[place.file - 1].name);
+      assert.ok(Buffer.from(original.bytes).toString('latin1', place.byte, place.byte + sentence.length + 80).includes(sentence));
+      places++;
+    };
+    for (const [i, s] of data.silences.entries()) { check(s.before, direct.silences[i].before); check(s.after, direct.silences[i].after); }
+    for (const [i, p] of data.pairs.entries()) if (p.at) { check(p.at.left, direct.pairs[i].at.left); check(p.at.right, direct.pairs[i].at.right); }
+    for (const f of data.files) assert.equal(f.sha256, createHash('sha256').update(files.find(x => x.name === f.name).bytes).digest('hex'));
+    assert.equal(shown, render(data));
+  }
+  return `${parts.length} reports equal, ${places} places found in the original files`;
+}
+const store = (folder, files) => files.map(f => {
+  mkdirSync(join(root, folder), { recursive: true });
+  writeFileSync(join(root, folder, f.name), f.bytes);
+  return join(root, folder, f.name);
+});
+const logger = (files, labels, zone) => compare(files, { labels, zone }, output => importLogs({
+  output, zone, sources: [...new Set(labels)].map((label, i) => {
+    store(`in${folders}-${i}`, files.filter((_, k) => labels[k] === label));
+    return { label, path: join(root, `in${folders}-${i}`) };
+  })
+}));
+const captures = (files, joined) => compare(files, { join: joined }, output => importCaptures({ output, files: store('in' + folders, files), text: true, join: joined }));
+
+try {
+  if (process.argv[2] === '--compare') {
+    const files = process.argv.slice(3).map(path => ({ name: basename(path), bytes: new Uint8Array(readFileSync(path)) }));
+    const { ask, zone, join: several, parts } = await call({ step: 'start', files }), prepared = recognise(files[0]).kind === 'prepared';
+    if (prepared) for (const index of parts.keys())
+      assert.equal((await call({ step: 'report', index })).data, JSON.stringify(await inspect([files.find(f => f.name === parts[index])]), null, 1));
+    console.log(prepared ? `${parts.length} reports equal` : ask ? await logger(files, ask.map(a => a.label), zone ? '+00:00' : null) : await captures(files, false));
+    if (several) console.log('Joined: ' + await captures(files, true));
+  } else {
+    for (const n of [0, 1, 55, 56, 63, 64, 65, 1000]) {
+      const bytes = Uint8Array.from({ length: n }, (_, i) => i * 7), hash = shimHash('sha256');
+      for (let i = 0; i < n; i += 37) hash.update(bytes.subarray(i, i + 37));
+      assert.equal(hash.digest(), createHash('sha256').update(bytes).digest('hex'));
+    }
+    const text = rows => new TextEncoder().encode(rows.join('\r\n') + '\r\n'), two = n => String(n).padStart(2, '0');
+    const row = (s, late, v) => `07/18/2023,00:${two(Math.floor(s / 60))}:${two(s % 60)}.${late},${msg(`HEHDT,${v.toFixed(1)},T`)}`;
+    const value = s => 100 + s % 40 / 10, numbers = Array.from({ length: 120 }, (_, i) => i);
+    const first = { name: 'GYRO-1_20230718-000000.Raw', bytes: text(numbers.map(s => row(s, 100, value(s)))) };
+    const second = { name: 'GYRO-1_20230718-000200.Raw', bytes: text(numbers.map(s => row(s + 150, 100, value(s)))) };
+    const other = { name: '2023-07-18 bridge.txt', bytes: text(['no time here', ...numbers.map(s => row(s, 300, value(s) + 0.2)), `07/18/2023,00:02:30.500,${msg('GPZDA,1,2,3')}`]) };
+
+    // Logger files: the page asks for the devices and the clock.
+    let result = await call({ step: 'start', files: [first, second, other] });
+    same(result, { ask: [{ name: first.name, label: 'GYRO-1' }, { name: second.name, label: 'GYRO-1' }, { name: other.name, label: 'bridge' }], zone: true });
+    assert.match(await logger([second, other, first], ['GYRO-1', 'B', 'GYRO-1'], '+03:00'), /^1 reports equal, 3 places/);   // the pause of the whole recording has no place
+    await call({ step: 'start', files: [first, other], options: { labels: ['A', 'B'], zone: '+00:00' } });
+    result = await call({ step: 'report', index: 0 });
+    assert.match(result.page, /Other message types, only counted: GPZDA 1\./);
+    assert.match(result.page, /1 lines set aside: No supported time prefix/);
+    assert.match(result.page, /Recording 2: <b>2023-07-18 bridge\.txt/);
+
+    // A file above 4 MiB is read in several steps.
+    const filler = msg('GPTXT,' + 'x'.repeat(50000));
+    const large = { name: 'large.Raw', bytes: text(numbers.flatMap(s => [row(s, 100, value(s)), `07/18/2023,00:${two(Math.floor(s / 60))}:${two(s % 60)}.200,${filler}`])) };
+    assert.ok(large.bytes.length > 5e6);
+    assert.match(await logger([large, other], ['L', 'B'], '+00:00'), /^1 reports equal/);
+
+    // Captures, prepared logs and the synthetic sample.
+    const frames = numbers.map(i => [1700000000 + (i >> 1), i % 2 * 1e8, 1000 + i % 2, msg(`HEHDT,${value(i >> 1).toFixed(1)},T`)]);
+    assert.match(await captures([{ name: 'a.pcap', bytes: new Uint8Array(capture(...frames)) }], false), /^1 reports equal/);
+    const event = syntheticEvent();
+    same(await call({ step: 'start', files: [event, { name: 'x.index.tsv', bytes: text(['a']) }] }), { parts: [event.name] });
+    result = await call({ step: 'report', index: 0 });
+    same(JSON.parse(result.data), JSON.parse(JSON.stringify(await inspect([event]))));
+    same(await call({ step: 'sample' }), { parts: [event.name] });
+
+    // Files that cannot be used say why.
+    const fails = (files, expected, options) => assert.rejects(call({ step: 'start', files, options }), expected);
+    await fails([{ name: 'a.vdr', bytes: text(['VDR']) }], /a\.vdr was not recognised.*voyage data recorder/);
+    await fails([event, first], /not both/);
+    await fails([{ name: 'a.log', bytes: new Uint8Array() }], /empty/);
+    await fails([], /No recording/);
+    await fails([{ name: 'z.log', bytes: text(['2024-01-01T00:00:00Z $GPZDA,1*00']) }], /No position/, { labels: ['A'] });
+    await fails([first], /Unsupported label/, { labels: ['../x'], zone: '+00:00' });
+
+    // The stored page is the one that these sources make, and it cannot reach the network.
+    const stored = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
+    assert.ok(stored === page(), 'docs/index.html is out of date. Run: node web/build.mjs > docs/index.html');
+    assert.match(stored, /default-src 'none'/);
+    assert.ok(!/(src|href)="(?!https:\/\/github\.com\/rifatkinali\/)[^"]|@import|connect-src/.test(stored.slice(0, stored.indexOf('<script'))));
+    console.log('Page: logger files, captures, prepared logs, places in the original files, messages and the stored page pass.');
+  }
+} finally { rmSync(root, { recursive: true, force: true }); }

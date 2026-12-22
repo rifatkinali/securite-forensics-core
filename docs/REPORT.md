@@ -2,7 +2,21 @@
 
 [Overview](../README.md) · [Prepare a recording](IMPORT.md) · [Repeated headings](RELAY.md) · [Limitations](LIMITATIONS.md)
 
-After an accident or a failure the first question is often simple. What is in the recording, and what is missing? [report.mjs](../tools/report.mjs) answers it on one page that opens in any browser and can be printed.
+After an accident or a failure the first question is often simple. What is in the recording, and what is missing? This report answers it on one page that can be printed.
+
+## In the browser
+
+Download [index.html](index.html) with *Download raw file* on GitHub, open it in a browser and drop the files on it. Nothing has to be installed. The page is one file that holds the core and the tools, and it also works without the internet. Its security policy forbids every network request, so the recording stays on the computer.
+
+- It reads PCAP and PCAPNG captures, the three logger formats of the [import](IMPORT.md) and prepared logs. Other files are refused with a reason.
+- For logger files it asks which device is in which file, and for the clock of the logger if the file does not state it.
+- Long captures and logger files are divided into parts with one report each. Up to 512 MB can be chosen at once.
+- The digests and the places in the report belong to the files you chose, not to a prepared copy.
+- Several network interfaces are reported separately. One button compares them together.
+
+## On the command line
+
+[report.mjs](../tools/report.mjs) writes the same report to a file.
 
 ~~~sh
 node tools/report.mjs --out=../case-01/report.html ../case-01/2024-02-11T0000.log
@@ -29,12 +43,14 @@ The report sets no alarm. It shows the largest difference and where it is, not w
 
 ## What to keep in mind
 
-- **Work on a copy and keep the original.** The page prints the digest of the file that was read. If you imported the recording first, that is the prepared file. The import index leads back to the original.
+- **Work on a copy and keep the original.** The report prints the digest of the file that was read. If you imported the recording first, that is the prepared file. The import index leads back to the original.
 - **Names are not proof.** “Gyro” or “ECDIS” comes from the two letters at the start of the message. A device can be set to send others.
 - **Differences include time.** Messages up to 500 ms apart are compared by their arrival. A ship at 10 knots moves about 5 m in a second, so a receiver that sends late appears behind.
 - **An interruption has many causes.** The device, the cable, the recorder or a lost satellite fix can stop usable messages.
-- The page covers one session within the limits of the core. For a longer recording write one report for each prepared part.
+- A report covers one session within the limits of the core. On the command line write one report for each prepared part of a longer recording.
 
 ## How it was checked
 
 A separate Python program calculated the counts, interruptions, differences and their places again from the text of 50 prepared logs of the [field checks](FIELD_CHECKS.md) and of the merchant ship log. All were equal. The repeat results have their own [check](RELAY.md#how-it-was-checked). [A synthetic test](../tools/test-report.mjs) covers late starts, early ends, slow senders, unusable messages, packets and refusals. The report has not been used on the recording of a real accident.
+
+The program inside the page gave the same results as the command line tools for raw logs of three research vessels, the merchant ship log and four published network captures. Every place it printed led to the right bytes of the original file. In the saved data the last digit of a distance can differ between a browser and Node.js, because they round sines and cosines differently. In one of the five a distance of 6.3 m differed in the fifteenth decimal place, and the report was the same. Five of these recordings were also opened with the page itself in Chromium, without a network connection. The page made no request. Firefox and Safari were not tried. [A test](../web/test.mjs) repeats the comparison on synthetic files and checks that `index.html` is built from the present sources. After a change run `node web/build.mjs > docs/index.html`.

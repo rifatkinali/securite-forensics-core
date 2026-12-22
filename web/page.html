@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>SECURITE Forensics · What does this recording hold?</title>
+<meta name="description" content="Drop a recording of ship navigation devices and get a one-page report of devices, interruptions, differences and repeats. Nothing is uploaded.">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#f4f5f6;color:#191919;font:15px/1.5 system-ui,-apple-system,'Segoe UI',Arial,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:32px 20px 48px}
+h1{font-size:26px;line-height:1.25;margin:0 0 6px}h2{font-size:17px;margin:0 0 6px}p{margin:6px 0}
+a{color:#1757ac}.quiet{color:#5a5a5a;font-size:14px}
+#drop{margin-top:20px;padding:36px 20px;border:2px dashed #9aa4b0;border-radius:10px;background:#fff;text-align:center}
+#drop.over{border-color:#1b64be;background:#eef4fc}
+button,.button{display:inline-block;font:inherit;font-weight:600;padding:9px 16px;border:1px solid #1b64be;border-radius:7px;background:#1b64be;color:#fff;cursor:pointer}
+button.second{background:#fff;color:#1b64be}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,#file:focus-visible+label{outline:3px solid #84b9f3;outline-offset:2px}
+#file{position:absolute;width:1px;height:1px;opacity:0}
+.box{margin-top:18px;padding:18px 20px;border-radius:10px;background:#fff;border:1px solid #dcdfe3}
+#error{border-color:#dc3c3d}
+table{border-collapse:collapse;width:100%}th{text-align:left;font-size:13px;color:#5a5a5a}td,th{padding:5px 12px 5px 0;overflow-wrap:anywhere}
+input[type=text],select{font:inherit;padding:6px 8px;border:1px solid #9aa4b0;border-radius:6px;background:#fff;max-width:100%}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+iframe{display:block;width:100%;height:600px;margin-top:12px;border:1px solid #dcdfe3;border-radius:10px;background:#fff}
+details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>What does this recording hold?</h1>
+<p>Drop a recording of ship navigation devices. You get one page with the devices, the interruptions, the largest differences and the values that one device only repeats from another.</p>
+<p class="quiet">The recording stays on this computer. The page sends nothing and also works without the internet.</p>
+
+<div id="drop">
+  <p><input type="file" id="file" multiple><label class="button" for="file">Choose files</label></p>
+  <p>or drop them here</p>
+  <p class="quiet"><button class="second" id="sample">Try a synthetic recording</button></p>
+</div>
+
+<p id="busy" class="box" role="status" hidden>Reading …</p>
+<p id="error" class="box" role="alert" hidden></p>
+
+<form id="ask" class="box" hidden>
+  <h2>Which device is in which file?</h2>
+  <p class="quiet">Give files of the same device the same name. Use letters, digits, dots, hyphens and underscores.</p>
+  <table><thead><tr><th>File</th><th>Device</th></tr></thead><tbody id="names"></tbody></table>
+  <p id="clock"><label>These logs do not say which clock they use. The logger clock was<br><select id="zone"></select></label></p>
+  <p><button>Write the report</button></p>
+</form>
+
+<div id="result" hidden>
+  <div class="bar">
+    <label id="choose">Part <select id="part"></select></label>
+    <button id="print">Print or save as PDF</button>
+    <button class="second" id="save">Save the page</button>
+    <button class="second" id="data">Save the data</button>
+    <button class="second" id="join">Compare all network interfaces together</button>
+  </div>
+  <iframe id="view" title="Report" sandbox="allow-same-origin allow-modals"></iframe>
+</div>
+
+<details>
+  <summary>Which files can it read?</summary>
+  <ul>
+    <li>Network captures of the bridge network: PCAP and PCAPNG</li>
+    <li>Text logs with a time in every line: <code>2024-02-11T00:00:00.100Z $HEHDT,…</code>, <code>02/11/2024,00:00:00.100,$HEHDT,…</code> or <code>NAV 2024/02/11 00:00:00.100 GYRO $HEHDT,…</code></li>
+    <li>Not the files of a voyage data recorder (VDR). Export them with the software of the manufacturer first.</li>
+  </ul>
+  <p>It reads positions (GGA, RMC) and headings (HDT, THS). Long captures and logger files are divided into parts, one report for each. Up to 512 MB at once.</p>
+</details>
+<details>
+  <summary>What should I keep in mind?</summary>
+  <p>Work on a copy and keep the original recording unchanged. The report names no cause and assigns no fault. It is research software and supports an expert. It has not been used on the recording of a real accident.</p>
+</details>
+<p class="quiet"><a href="https://github.com/rifatkinali/securite-forensics-core/blob/main/docs/REPORT.md">How to read the report</a> · <a href="https://github.com/rifatkinali/securite-forensics-core">Source code</a> · Apache License 2.0</p>
+</main>
+
+<script type="text/plain" id="engine">
+/* ENGINE */
+</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), LIMIT = 512 * 1024 * 1024;
+const worker = new Worker(URL.createObjectURL(new Blob([$('engine').textContent], { type: 'text/javascript' })));
+const waiting = new Map();
+let count = 0, chosen = [], options = {}, names = [], shown = null, turn = 0;
+worker.onmessage = ({ data }) => {
+  const { yes, no } = waiting.get(data.id);
+  waiting.delete(data.id);
+  if (data.error === undefined) yes(data.result); else no(Error(data.error));
+};
+worker.onerror = event => { for (const { no } of waiting.values()) no(Error(event.message || 'The page could not start.')); waiting.clear(); };
+const call = message => new Promise((yes, no) => { waiting.set(++count, { yes, no }); worker.postMessage({ ...message, id: count }); });
+
+function show(...ids) { for (const id of ['busy', 'error', 'ask', 'result']) $(id).hidden = !ids.includes(id); }
+// A later choice replaces an earlier one that is still running.
+async function run(work) {
+  const mine = ++turn, current = () => mine === turn;
+  show('busy');
+  try { await work(current); }
+  catch (error) { if (current()) { $('error').textContent = error.message; show('error'); } }
+}
+async function next(result, current) {
+  if (!current()) return;
+  if (result.ask) {
+    $('names').replaceChildren(...result.ask.map(({ name, label }) => {
+      const row = document.createElement('tr'), input = document.createElement('input');
+      Object.assign(input, { type: 'text', value: label, required: true, pattern: '[A-Za-z][A-Za-z0-9_.\\-]{0,63}' });
+      input.setAttribute('aria-label', 'Device in ' + name);
+      row.append(document.createElement('td'), document.createElement('td'));
+      row.children[0].textContent = name;
+      row.children[1].append(input);
+      return row;
+    }));
+    $('clock').hidden = !result.zone;
+    $('zone').required = result.zone;
+    return show('ask');
+  }
+  names = result.parts;
+  $('part').replaceChildren(...names.map((name, i) => new Option(`${i + 1} of ${names.length}: ${name.replace(/\.log$/, '')}`, i)));
+  $('choose').hidden = names.length < 2;
+  $('join').hidden = !result.join;
+  await open(0, current);
+}
+async function open(index, current) {
+  const result = await call({ step: 'report', index });
+  if (!current()) return;
+  shown = { ...result, name: names[index].replace(/\.[^.]*$/, '') };
+  $('view').srcdoc = result.page;
+  show('result');
+}
+const begin = extra => run(async current => {
+  options = { ...options, ...extra };
+  if (chosen.reduce((n, f) => n + f.size, 0) > LIMIT) throw Error('Choose up to 512 MB at once.');
+  const files = await Promise.all(chosen.map(async f => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })));
+  if (current()) await next(await call({ step: 'start', files, options }), current);
+});
+const take = list => { if (list.length) { chosen = [...list]; options = {}; begin({}); } };
+
+$('file').onchange = event => { take([...event.target.files]); event.target.value = ''; };
+for (const type of ['dragover', 'dragleave', 'drop']) addEventListener(type, event => {
+  event.preventDefault();
+  $('drop').classList.toggle('over', type === 'dragover');
+  if (type === 'drop') take(event.dataTransfer.files);
+});
+$('sample').onclick = () => run(async current => next(await call({ step: 'sample' }), current));
+$('ask').onsubmit = event => {
+  event.preventDefault();
+  begin({ labels: [...$('names').querySelectorAll('input')].map(i => i.value), zone: $('clock').hidden ? null : $('zone').value });
+};
+$('part').onchange = event => run(current => open(+event.target.value, current));
+$('join').onclick = () => begin({ join: true });
+$('view').onload = () => { const d = $('view').contentDocument; $('view').style.height = '0'; if (d?.body) $('view').style.height = d.documentElement.scrollHeight + 4 + 'px'; };
+$('print').onclick = () => $('view').contentWindow.print();
+const save = (text, type, ending) => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([text], { type }));
+  link.download = shown.name + ending;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+};
+$('save').onclick = () => save(shown.page, 'text/html', '-report.html');
+$('data').onclick = () => save(shown.data, 'application/json', '-report.json');
+
+$('zone').append(new Option('Choose …', ''), new Option('UTC', '+00:00'));
+for (let m = -720; m <= 840; m += 30) if (m) {
+  const a = Math.abs(m), z = (m < 0 ? '-' : '+') + String(Math.floor(a / 60)).padStart(2, '0') + ':' + String(a % 60).padStart(2, '0');
+  $('zone').append(new Option('UTC' + z, z));
+}
+</script>
+</body>
+</html>
