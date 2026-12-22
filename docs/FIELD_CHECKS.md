@@ -163,7 +163,7 @@ The device names follow the talker codes HE, IN, EI and GP. The second question 
 - **The three headings most likely come from one gyro.** All 916 INS headings and all 546 ECDIS headings with a gyro sentence in the 2 s before repeat a value from that time. With gyro values that are 10 to 60 s older the share is 3% to 7%. As a control, one gyro of TN420 was traced to the other in 2,890 blocks of the same length. The median share was 33% and the highest 79%. The two gyros of TN420 also differ by a small angle, which lowers their share.
 - **The INS positions most likely come from the two GPS receivers.** Each of the 549 INS positions arrives within 50 ms of a GPS sentence with the same fix time, altitude and HDOP.
 - **The INS hides the distance between the receivers.** For the same fix time the two GPS positions are 9.27 m apart at the median. The two INS positions are 0.48 m apart. The INS probably moves each position to a common point of the ship.
-- **The repeat search found one of the three heading links.** It read `partial` for INS and ECDIS, with 75 matching changes in a row. It could not test the gyro against the others, because they send another sentence type.
+- **The repeat search found one of the three heading links.** It read `partial` for INS and ECDIS, with 75 matching changes in a row. It could not test the gyro against the others, because they send another sentence type. The [relay search](RELAY.md) was written after this check and finds these links.
 - **Both GPS receivers use the talker GP.** The log does not name the input, so the core holds them as one series. 317 of 549 GPS GGA sentences found no unique partner.
 
 Agreement between these displays is therefore not three separate confirmations. The wiring of the ship is not published, so the shared source is an inference from the values. The tracing rules came from a first look at this log. The comparison with older values and separate gyros was fixed before it was run. The sample is too short, and the course too steady, to measure error rates. The [result file](../validation/merchant-results.json) holds totals only.
@@ -200,6 +200,7 @@ python3 -B clock.py ../../field-work
 python3 -B faults.py ../../field-work
 python3 -B attack.py ../../field-work
 python3 -B merchant.py ../../field-work
+python3 -B relay.py ../../field-work
 ~~~
 
-`check.py` and `ais.py` write `results.json`. `clock.py`, `faults.py`, `attack.py` and `merchant.py` write their own result files. `faults.py` runs `faults.mjs` on four pairs at a time and took about 5 minutes on four cores. `attack.py` downloads its table and does not need the ship recordings. `merchant.py` takes 0.3 MB out of the published sample and needs the TN420 gyro files. Every check stops at the first difference. The run used Node.js 22.24.0, Python 3.13.18 and numpy 2.5.3 on Linux. Continuous integration does not repeat it because of the download size.
+`check.py` and `ais.py` write `results.json`. `clock.py`, `faults.py`, `attack.py`, `merchant.py` and `relay.py` write their own result files. `faults.py` runs `faults.mjs` on four pairs at a time and took about 5 minutes on four cores. `attack.py` downloads its table and does not need the ship recordings. `merchant.py` takes 0.3 MB out of the published sample and needs the TN420 gyro files. `relay.py` needs its log and took about 4 minutes on four cores. Every check stops at the first difference. The run used Node.js 22.24.0, Python 3.13.18 and numpy 2.5.3 on Linux. Continuous integration does not repeat it because of the download size.

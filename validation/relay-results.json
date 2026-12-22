@@ -1,0 +1,420 @@
+{
+ "limits": {
+  "lagMs": [
+   -1000,
+   5000
+  ],
+  "stepMs": 50,
+  "holdMs": 2000,
+  "minimumChanges": 20,
+  "minimumShare": 0.95,
+  "olderMs": [
+   10000,
+   20000,
+   30000,
+   40000,
+   50000,
+   60000
+  ],
+  "steadyShare": 0.5
+ },
+ "tests": 34620,
+ "pairs": {
+  "TN420_GYRO1-GYRO2_HDT": {
+   "separate": {
+    "sessions": {
+     "readings": {
+      "not-found": 40
+     },
+     "medianShare": 0.0432,
+     "highestShare": 0.1111,
+     "lowestShare": 0.0247,
+     "lagMs": [
+      -1000,
+      3700
+     ]
+    },
+    "parts": {
+     "readings": {
+      "not-found": 5791,
+      "too-few-changes": 25
+     },
+     "medianShare": 0.0556,
+     "highestShare": 0.4194,
+     "lowestShare": 0.0,
+     "lagMs": [
+      -1000,
+      5000
+     ]
+    }
+   },
+   "coarse": {
+    "sessions": {
+     "readings": {
+      "not-found": 40
+     },
+     "medianShare": 0.4215,
+     "highestShare": 0.7121,
+     "lowestShare": 0.2711,
+     "lagMs": [
+      -1000,
+      500
+     ]
+    },
+    "parts": {
+     "readings": {
+      "not-found": 5785,
+      "too-few-changes": 30,
+      "repeats": 1
+     },
+     "medianShare": 0.465,
+     "highestShare": 0.95,
+     "lowestShare": 0.0755,
+     "lagMs": [
+      -1000,
+      5000
+     ]
+    }
+   },
+   "relay": {
+    "sessions": {
+     "readings": {
+      "repeats": 20
+     },
+     "medianShare": 1.0,
+     "highestShare": 1.0,
+     "lowestShare": 1.0,
+     "lagMs": [
+      0,
+      0
+     ]
+    },
+    "parts": {
+     "readings": {
+      "repeats": 2888,
+      "too-few-changes": 17,
+      "too-steady": 3
+     },
+     "medianShare": 1.0,
+     "highestShare": 1.0,
+     "lowestShare": 1.0,
+     "lagMs": [
+      0,
+      0
+     ]
+    }
+   }
+  },
+  "RR2401_GYRO-SEAPATH_HDT": {
+   "separate": {
+    "sessions": {
+     "readings": {
+      "not-found": 70
+     },
+     "medianShare": 0.0172,
+     "highestShare": 0.2085,
+     "lowestShare": 0.0005,
+     "lagMs": [
+      -1000,
+      5000
+     ]
+    },
+    "parts": {
+     "readings": {
+      "not-found": 1838
+     },
+     "medianShare": 0.0302,
+     "highestShare": 0.7532,
+     "lowestShare": 0.0,
+     "lagMs": [
+      -1000,
+      5000
+     ]
+    }
+   },
+   "coarse": {
+    "sessions": {
+     "readings": {
+      "not-found": 68,
+      "too-few-changes": 2
+     },
+     "medianShare": 0.1527,
+     "highestShare": 0.8133,
+     "lowestShare": 0.0097,
+     "lagMs": [
+      -1000,
+      4950
+     ]
+    },
+    "parts": {
+     "readings": {
+      "not-found": 1706,
+      "too-few-changes": 100,
+      "too-steady": 1,
+      "repeats": 31
+     },
+     "medianShare": 0.2429,
+     "highestShare": 1.0,
+     "lowestShare": 0.0,
+     "lagMs": [
+      -1000,
+      5000
+     ]
+    }
+   },
+   "relay": {
+    "sessions": {
+     "readings": {
+      "repeats": 34,
+      "too-few-changes": 1
+     },
+     "medianShare": 1.0,
+     "highestShare": 1.0,
+     "lowestShare": 1.0,
+     "lagMs": [
+      0,
+      50
+     ]
+    },
+    "parts": {
+     "readings": {
+      "repeats": 854,
+      "too-steady": 12,
+      "too-few-changes": 53
+     },
+     "medianShare": 1.0,
+     "highestShare": 1.0,
+     "lowestShare": 1.0,
+     "lagMs": [
+      0,
+      200
+     ]
+    }
+   }
+  },
+  "SR2410_SEAPATH5-SEAPATH3_HDT": {
+   "separate": {
+    "sessions": {
+     "readings": {
+      "not-found": 110
+     },
+     "medianShare": 0.1653,
+     "highestShare": 0.2372,
+     "lowestShare": 0.0476,
+     "lagMs": [
+      -1000,
+      3650
+     ]
+    },
+    "parts": {
+     "readings": {
+      "not-found": 2964,
+      "too-few-changes": 3,
+      "repeats": 1
+     },
+     "medianShare": 0.1626,
+     "highestShare": 0.963,
+     "lowestShare": 0.0,
+     "lagMs": [
+      -1000,
+      5000
+     ]
+    }
+   },
+   "coarse": {
+    "sessions": {
+     "readings": {
+      "not-found": 110
+     },
+     "medianShare": 0.8285,
+     "highestShare": 0.9241,
+     "lowestShare": 0.3171,
+     "lagMs": [
+      -1000,
+      3250
+     ]
+    },
+    "parts": {
+     "readings": {
+      "too-few-changes": 431,
+      "not-found": 1977,
+      "repeats": 559,
+      "too-steady": 1
+     },
+     "medianShare": 0.88,
+     "highestShare": 1.0,
+     "lowestShare": 0.0455,
+     "lagMs": [
+      -1000,
+      5000
+     ]
+    }
+   },
+   "relay": {
+    "sessions": {
+     "readings": {
+      "repeats": 55
+     },
+     "medianShare": 1.0,
+     "highestShare": 1.0,
+     "lowestShare": 1.0,
+     "lagMs": [
+      0,
+      50
+     ]
+    },
+    "parts": {
+     "readings": {
+      "too-few-changes": 212,
+      "too-steady": 25,
+      "repeats": 1247
+     },
+     "medianShare": 1.0,
+     "highestShare": 1.0,
+     "lowestShare": 1.0,
+     "lagMs": [
+      0,
+      200
+     ]
+    }
+   }
+  },
+  "SR2410_HEMISPHERE-SEAPATH5_HDT": {
+   "separate": {
+    "sessions": {
+     "readings": {
+      "not-found": 74
+     },
+     "medianShare": 0.0039,
+     "highestShare": 0.0091,
+     "lowestShare": 0.0011,
+     "lagMs": [
+      -950,
+      5000
+     ]
+    },
+    "parts": {
+     "readings": {
+      "not-found": 2932
+     },
+     "medianShare": 0.0035,
+     "highestShare": 0.0566,
+     "lowestShare": 0.0,
+     "lagMs": [
+      -1000,
+      5000
+     ]
+    }
+   },
+   "coarse": {
+    "sessions": {
+     "readings": {
+      "not-found": 74
+     },
+     "medianShare": 0.0272,
+     "highestShare": 0.0778,
+     "lowestShare": 0.0077,
+     "lagMs": [
+      -1000,
+      4900
+     ]
+    },
+    "parts": {
+     "readings": {
+      "too-few-changes": 222,
+      "not-found": 2710
+     },
+     "medianShare": 0.0232,
+     "highestShare": 0.3477,
+     "lowestShare": 0.0,
+     "lagMs": [
+      -1000,
+      5000
+     ]
+    }
+   },
+   "relay": {
+    "sessions": {
+     "readings": {
+      "repeats": 37
+     },
+     "medianShare": 1.0,
+     "highestShare": 1.0,
+     "lowestShare": 1.0,
+     "lagMs": [
+      0,
+      0
+     ]
+    },
+    "parts": {
+     "readings": {
+      "repeats": 1464,
+      "too-few-changes": 1,
+      "too-steady": 1
+     },
+     "medianShare": 1.0,
+     "highestShare": 1.0,
+     "lowestShare": 1.0,
+     "lagMs": [
+      0,
+      0
+     ]
+    }
+   }
+  }
+ },
+ "coarsePartsWith200Changes": {
+  "allMatched": 1,
+  "of": 7354
+ },
+ "merchant": {
+  "INTHS to HEHDT": {
+   "reading": "repeats",
+   "lagMs": -300,
+   "compared": 210,
+   "matched": 210,
+   "run": 210,
+   "olderShare": 0.06179775280898876
+  },
+  "INTHS to EITHS": {
+   "reading": "repeats",
+   "lagMs": -300,
+   "compared": 210,
+   "matched": 210,
+   "run": 210,
+   "olderShare": 0.04455445544554455
+  },
+  "HEHDT to INTHS": {
+   "reading": "repeats",
+   "lagMs": 0,
+   "compared": 211,
+   "matched": 211,
+   "run": 211,
+   "olderShare": 0.06179775280898876
+  },
+  "HEHDT to EITHS": {
+   "reading": "repeats",
+   "lagMs": 0,
+   "compared": 210,
+   "matched": 210,
+   "run": 210,
+   "olderShare": 0.06179775280898876
+  },
+  "EITHS to INTHS": {
+   "reading": "repeats",
+   "lagMs": -850,
+   "compared": 211,
+   "matched": 206,
+   "run": 95,
+   "olderShare": 0.039603960396039604
+  },
+  "EITHS to HEHDT": {
+   "reading": "repeats",
+   "lagMs": -1000,
+   "compared": 210,
+   "matched": 210,
+   "run": 210,
+   "olderShare": 0.039603960396039604
+  }
+ }
+}
