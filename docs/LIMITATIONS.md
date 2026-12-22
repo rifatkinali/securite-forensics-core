@@ -43,4 +43,4 @@ Report matched and unmatched counts for each series. State how many observations
 
 Record the input digests and file order, measurement kind, grouping policy, series IDs, window, exclusions and map revision. For TU1 include the clock basis, error bound and how it was obtained. Distinguish observations from operator declarations and explain plausible alternatives.
 
-A digest checks byte equality against a reference. It cannot authenticate an original recorder, establish custody or prove that the recording was complete. The synthetic tests exercise defined cases. They provide no estimate of field accuracy, error prevalence or suitability for live navigation.
+A digest checks byte equality against a reference. It cannot authenticate an original recorder, establish custody or prove that the recording was complete. The synthetic tests exercise defined cases. The [field checks](FIELD_CHECKS.md) confirm the calculations on recordings from five research vessels. Neither provides an estimate of field accuracy, error prevalence or suitability for live navigation.

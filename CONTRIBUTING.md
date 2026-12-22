@@ -4,10 +4,10 @@ The project does not currently seek external code contributions. Problem reports
 
 ## Review boundaries
 
-- Keep documentation under `docs/` and worked scripts under `examples/`. Use the root README as the entry point. Resolve links relative to the current document.
+- Keep documentation under `docs/`, worked scripts under `examples/` and the scripts for published recordings under `validation/`. Use the root README as the entry point. Resolve links relative to the current document.
 - Preserve `core/` as a complete snapshot. A scientific change needs a separate review, an explanation of the behavioural change and comparisons against the original expectations.
 - Describe changed units, accepted inputs, time semantics or wire fields explicitly. Follow the [contract versioning rules](core/contracts/README.md).
-- Keep generated exports, personal declarations, conversations, incident data and source archives outside the tree. Use only the supplied synthetic material for demonstrations.
+- Keep generated exports, personal declarations, conversations, incident data and source archives outside the tree. Use only the supplied synthetic material for demonstrations. Checks on ship recordings cite published, openly licensed sources and store totals, never the recordings.
 
 ## Local review checklist
 
@@ -18,4 +18,4 @@ The project does not currently seek external code contributions. Problem reports
 
 ## Development disclosure
 
-Development involved ChatGPT, OpenAI Codex and Claude for coding assistance. Codex assisted with modularisation, packaging and this documentation. The 0.9.23 repeat search, map coverage, their tests and the related text were written with Claude. Tool use is documented at project level. The available history does not establish which tool contributed to every line. The repository includes synthetic fixtures and frozen regression expectations. Historic third-party datasets are not included.
+Development involved ChatGPT, OpenAI Codex and Claude for coding assistance. Codex assisted with modularisation, packaging and this documentation. The 0.9.23 repeat search, map coverage, their tests and the related text were written with Claude. Tool use is documented at project level. The available history does not establish which tool contributed to every line. The repository includes synthetic fixtures and frozen regression expectations. The field checks and their scripts were also written with Claude. Third-party datasets are cited but not included.

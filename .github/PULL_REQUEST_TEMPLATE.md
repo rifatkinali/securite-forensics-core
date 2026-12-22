@@ -7,7 +7,7 @@ What observation or interpretation does this change affect?
 - [ ] Commands, runtime versions and observed results recorded
 - [ ] Examples checked against the documented output
 - [ ] Core snapshot unchanged, or separate scientific review identified
-- [ ] No private evidence, identifying paths or real vessel data included
+- [ ] No private evidence, identifying paths or recordings included. Published recordings are cited, not copied
 
 ## Provenance and limitations
 

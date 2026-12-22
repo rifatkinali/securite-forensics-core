@@ -72,7 +72,7 @@ The first map revision (`SECURITE-SM1/1`) distinguishes source devices and multi
 | `not-assessed` | The work limit was reached |
 | `different-formats` | The sentence types differ |
 
-The limits come from 1,240 simulated heading pairs in [criteria.mjs](../core/tests/criteria.mjs). Copies with jitter, 10% loss, thinning or 1% corruption matched in at least 96% of the changes. Independent sensors with 0.02° to 0.2° of noise matched in at most 65%, with runs up to 34. Two noise-free sensors that print coarse values can reach 100%. The search cannot separate that case from a copy. These figures describe simulated records. They are not a success rate on ships.
+The limits come from 1,240 simulated heading pairs in [criteria.mjs](../core/tests/criteria.mjs). Copies with jitter, 10% loss, thinning or 1% corruption matched in at least 96% of the changes. Independent sensors with 0.02° to 0.2° of noise matched in at most 65%, with runs up to 34. Two noise-free sensors that print coarse values can reach 100%. The search cannot separate that case from a copy. These figures describe simulated records. They are not a success rate on ships. In the [field checks](FIELD_CHECKS.md) the longest coincidental run was 47, between two heading sensors on one ship.
 
 A `sustained` or `partial` result for two devices that the map declares as different is reported first as a contradiction. The map and the pairs stay unchanged.
 

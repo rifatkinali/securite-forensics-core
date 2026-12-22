@@ -1,0 +1,269 @@
+{
+ "licence": "R2R filesets are dedicated to the public domain (CC0 1.0 or Public Domain Mark). No recording is stored in this repository.",
+ "ais": {
+  "repository": "https://github.com/caribewave/vessels-monitoring",
+  "commit": "de7996953c5808734abab2dc19c5cf0a261058dc",
+  "path": "data/log_ais",
+  "licence": "CC BY 4.0",
+  "credit": "CaribeWave, Vernon AIS station"
+ },
+ "filesets": [
+  {
+   "id": 164144,
+   "cruise": "AR86-01",
+   "vessel": "Armstrong",
+   "device": "Kongsberg DPS112 [dgnss]",
+   "doi": "10.7284/164144",
+   "url": "https://service.rvdata.us/data/cruise/AR86-01/fileset/164144",
+   "files": 96,
+   "manifestSha256": "7ece15e6b930d2d018edb1af4f7dd19458d9299403e36a9c8d130342c0cd5305"
+  },
+  {
+   "id": 164152,
+   "cruise": "AR86-01",
+   "vessel": "Armstrong",
+   "device": "CCTech C-NavX1 GNSS",
+   "doi": "10.7284/164152",
+   "url": "https://www.ncei.noaa.gov/data/oceans/archive/arc0249/0319831/1.1/data/0-data/AR86-01_164152_gnss/",
+   "files": 96,
+   "manifestSha256": "05401005a88f191ca741fcfb1bf8954f7811f7c5bc978e56f5d0a002a19e7093"
+  },
+  {
+   "id": 164186,
+   "cruise": "AR86-02",
+   "vessel": "Armstrong",
+   "device": "Kongsberg DPS112 [dgnss]",
+   "doi": "10.7284/164186",
+   "url": "https://www.ncei.noaa.gov/data/oceans/archive/arc0249/0319830/1.1/data/0-data/AR86-02_164186_gnss/",
+   "files": 126,
+   "manifestSha256": "ab0f0852598141131543f21199db52a803b030cfd7cb903837ada55fee395559"
+  },
+  {
+   "id": 164202,
+   "cruise": "AR86-02",
+   "vessel": "Armstrong",
+   "device": "CCTech C-NavX1 GNSS",
+   "doi": "10.7284/164202",
+   "url": "https://service.rvdata.us/data/cruise/AR86-02/fileset/164202",
+   "files": 123,
+   "manifestSha256": "cbc23a11e52563cefc2e7067e7a19bf976e0196a1a5df8eb6254d1377fb51e75"
+  },
+  {
+   "id": 166696,
+   "cruise": "AT50-32",
+   "vessel": "Atlantis",
+   "device": "CCTech C-Nav 3050",
+   "doi": "10.7284/166696",
+   "url": "https://www.ncei.noaa.gov/data/oceans/archive/arc0243/0313951/1.1/data/0-data/AT50-32_166696_gnss/",
+   "files": 292,
+   "manifestSha256": "19d4306c76dd236b0080d8c118cfcc4fe11528ae15a8801c8ef1b44ad3801bd1"
+  },
+  {
+   "id": 156969,
+   "cruise": "TN420",
+   "vessel": "Thompson",
+   "device": "CCTech C-Nav 3050",
+   "doi": "10.7284/156969",
+   "url": "https://www.ncei.noaa.gov/data/oceans/archive/arc0229/0295136/2.3/data/0-data/TN420_156969_gnss/",
+   "files": 12,
+   "manifestSha256": "11ffc9e8ed24655ad04108011fb300a449b6cda708534200dbeff9f6b1c755e5"
+  },
+  {
+   "id": 156977,
+   "cruise": "TN420",
+   "vessel": "Thompson",
+   "device": "Applanix POS/MV-320 V5",
+   "doi": "10.7284/156977",
+   "url": "https://www.ncei.noaa.gov/data/oceans/archive/arc0229/0295136/2.3/data/0-data/TN420_156977_ins/",
+   "files": 12,
+   "manifestSha256": "f62d6f5012de3315a9c9f61372457d4a32bd359f483aa4282dd3659251cdf7b9"
+  },
+  {
+   "id": 156978,
+   "cruise": "TN420",
+   "vessel": "Thompson",
+   "device": "Sperry NAVIGAT 3000 [#2]",
+   "doi": "10.7284/156978",
+   "url": "https://g-1e773d.99817a.0ec8.data.globus.org/TN420/TN420_156978_gyrocompass.tar.gz",
+   "files": 12,
+   "manifestSha256": "2e0068b66a3f5154bba8ed6be4bbeb36343cb3494f9fa36fa952a46be343a546"
+  },
+  {
+   "id": 156979,
+   "cruise": "TN420",
+   "vessel": "Thompson",
+   "device": "Sperry NAVIGAT 3000",
+   "doi": "10.7284/156979",
+   "url": "https://g-1e773d.99817a.0ec8.data.globus.org/TN420/TN420_156979_gyrocompass.tar.gz",
+   "files": 12,
+   "manifestSha256": "6d5a980e5e086114bf0161f430e5e86f7e25e5e27f6933ee4fa0e5a40c713b3b"
+  },
+  {
+   "id": 165313,
+   "cruise": "RR2401",
+   "vessel": "Revelle",
+   "device": "Trimble ABX-Two [rx2]",
+   "doi": "10.7284/165313",
+   "url": "https://www.ncei.noaa.gov/data/oceans/archive/arc0232/0297504/2.3/data/0-data/RR2401_165313_gnss/",
+   "files": 4,
+   "manifestSha256": "8a0b01e41dac30bb6c99c005a808d0ba24b96ffa36cc0d6ec3d6358e252176b8"
+  },
+  {
+   "id": 165314,
+   "cruise": "RR2401",
+   "vessel": "Revelle",
+   "device": "Furuno GP-170 [Aft]",
+   "doi": "10.7284/165314",
+   "url": "https://www.ncei.noaa.gov/data/oceans/archive/arc0232/0297504/2.3/data/0-data/RR2401_165314_gnss/",
+   "files": 4,
+   "manifestSha256": "f8cbac33994377e184bdbee854f99e7b05648c1b8aa40864cc999c0c2c4464ab"
+  },
+  {
+   "id": 165315,
+   "cruise": "RR2401",
+   "vessel": "Revelle",
+   "device": "Furuno GP-170 [Fwd]",
+   "doi": "10.7284/165315",
+   "url": "https://www.ncei.noaa.gov/data/oceans/archive/arc0232/0297504/2.3/data/0-data/RR2401_165315_gnss/",
+   "files": 4,
+   "manifestSha256": "a6a95a8a1ec8c94718b55a61a83a9525f0673ca97c3c9c53cd762e99de0ee575"
+  },
+  {
+   "id": 165319,
+   "cruise": "RR2401",
+   "vessel": "Revelle",
+   "device": "Kongsberg Seapath 330+",
+   "doi": "10.7284/165319",
+   "url": "https://www.ncei.noaa.gov/data/oceans/archive/arc0232/0297504/2.3/data/0-data/RR2401_165319_ins/",
+   "files": 4,
+   "manifestSha256": "8280e0e03cdf1bbdd1297262dd1311086ea42c25ecd158912057e04f188c7a77"
+  },
+  {
+   "id": 165316,
+   "cruise": "RR2401",
+   "vessel": "Revelle",
+   "device": "Sperry MK-37",
+   "doi": "10.7284/165316",
+   "url": "https://g-1e773d.99817a.0ec8.data.globus.org/RR2401/RR2401_165316_gyrocompass.tar.gz",
+   "files": 4,
+   "manifestSha256": "67a1fb17628baa4c757fa625b93344bc368a74060a84b69af5752aff10617a37"
+  },
+  {
+   "id": 160830,
+   "cruise": "SR2410",
+   "vessel": "Sally Ride",
+   "device": "Hemisphere V104S",
+   "doi": "10.7284/160830",
+   "url": "https://www.ncei.noaa.gov/data/oceans/archive/arc0230/0298200/1.2/data/0-data/SR2410_160830_gnss/",
+   "files": 6,
+   "manifestSha256": "1af5cb16775716a4914a36105cff5b9a36230ec191e7bfac0a8c7818dfc674ea"
+  },
+  {
+   "id": 160845,
+   "cruise": "SR2410",
+   "vessel": "Sally Ride",
+   "device": "Kongsberg Seatex Seapath 380+ 5",
+   "doi": "10.7284/160845",
+   "url": "https://g-1e773d.99817a.0ec8.data.globus.org/SR2410/SR2410_160845_ins.tar.gz",
+   "files": 6,
+   "manifestSha256": "a25907d28325074287de789b28e50ca8260559b7fa0cbad831c4a1947f70078b"
+  },
+  {
+   "id": 160846,
+   "cruise": "SR2410",
+   "vessel": "Sally Ride",
+   "device": "Kongsberg Seapath 380-R3",
+   "doi": "10.7284/160846",
+   "url": "https://g-1e773d.99817a.0ec8.data.globus.org/SR2410/SR2410_160846_ins.tar.gz",
+   "files": 6,
+   "manifestSha256": "d5347e285f716f4a73b82413fb1f76bc4b1f80e3de7a50be93e1083b76764bd2"
+  }
+ ],
+ "pairs": [
+  {
+   "id": "AR86-01_DPS112-CNAV_GGA",
+   "left": {"fileset": 164144, "label": "DPS112", "header": "GPGGA"},
+   "right": {"fileset": 164152, "label": "CNAV", "header": "GPGGA"}
+  },
+  {
+   "id": "AR86-01_DPS112-CNAV_GGA-RMC",
+   "left": {"fileset": 164144, "label": "DPS112", "header": "GPGGA"},
+   "right": {"fileset": 164152, "label": "CNAV", "header": "GPRMC"}
+  },
+  {
+   "id": "AR86-01_CNAV-CNAV_RMC-GGA",
+   "left": {"fileset": 164152, "label": "CNAV", "header": "GPRMC"},
+   "right": {"fileset": 164152, "label": "CNAV", "header": "GPGGA"}
+  },
+  {
+   "id": "AR86-02_DPS112-CNAV_GGA",
+   "left": {"fileset": 164186, "label": "DPS112", "header": "GPGGA"},
+   "right": {"fileset": 164202, "label": "CNAV", "header": "GPGGA"}
+  },
+  {
+   "id": "AR86-02_DPS112-CNAV_GGA-RMC",
+   "left": {"fileset": 164186, "label": "DPS112", "header": "GPGGA"},
+   "right": {"fileset": 164202, "label": "CNAV", "header": "GPRMC"}
+  },
+  {
+   "id": "AR86-02_CNAV-CNAV_RMC-GGA",
+   "left": {"fileset": 164202, "label": "CNAV", "header": "GPRMC"},
+   "right": {"fileset": 164202, "label": "CNAV", "header": "GPGGA"}
+  },
+  {
+   "id": "AT50-32_CNAV-CNAV_RMC-GGA",
+   "left": {"fileset": 166696, "label": "CNAV", "header": "GPRMC"},
+   "right": {"fileset": 166696, "label": "CNAV", "header": "GPGGA"}
+  },
+  {
+   "id": "TN420_GYRO1-GYRO2_HDT",
+   "left": {"fileset": 156979, "label": "GYRO1", "header": "HEHDT"},
+   "right": {"fileset": 156978, "label": "GYRO2", "header": "HEHDT"}
+  },
+  {
+   "id": "TN420_CNAV-POSMV_GGA",
+   "left": {"fileset": 156969, "label": "CNAV", "header": "GPGGA"},
+   "right": {"fileset": 156977, "label": "POSMV", "header": "INGGA"}
+  },
+  {
+   "id": "RR2401_GYRO-SEAPATH_HDT",
+   "left": {"fileset": 165316, "label": "GYRO", "header": "HEHDT"},
+   "right": {"fileset": 165319, "label": "SEAPATH", "header": "GPHDT"}
+  },
+  {
+   "id": "RR2401_AFT-FWD_GGA",
+   "left": {"fileset": 165314, "label": "AFT", "header": "GPGGA"},
+   "right": {"fileset": 165315, "label": "FWD", "header": "GPGGA"}
+  },
+  {
+   "id": "RR2401_AFT-TRIMBLE_GGA",
+   "left": {"fileset": 165314, "label": "AFT", "header": "GPGGA"},
+   "right": {"fileset": 165313, "label": "TRIMBLE", "header": "GPGGA"}
+  },
+  {
+   "id": "RR2401_TRIMBLE-SEAPATH_GGA",
+   "left": {"fileset": 165313, "label": "TRIMBLE", "header": "GPGGA"},
+   "right": {"fileset": 165319, "label": "SEAPATH", "header": "GPGGA"}
+  },
+  {
+   "id": "SR2410_SEAPATH5-SEAPATH3_HDT",
+   "left": {"fileset": 160845, "label": "SEAPATH5", "header": "INHDT"},
+   "right": {"fileset": 160846, "label": "SEAPATH3", "header": "GPHDT"}
+  },
+  {
+   "id": "SR2410_SEAPATH5-SEAPATH3_GGA",
+   "left": {"fileset": 160845, "label": "SEAPATH5", "header": "INGGA"},
+   "right": {"fileset": 160846, "label": "SEAPATH3", "header": "GPGGA"}
+  },
+  {
+   "id": "SR2410_HEMISPHERE-SEAPATH5_HDT",
+   "left": {"fileset": 160830, "label": "HEMISPHERE", "header": "HEHDT"},
+   "right": {"fileset": 160845, "label": "SEAPATH5", "header": "INHDT"}
+  },
+  {
+   "id": "SR2410_HEMISPHERE-SEAPATH5_GGA",
+   "left": {"fileset": 160830, "label": "HEMISPHERE", "header": "GPGGA"},
+   "right": {"fileset": 160845, "label": "SEAPATH5", "header": "INGGA"}
+  }
+ ]
+}

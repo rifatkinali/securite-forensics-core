@@ -1,0 +1,60 @@
+name: Checks
+
+# Runs the commands listed in docs/REPRODUCTION.md. Nothing is installed.
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22', '24']
+    name: Node ${{ matrix.node }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Integrity
+        run: node core/tools/integrity.mjs
+      - name: Contracts
+        run: node core/tests/contracts.mjs
+      - name: Repeats
+        run: node core/tests/repeats.mjs
+      - name: Coverage
+        run: node core/tests/coverage.mjs
+      - name: Assessment
+        run: node core/tests/assessment.mjs
+      - name: Criteria
+        run: node core/tests/criteria.mjs
+      - name: Fixture generation
+        run: python3 -IB core/tools/generate.py
+
+      - name: Example · compare
+        run: node examples/compare.mjs
+      - name: Example · repeats
+        run: node examples/repeats.mjs
+      - name: Example · packets
+        run: node examples/packets.mjs
+      - name: Example · anchors
+        run: node examples/anchors.mjs
+      - name: Example · timing
+        run: node examples/timing.mjs
+
+      - name: Working tree unchanged
+        run: test -z "$(git status --porcelain)"
