@@ -58,6 +58,8 @@ jobs:
 
       - name: Log import
         run: node tools/test.mjs
+      - name: PCAPNG import
+        run: node tools/test-pcapng.mjs
 
       - name: Working tree unchanged
         run: test -z "$(git status --porcelain)"

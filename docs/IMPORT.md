@@ -1,8 +1,12 @@
-# Preparing logger files
+# Preparing recordings
 
 [Overview](../README.md) · [Limitations](LIMITATIONS.md) · [Field checks](FIELD_CHECKS.md)
 
-A session comparison reads one text log with ISO times and a label for each source. Ship loggers write other formats, one file per device, and often more data than the core accepts at once. [import.mjs](../tools/import.mjs) prepares such files. It uses Node.js 22 or later and changes no original file.
+Two tools prepare recordings that the core does not read directly. Both use Node.js 22 or later, write to a new folder and change no original file. Use the first for text files of a logger and the [second](#network-captures-in-pcapng) for network captures in PCAPNG.
+
+## Logger files
+
+A session comparison reads one text log with ISO times and a label for each source. Ship loggers write other formats, one file per device, and often more data than the core accepts at once. [import.mjs](../tools/import.mjs) prepares such files.
 
 ~~~sh
 node tools/import.mjs ../case-01 --types=GGA --zone=+00:00 GPS1=../logs/gps1 GPS2=../logs/gps2.raw
@@ -13,7 +17,7 @@ node tools/import.mjs ../case-01 --types=GGA --zone=+00:00 GPS1=../logs/gps1 GPS
 - `--types` selects sentence types. Use three letters for any talker or five for one, such as `INGGA`. The default is GGA, RMC, HDT and THS, the types that the core compares.
 - `--zone` states the offset of the logger clock from UTC. It is required when the lines do not state it. Take it from the logger setup or the ship's records. The tool cannot check it.
 
-## Supported lines
+### Supported lines
 
 | Format | Example prefix |
 |---|---|
@@ -23,7 +27,7 @@ node tools/import.mjs ../case-01 --types=GGA --zone=+00:00 GPS1=../logs/gps1 GPS
 
 Dates with the day first are refused when a number above 12 reveals them. If no such number occurs, the report says that the order is assumed.
 
-## What it writes
+### What it writes
 
 | File | Content |
 |---|---|
@@ -38,7 +42,7 @@ A line whose time runs backwards is set aside, because the core refuses such a l
 
 Each block is short enough for the core limits, with at most 99,000 sentences and 31 MB. A block border also divides the comparison, so record it with the result.
 
-## Compare a prepared log
+### Compare a prepared log
 
 ~~~js
 import { readFileSync } from 'node:fs';
@@ -53,10 +57,30 @@ console.log(report.comparison.matched, report.comparison.distance);
 
 The report of the core refers to lines of the prepared log. Use the index file to reach the original bytes, and cite the original file with its SHA-256.
 
-## How it was checked
+### How it was checked
 
 The tool was run on the published recordings of all six cruises in the [field checks](FIELD_CHECKS.md), which use these three formats. For 15 of the 17 comparisons the result was compared with the logs that an earlier Python converter had made for those checks. All 380 logs were identical byte for byte. The index was followed back to the original file for all 28,958,897 lines, and every sentence was found at the stated place. The other two comparisons select a different sentence type for each source, which one import cannot do.
 
 [A synthetic test](../tools/test.mjs) covers time zones, damaged lines, clock steps, division and refusals.
 
-VDR exports, PCAPNG and other logger formats were not tested. An unknown format stops the import with a message.
+VDR exports and other logger formats were not tested. An unknown format stops the import with a message.
+
+## Network captures in PCAPNG
+
+Wireshark and similar programs save PCAPNG by default. The core reads classic PCAP. [pcapng.mjs](../tools/pcapng.mjs) converts the packets that carry the requested sentences.
+
+~~~sh
+node tools/pcapng.mjs ../case-02 --types=GGA,HDT ../captures/bridge_00001.pcapng ../captures/bridge_00002.pcapng
+~~~
+
+- Files are ordered by their first packet. Packets keep their recorded bytes. Times keep every digit down to one nanosecond.
+- A packet is kept if a requested sentence starts anywhere in its data. Other packets are counted and not copied. The core then decides which of the kept packets it can use. It reads Ethernet, IPv4 and UDP without fragments.
+- Each capture interface is written to its own files, such as `if1-2024-02-11T0200.pcap`. Use `--join` to compare two interfaces in one session. A packet recorded on both would then count twice.
+- `import.json`, the index files and `set-aside.tsv` work as above. The index names the source file, the packet number, the byte offset and the interface. Packets without a time, or with a time that runs backwards on their interface, are set aside.
+- A capture that ends inside a block is read up to that point, and the number of unread bytes is reported. A damaged block elsewhere stops the import.
+
+The packet number counts packets only. Wireshark may also number custom blocks, so its frame numbers can be higher. The byte offset is exact in both cases.
+
+The reader was compared with Wireshark 4.2.2 on the 48 files of a [public test set](https://github.com/hadrielk/pcapng-test-generator). Number, time, length and bytes were equal for all 140 packets. Wireshark also listed 28 custom blocks, which hold no packet. In a second check, two hours of real heading sentences from RR2401 were put into UDP packets by a script, and Wireshark wrote them as PCAPNG. After the import the core gave the same 35,905 pairs, differences and times as for the text log. [A synthetic test](../tools/test-pcapng.mjs) covers byte orders, clock units, sections, interfaces and damaged files.
+
+No real capture from a ship's bridge network was available. Such a capture can contain traffic that these checks do not cover.

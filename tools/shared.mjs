@@ -1,0 +1,73 @@
+// Rules used by both import tools.
+import { appendFileSync, existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = realpathSync(join(dirname(fileURLToPath(import.meta.url)), '..'));
+// Below the core limits per session and file.
+const LIMITS = { sentences: 99000, lines: 240000, bytes: 31 * 1024 * 1024 };
+const LENGTHS = [1440, 720, 480, 360, 240, 180, 120, 60, 30, 10, 5, 1];                       // minutes
+
+export const DEFAULT_TYPES = ['GGA', 'RMC', 'HDT', 'THS'];
+export const add = (map, key, n = 1) => map.set(key, (map.get(key) ?? 0) + n);
+
+export function typePattern(types, flags = '') {
+  if (!types.length || types.some(t => !/^([A-Z]{2})?[A-Z]{3}$/.test(t))) throw Error('Types are three letters, or five with the talker.');
+  return new RegExp('\\$(' + types.map(t => t.length === 3 ? '[A-Z]{2}' + t : t).join('|') + '),', flags);
+}
+
+// A new or empty folder outside the repository. Nothing is created here.
+export function outputFolder(path) {
+  const output = resolve(path);
+  let parent = output;
+  while (!existsSync(parent)) parent = dirname(parent);
+  const real = realpathSync(parent);
+  if (real === ROOT || real.startsWith(ROOT + sep)) throw Error('Choose an output folder outside the repository.');
+  if (existsSync(output) && readdirSync(output).length) throw Error('The output folder is not empty. Nothing was changed.');
+  return output;
+}
+
+// Longest block that keeps every part within the core limits. `slots` maps a minute to its totals.
+export function blockLength(slots) {
+  const length = LENGTHS.find(n => {
+    const blocks = new Map();
+    for (const [minute, s] of slots) {
+      const key = Math.floor(minute / n);
+      if (!blocks.has(key)) blocks.set(key, {});
+      for (const k in s) blocks.get(key)[k] = (blocks.get(key)[k] ?? 0) + s[k];
+    }
+    return [...blocks.values()].every(b => Object.keys(LIMITS).every(k => (b[k] ?? 0) <= LIMITS[k]));
+  });
+  if (!length) throw Error('One minute exceeds the core limits. Request fewer types.');
+  return length;
+}
+export function blockName(key, length) {
+  const t = new Date(key * length * 60000).toISOString();
+  return t.slice(0, 13) + t.slice(14, 16);
+}
+
+export function writeReport(output, columns, asides, report) {
+  mkdirSync(output, { recursive: true });
+  const path = join(output, 'set-aside.tsv');
+  writeFileSync(path, columns + '\n', { flag: 'wx' });
+  for (let i = 0; i < asides.length; i += 10000) appendFileSync(path, asides.slice(i, i + 10000).join('\n') + '\n');
+  writeFileSync(join(output, 'import.json'), JSON.stringify(report, null, 1) + '\n', { flag: 'wx' });
+}
+
+// Run `main` with parsed options when the file is started directly.
+export function command(url, valued, main) {
+  if (!process.argv[1] || url !== pathToFileURL(realpathSync(process.argv[1])).href) return;
+  try {
+    const options = {}, rest = [];
+    for (const a of process.argv.slice(2)) {
+      const m = /^--([a-z]+)(?:=(.+))?$/.exec(a);
+      if (!m) rest.push(a);
+      else if (!(m[1] in valued) || valued[m[1]] !== (m[2] !== undefined)) throw Error('Unknown option ' + a);
+      else options[m[1]] = m[1] === 'types' ? m[2].split(',') : m[2] ?? true;
+    }
+    main(rest, options);
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+}

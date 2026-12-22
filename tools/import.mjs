@@ -1,20 +1,16 @@
 // Prepare logger files for a session comparison. See docs/IMPORT.md.
 // Usage: node tools/import.mjs OUTPUT [--types=GGA,RMC,HDT,THS] [--zone=+00:00] LABEL=PATH...
 import { createHash } from 'node:crypto';
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, resolve, sep } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { closeSync, mkdirSync, openSync, readSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { DEFAULT_TYPES, add, blockLength, blockName, command, outputFolder, typePattern, writeReport } from './shared.mjs';
 
-const ROOT = realpathSync(join(dirname(fileURLToPath(import.meta.url)), '..'));
-const MAX_LINES = 99000, MAX_BYTES = 31 * 1024 * 1024;           // below the core limits per session and file
-const LENGTHS = [1440, 720, 480, 360, 240, 180, 120, 60, 30, 10, 5, 1];                       // minutes
 const FORMATS = {
   'ISO Z': /^(?<y>\d{4})-(?<m>\d\d)-(?<d>\d\d)T(?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?Z (?<s>.*)$/s,
   'MM/DD/YYYY': /^(?<m>\d\d)\/(?<d>\d\d)\/(?<y>\d{4}),(?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?,(?<s>.*)$/s,
   'NAV': /^NAV (?<y>\d{4})\/(?<m>\d\d)\/(?<d>\d\d) (?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})? (?<dev>\S+) (?<s>.*)$/s
 };
 const two = n => String(n).padStart(2, '0');
-const add = (map, key, n = 1) => map.set(key, (map.get(key) ?? 0) + n);
 const visible = s => s.replace(/[^ -~]|\\/g, c => '\\x' + c.charCodeAt(0).toString(16).padStart(2, '0'));
 
 // Yield [text, line number, byte offset]. One character is one byte.
@@ -97,20 +93,13 @@ function* read(source, wanted, zone, note) {
   }
 }
 
-export function importLogs({ output, sources, types = ['GGA', 'RMC', 'HDT', 'THS'], zone = null }) {
+export function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null }) {
   if (!sources.length) throw Error('Name at least one source as LABEL=PATH.');
-  if (!types.length || types.some(t => !/^([A-Z]{2})?[A-Z]{3}$/.test(t))) throw Error('Types are three letters, or five with the talker.');
+  const wanted = typePattern(types);
   const zoned = zone === null ? null : /^([+-])(\d\d):([0-5]\d)$/.exec(zone);
   if (zone !== null && (!zoned || zoned[2] > 14)) throw Error('Write the zone as +00:00.');
   const shift = zoned ? (zoned[1] + '1') * (zoned[2] * 60 + +zoned[3]) : 0;
-  const wanted = new RegExp('\\$(' + types.map(t => t.length === 3 ? '[A-Z]{2}' + t : t).join('|') + '),');
-
-  output = resolve(output);
-  let parent = output;
-  while (!existsSync(parent)) parent = dirname(parent);
-  const real = realpathSync(parent);
-  if (real === ROOT || real.startsWith(ROOT + sep)) throw Error('Choose an output folder outside the repository.');
-  if (existsSync(output) && readdirSync(output).length) throw Error('The output folder is not empty. Nothing was changed.');
+  output = outputFolder(output);
 
   // Order the files of each source by their first recorded time.
   const labels = new Set(), warnings = [], all = [];
@@ -160,8 +149,8 @@ export function importLogs({ output, sources, types = ['GGA', 'RMC', 'HDT', 'THS
     source.longestGap = 0;
     for (const x of read(source, wanted, shift, count)) {
       x.file.kept++;
-      const slot = slots.get(x.minute) ?? { lines: 0, bytes: 0 };
-      slot.lines++;
+      const slot = slots.get(x.minute) ?? { sentences: 0, bytes: 0 };
+      slot.sentences++;
       slot.bytes += x.text.length;
       slots.set(x.minute, slot);
       if (x.leap) continue;
@@ -174,18 +163,7 @@ export function importLogs({ output, sources, types = ['GGA', 'RMC', 'HDT', 'THS
   }
   if (!slots.size) throw Error('No sentence of the requested types: ' + types.join(', '));
 
-  // Longest block that fits the core limits everywhere.
-  const length = LENGTHS.find(n => {
-    const blocks = new Map();
-    for (const [minute, s] of slots) {
-      const b = blocks.get(Math.floor(minute / n)) ?? { lines: 0, bytes: 0 };
-      b.lines += s.lines;
-      b.bytes += s.bytes;
-      blocks.set(Math.floor(minute / n), b);
-    }
-    return [...blocks.values()].every(b => b.lines <= MAX_LINES && b.bytes <= MAX_BYTES);
-  });
-  if (!length) throw Error('More than ' + MAX_LINES + ' sentences in one minute. Request fewer types.');
+  const length = blockLength(slots);
 
   // Second pass: merge by time and write. A source that changed in between stops the run.
   mkdirSync(output, { recursive: true });
@@ -197,7 +175,7 @@ export function importLogs({ output, sources, types = ['GGA', 'RMC', 'HDT', 'THS
   let block = null, text = [], index = [];
   const flush = () => {
     if (!block) return;
-    const minute = new Date(block.key * length * 60000).toISOString(), name = minute.slice(0, 13) + minute.slice(14, 16);
+    const name = blockName(block.key, length);
     const bytes = Buffer.from(text.join(''), 'latin1');
     writeFileSync(join(output, name + '.log'), bytes, { flag: 'wx' });
     writeFileSync(join(output, name + '.index.tsv'), 'source\tline\tbyte\n' + index.join('\n') + '\n', { flag: 'wx' });
@@ -241,34 +219,19 @@ export function importLogs({ output, sources, types = ['GGA', 'RMC', 'HDT', 'THS
     })),
     blocks
   };
-  writeFileSync(join(output, 'set-aside.tsv'), 'source\tline\tbyte\treason\ttext\n', { flag: 'wx' });
-  for (let i = 0; i < asides.length; i += 10000) appendFileSync(join(output, 'set-aside.tsv'), asides.slice(i, i + 10000).join('\n') + '\n');
-  writeFileSync(join(output, 'import.json'), JSON.stringify(report, null, 1) + '\n', { flag: 'wx' });
+  writeReport(output, 'source\tline\tbyte\treason\ttext', asides, report);
   return report;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  try {
-    const args = process.argv.slice(2), options = {}, rest = [];
-    for (const a of args) {
-      const m = /^--(types|zone)=(.+)$/.exec(a);
-      if (m) options[m[1]] = m[1] === 'types' ? m[2].split(',') : m[2];
-      else if (a.startsWith('--')) throw Error('Unknown option ' + a);
-      else rest.push(a);
-    }
-    const [output, ...named] = rest;
-    if (!output || !named.length) throw Error('Usage: node tools/import.mjs OUTPUT [--types=GGA,RMC,HDT,THS] [--zone=+00:00] LABEL=PATH...');
-    const sources = named.map(n => {
-      const at = n.indexOf('=');
-      if (at < 1) throw Error('Write each source as LABEL=PATH.');
-      return { label: n.slice(0, at), path: n.slice(at + 1) };
-    });
-    const r = importLogs({ output, sources, ...options });
-    for (const s of r.sources) console.log(`${s.label}: ${s.files.length} files, ${s.files.reduce((n, f) => n + f.kept, 0)} sentences, ${s.first} to ${s.last}`);
-    console.log(`${r.blocks.length} logs of up to ${r.blockMinutes} minutes`);
-    for (const w of r.warnings) console.log('Check: ' + w);
-  } catch (error) {
-    console.error(error.message);
-    process.exitCode = 1;
-  }
-}
+command(import.meta.url, { types: true, zone: true }, ([output, ...named], options) => {
+  if (!output || !named.length) throw Error('Usage: node tools/import.mjs OUTPUT [--types=GGA,RMC,HDT,THS] [--zone=+00:00] LABEL=PATH...');
+  const sources = named.map(n => {
+    const at = n.indexOf('=');
+    if (at < 1) throw Error('Write each source as LABEL=PATH.');
+    return { label: n.slice(0, at), path: n.slice(at + 1) };
+  });
+  const r = importLogs({ output, sources, ...options });
+  for (const s of r.sources) console.log(`${s.label}: ${s.files.length} files, ${s.files.reduce((n, f) => n + f.kept, 0)} sentences, ${s.first} to ${s.last}`);
+  console.log(`${r.blocks.length} logs of up to ${r.blockMinutes} minutes`);
+  for (const w of r.warnings) console.log('Check: ' + w);
+});
