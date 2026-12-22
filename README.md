@@ -15,6 +15,8 @@ This is research software. This version has been checked with synthetic records 
 
 [Examples](examples/README.md) · [Methods](docs/METHODS.md) · [Glossary](docs/GLOSSARY.md) · [Limitations](docs/LIMITATIONS.md) · [API contract](core/contracts/README.md) · [Reproduction](docs/REPRODUCTION.md)
 
+To see what a recording holds, write the [one-page report](docs/REPORT.md). It lists the devices, the interruptions, the largest differences and the repeats.
+
 ## Try a comparison
 
 The package requires Node.js 22 or later. This version was tested with Node.js 22.24.0 and 24.16.0. Run these commands from the repository root. The examples use bundled synthetic records and require no package installation, network connection or vessel data.
@@ -41,6 +43,7 @@ To use your own logger files or network captures, [prepare them](docs/IMPORT.md)
 |---|---|---|
 | Which arrivals can be paired? | `node examples/compare.mjs` | Counts at two windows and the device declaration |
 | Does one feed repeat the other with a delay? | `node examples/repeats.mjs` | Lag, matching value changes and the paired count that misses them |
+| What does a recording hold? | `node examples/report.mjs` | An interruption, two diverging GPS receivers and a repeated heading |
 | Does an INS only repeat the gyro in another sentence type? | `node examples/relay.mjs` | Matching value changes of a copy and of a separate gyro |
 | Where do recorded positions diverge? | `node examples/packets.mjs` | Packet references and distances before and after a synthetic offset |
 | Can a single offset explain two clocks? | `node examples/anchors.mjs` | Compatibility under three uncertainty assumptions |
@@ -52,7 +55,7 @@ To use your own logger files or network captures, [prepare them](docs/IMPORT.md)
 |---|---|
 | [examples/](examples/README.md) | Executable walkthroughs with assertions and expected results |
 | [docs/](docs/METHODS.md) | Scientific methods, interpretation limits and reproducibility |
-| [tools/](docs/IMPORT.md) | Import of three ship logger formats and of network captures, with an index back to the original bytes. A [search for repeated headings](docs/RELAY.md) across HDT and THS |
+| [tools/](docs/IMPORT.md) | Import of three ship logger formats and of network captures, with an index back to the original bytes. A [search for repeated headings](docs/RELAY.md) across HDT and THS, and a [one-page report](docs/REPORT.md) |
 | [validation/](docs/FIELD_CHECKS.md) | Scripts and results for the checks on published ship recordings |
 | [core/src/](core/src/index.mjs) | ES module entry point for `analyzeSession` and `analyzeTiming` |
 | [core/contracts/](core/contracts/v2.json) | Machine-readable keys, units and wire formats |

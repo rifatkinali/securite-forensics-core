@@ -86,6 +86,19 @@ GYRO2 | 78 of 256 value changes match gyro 1 | not-found
 
 The search of the previous example cannot compare HDT with THS. The separate [relay search](../docs/RELAY.md) compares the values. The script also checks that the [figure](../docs/figures/relay.svg) in the overview shows these records. `node examples/relay.mjs --svg` prints the figure.
 
+## 7. See what a recording holds
+
+Run [report.mjs](report.mjs) with `node examples/report.mjs`. It builds twenty synthetic minutes with several planned faults and reads them back.
+
+~~~text
+GPS1 | silent for 46 s from 02:04:59
+GPS1 and GPS2 | typically 1.8 m, at most 360 m at 02:15:39
+GYRO1 and GYRO2 | at most 4.4 degrees at 02:16:32 | not-found
+GYRO1 and ECDIS | repeats
+~~~
+
+`node examples/report.mjs --html` prints the [one-page report](../docs/REPORT.md) of the same record.
+
 ## Preserve results
 
 Use `result.mc1.bytes` and, when present, `result.si1.bytes` and `result.mapCoverage.bytes` for exact exports. Timing results provide `tu1.bytes`. Keep the matching `sha256` values and the original inputs together in a separate evidence location. Reformatting JSON changes its digest. The in-memory view contains BigInt values and cannot be directly serialized with ordinary JSON.stringify.
