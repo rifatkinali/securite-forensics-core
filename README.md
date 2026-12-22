@@ -45,14 +45,14 @@ To use your own logger files or network captures, [prepare them](docs/IMPORT.md)
 |---|---|
 | [examples/](examples/README.md) | Executable walkthroughs with assertions and expected results |
 | [docs/](docs/METHODS.md) | Scientific methods, interpretation limits and reproducibility |
-| [tools/](docs/IMPORT.md) | Import of three ship logger formats and of network captures, with an index back to the original bytes |
+| [tools/](docs/IMPORT.md) | Import of three ship logger formats and of network captures, with an index back to the original bytes. A [search for repeated headings](docs/RELAY.md) across HDT and THS |
 | [validation/](docs/FIELD_CHECKS.md) | Scripts and results for the checks on published ship recordings |
 | [core/src/](core/src/index.mjs) | ES module entry point for `analyzeSession` and `analyzeTiming` |
 | [core/contracts/](core/contracts/v2.json) | Machine-readable keys, units and wire formats |
 | [core/tests/](core/tests/README.md) | Contract tests, synthetic inputs and frozen browser expectations |
 | [core/tools/](core/tools/integrity.mjs) | Byte verification and [fixture generation](core/tools/generate.py) |
 
-The [core snapshot](core/README.md) has its own manifest. Run commands in its README from inside `core/`. The root documentation, examples, import tools and validation scripts are maintained separately. The [reproduction guide](docs/REPRODUCTION.md) lists the checks and the version labels in exports.
+The [core snapshot](core/README.md) has its own manifest. Run commands in its README from inside `core/`. The root documentation, examples, tools and validation scripts are maintained separately. The [reproduction guide](docs/REPRODUCTION.md) lists the checks and the version labels in exports.
 
 ## Scope and responsible use
 

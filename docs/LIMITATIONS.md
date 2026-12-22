@@ -11,7 +11,7 @@
 | Large position difference | Two recorded positions diverge at the selected arrivals. | Check timing, forwarding, sensor status and raw bytes. The difference alone cannot establish a fault, interference or spoofing. |
 | Repeated identical fields | Comparable field strings recur across the two series. | Check constant output and forwarding. Numerically equivalent text can also differ in formatting. |
 | Repeat at a constant lag | One feed carries the text of the other with a fixed delay. | Check for forwarding or duplication. Very stable sensors with coarse output can produce the same pattern. |
-| No repeat found | No exact text recurs at a constant lag up to 5 seconds. | Reformatted values, a drifting delay or a longer delay can hide a copy. HDT and THS are different formats, so a gyro heading that an INS repeats as THS is not found. |
+| No repeat found | No exact text recurs at a constant lag up to 5 seconds. | Reformatted values, a drifting delay or a longer delay can hide a copy. HDT and THS are different formats, so a gyro heading that an INS repeats as THS is not found. Use the separate [relay search](RELAY.md) for that case. |
 | Declared rule not observed | No eligible observation on that exact path in this session. | Check the declaration, the recording point and rejected messages before inferring a silent or failed device. |
 | Different declared devices | The supplied plan names distinct devices. | Inspect upstream feeds, clocks, power and antennas. Shared dependencies may remain. |
 | Compatible common offset | A constant offset satisfies the chosen event pairs and bound. | Check event identification and independent clock evidence. Compatibility cannot establish synchronization or drift behaviour. |
