@@ -22,7 +22,7 @@ node examples/packets.mjs
 node examples/anchors.mjs
 node examples/timing.mjs
 node tools/test.mjs
-node tools/test-pcapng.mjs
+node tools/test-capture.mjs
 ~~~
 
 | Check | Expected evidence |
@@ -34,7 +34,7 @@ node tools/test-pcapng.mjs
 | Generation | Five input names and matching SHA-256 values |
 | Examples | Assertions pass and the [worked results](../examples/README.md) appear |
 | Log import | Three logger formats, time zones, set-aside lines, division and refusals pass |
-| PCAPNG import | Byte orders, clock units, sections, interfaces, set-aside packets and refusals pass |
+| Capture import | PCAPNG and classic PCAP, byte orders, clock units, sections, interfaces, device headers, set-aside packets and refusals pass |
 
 The core manifest digest for this version is `346938675f27c1df6a56b592f69af46620bc29f81ce5f3a8992b28e668c912d0`. The verifier checks files inside `core/` only. It cannot authenticate itself. Obtain an independently trusted digest before relying on a received copy. The example scripts and this documentation are outside the frozen core.
 

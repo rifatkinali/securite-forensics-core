@@ -1,10 +1,10 @@
-// Check the PCAPNG import on synthetic captures. Writes to a temporary folder only.
+// Check the capture import on synthetic captures. Writes to a temporary folder only.
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { analyzeSession } from '../core/src/index.mjs';
-import { importCaptures } from './pcapng.mjs';
+import { importCaptures } from './capture.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'securite-pcapng-'));
 let count = 0;
@@ -97,6 +97,66 @@ try {
   r = attempt([two], { join: true });
   assert.deepEqual(await compare(open(r, count)), expected);
 
+  // Classic PCAP in both byte orders and both clock units.
+  const classic = (little, nano, list, link = 1) => {
+    const n = (size, value) => { const b = Buffer.alloc(size); little ? b.writeUIntLE(value, 0, size) : b.writeUIntBE(value, 0, size); return b; };
+    return Buffer.concat([n(4, nano ? 0xa1b23c4d : 0xa1b2c3d4), n(2, 2), n(2, 4), n(4, 0), n(4, 0), n(4, 65535), n(4, link),
+      ...list.flatMap(([t, d]) => [n(4, Number(t / 1000000000n)), n(4, Number(t % 1000000000n / (nano ? 1n : 1000n))), n(4, d.length), n(4, d.length), d])]);
+  };
+  for (const order of [true, false]) for (const nano of [true, false]) {
+    r = attempt([put(classic(order, nano, frames))]);
+    assert.deepEqual([r.warnings, r.sources[0].packets], [[], frames.length]);
+    assert.deepEqual(await compare(open(r, count)), expected);
+  }
+  r = attempt([put(classic(true, true, frames).subarray(0, -10))]);
+  assert.match(r.warnings.join(' '), /ends inside a block or packet/);
+  assert.equal(r.sources[0].packets, frames.length - 1);
+  const wrong = classic(true, true, frames);
+  wrong.writeUInt32LE(1000000000, 28);
+  assert.throws(() => attempt([put(wrong)]), /invalid header/);
+
+  // The text form gives the comparison of the packets, and its index leads to the sentence.
+  const lines = (r, n) => r.parts.flatMap(p => {
+    const path = join(root, 'out' + n, p.name), index = readFileSync(path.replace('.log', '.index.tsv'), 'utf8').trim().split('\n').slice(1);
+    return readFileSync(path, 'latin1').trim().split('\n').map((text, i) => [text, +index[i].split('\t')[2]]);
+  });
+  r = attempt([mixed], { text: true });
+  const series = async files => (await analyzeSession({ files })).view.summary.series.map(x => [x.kind, x.header, x.count]).sort();
+  assert.deepEqual(await series(open(r, count)), await series([{ name: 'case-003.pcap', bytes: source }]));
+  for (const [text, byte] of lines(r, count)) {
+    const sentence = text.slice(text.indexOf(': ') + 2);
+    assert.equal(raw.toString('latin1', byte, byte + sentence.length), sentence);
+  }
+
+  // A device header hides a sentence from the core. The text form leaves the header out and keeps everything else.
+  const udp = (payload, port = 10036) => {
+    const b = Buffer.alloc(42);
+    b.writeUInt16BE(0x0800, 12); b[14] = 0x45; b.writeUInt16BE(28 + payload.length, 16); b[23] = 17;
+    b.set([10, 0, 0, 1, 10, 0, 0, 255], 26);
+    b.writeUInt16BE(5000, 34); b.writeUInt16BE(port, 36); b.writeUInt16BE(8 + payload.length, 38);
+    return Buffer.concat([b, Buffer.from(payload, 'latin1')]);
+  };
+  const T = 1700000000000000000n, heading = '$IIHDT,310.4,T*24', position = '$IIGGA,193518.0,1747.0630,S,17707.4750,E,2,,0.5,64.7712,M,54.0,M,,*57';
+  const boat = put(classic(true, true, [
+    [T, udp('\x01\x83\0\x01\0\0\0\0\0\x13' + '\xff'.repeat(10) + heading + '\r\n')],
+    [T + 1n, udp('\x01~\0\x01\0\0\0\0' + position + '\r\n$IIVTG,205.6,T,193.1,M,0.02,N,0.04,K,A*39\r\n', 10021)],
+    [T + 2n, udp('UdPbC\0\\s:II0001*48\\' + heading + '\r\n')],
+    [T + 3n, udp(heading.replace('310', '\xff') + '\r\n')],
+    [T + 4n, udp(heading + '\r\n' + heading.replace('310', '\xff') + '\r\n')],
+    [T + 5n, Buffer.concat([udp(heading).subarray(0, 23), Buffer.from([6]), udp(heading).subarray(24)])]
+  ]));
+  r = attempt([boat]);
+  assert.deepEqual([r.sources[0].kept, r.sources[0].behindHeader], [6, 2]);
+  assert.match(r.warnings.join(' '), /2 sentences behind a device header.*Use --text/);
+  r = attempt([boat], { text: true });
+  assert.deepEqual([r.sources[0].kept, r.sources[0].behindHeader, r.sources[0].setAside], [4, 2,
+    { 'No readable sentence in the UDP data': 1, 'Sentence with binary bytes left out': 1, 'Non-UDP': 1 }]);
+  const label = 'udp_10.0.0.1_5000_10.0.0.255_10036: ', stamp = '2023-11-14T22:13:20.00000000';
+  assert.deepEqual(lines(r, count).map(([text]) => text), [`${stamp}0Z ${label}${heading}`, `${stamp}1Z ${label.replace('10036', '10021')}${position}`,
+    `${stamp}2Z ${label}\\s:II0001*48\\${heading}`, `${stamp}4Z ${label}${heading}`]);
+  const { view } = await analyzeSession({ files: open(r, count) });
+  assert.equal(view.summary.counts.eligible, 4);
+
   // Nothing is dropped without a record.
   const [t, d] = frames[0], base = [w.section(), w.face({ resolution: 9 })];
   r = attempt([put(...base, w.packet(0, t, d), w.packet(0, t - 2000000000n, d), w.simple(d), w.packet(0, t + 1n, Buffer.from('other')), w.packet(0, t + 2n, d).subarray(0, 40))]);
@@ -109,11 +169,10 @@ try {
   broken[broken.length - 4] ^= 4;
   assert.throws(() => attempt([put(...base, broken)]), /two lengths/);
   assert.throws(() => attempt([put(w.section(), w.packet(0, t, d))]), /no valid interface/);
-  assert.throws(() => attempt([put(source)]), /classic PCAP/);
-  assert.throws(() => attempt([put(Buffer.from('not a capture'))]), /not a PCAPNG/);
+  assert.throws(() => attempt([put(Buffer.from('not a capture'))]), /not a PCAP or PCAPNG/);
   assert.throws(() => attempt([mixed], { types: ['ZDA'] }), /No packet/);
   assert.throws(() => attempt([put(w.section(), w.face({ resolution: 9 }), w.face({ resolution: 9, link: 101 }), w.packet(0, t, d), w.packet(1, t, d))], { join: true }), /link types/);
-  console.log('PCAPNG import: byte orders, clock units, sections, interfaces, set-aside packets and refusals pass.');
+  console.log('Capture import: both formats, byte orders, clock units, sections, interfaces, device headers, set-aside packets and refusals pass.');
 } finally {
   rmSync(root, { recursive: true });
 }

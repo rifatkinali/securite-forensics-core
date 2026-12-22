@@ -1,50 +1,56 @@
-// Prepare PCAPNG captures for a session comparison. See docs/IMPORT.md.
-// Usage: node tools/pcapng.mjs OUTPUT [--types=GGA,RMC,HDT,THS] [--join] FILE...
+// Prepare PCAPNG and classic PCAP captures for a session comparison. See docs/IMPORT.md.
+// Usage: node tools/capture.mjs OUTPUT [--types=GGA,RMC,HDT,THS] [--join] [--text] FILE...
 import { createHash } from 'node:crypto';
 import { closeSync, mkdirSync, openSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { channelPcap } from '../core/src/capture/pcap.mjs';
 import { DEFAULT_TYPES, add, blockLength, blockName, command, outputFolder, typePattern, writeReport } from './shared.mjs';
 
 const SECTION = 0x0a0d0d0a, INTERFACE = 1, OLD_PACKET = 2, SIMPLE = 3, PACKET = 6;
+const CLASSIC = new Map([[0xa1b2c3d4, [false, 1000n]], [0xd4c3b2a1, [true, 1000n]], [0xa1b23c4d, [false, 1n]], [0x4d3cb2a1, [true, 1n]]]);
 const MAX_BLOCK = 64 * 1024 * 1024, BILLION = 1000000000n, MINUTE = 60n * BILLION;
 
-// Yield [block bytes, offset, byte order]. The last item holds only the number of unread bytes.
-function* chunks(path, hash) {
+// Read a file from front to back. `need` makes n bytes available, `take` returns them.
+function reader(path, hash) {
   const fd = openSync(path, 'r'), size = statSync(path).size;
-  try {
-    let buffer = Buffer.alloc(0), offset = 0, position = 0, little = true;
-    const need = n => {                                           // make n bytes available at the front
-      if (buffer.length >= n) return true;
-      const more = Buffer.alloc(Math.min(Math.max(n - buffer.length, 1 << 22), Math.max(size - position, 0)));
+  let position = 0;
+  const r = { buffer: Buffer.alloc(0), offset: 0, close: () => closeSync(fd),
+    need(n) {
+      if (r.buffer.length >= n) return true;
+      const more = Buffer.alloc(Math.min(Math.max(n - r.buffer.length, 1 << 22), Math.max(size - position, 0)));
       let got = 0;
       for (let k; got < more.length && (k = readSync(fd, more, got, more.length - got, position + got)) > 0;) got += k;
       hash?.update(more.subarray(0, got));
       position += got;
-      buffer = Buffer.concat([buffer, more.subarray(0, got)]);
-      return buffer.length >= n;
-    };
-    for (;;) {
-      if (!need(12)) return yield [null, offset, little, buffer.length];
-      const type = buffer.readUInt32BE(0);
-      if (type === SECTION) {
-        const order = buffer.readUInt32BE(8);
-        if (order !== 0x1a2b3c4d && order !== 0x4d3c2b1a) throw Error(`${basename(path)}: unknown byte order at byte ${offset}.`);
-        little = order === 0x4d3c2b1a;
-      } else if (!offset) {
-        const classic = [0xa1b2c3d4, 0xd4c3b2a1, 0xa1b23c4d, 0x4d3cb2a1].includes(type);
-        throw Error(basename(path) + (classic ? ' is a classic PCAP. The core reads it directly.' : ' is not a PCAPNG file.'));
-      }
-      const length = little ? buffer.readUInt32LE(4) : buffer.readUInt32BE(4);
-      if (length < 12 || length % 4 || length > MAX_BLOCK) throw Error(`${basename(path)}: invalid block length at byte ${offset}.`);
-      if (!need(length)) return yield [null, offset, little, buffer.length];
-      const block = buffer.subarray(0, length);
-      if ((little ? block.readUInt32LE(length - 4) : block.readUInt32BE(length - 4)) !== length)
-        throw Error(`${basename(path)}: the two lengths of the block at byte ${offset} differ.`);
-      yield [block, offset, little];
-      buffer = buffer.subarray(length);
-      offset += length;
+      r.buffer = Buffer.concat([r.buffer, more.subarray(0, got)]);
+      return r.buffer.length >= n;
+    },
+    take(n) {
+      const bytes = r.buffer.subarray(0, n);
+      r.buffer = r.buffer.subarray(n);
+      r.offset += n;
+      return bytes;
+    } };
+  return r;
+}
+
+// Yield [block bytes, offset, byte order]. The last item holds only the number of unread bytes.
+function* chunks(r, name) {
+  for (let little = true; ;) {
+    if (!r.need(12)) return yield [null, r.offset, little, r.buffer.length];
+    if (r.buffer.readUInt32BE(0) === SECTION) {
+      const order = r.buffer.readUInt32BE(8);
+      if (order !== 0x1a2b3c4d && order !== 0x4d3c2b1a) throw Error(`${name}: unknown byte order at byte ${r.offset}.`);
+      little = order === 0x4d3c2b1a;
     }
-  } finally { closeSync(fd); }
+    const length = little ? r.buffer.readUInt32LE(4) : r.buffer.readUInt32BE(4);
+    if (length < 12 || length % 4 || length > MAX_BLOCK) throw Error(`${name}: invalid block length at byte ${r.offset}.`);
+    if (!r.need(length)) return yield [null, r.offset, little, r.buffer.length];
+    const offset = r.offset, block = r.take(length);
+    if ((little ? block.readUInt32LE(length - 4) : block.readUInt32BE(length - 4)) !== length)
+      throw Error(`${name}: the two lengths of the block at byte ${offset} differ.`);
+    yield [block, offset, little];
+  }
 }
 
 function interfaceOf(block, little, index) {
@@ -65,23 +71,49 @@ function interfaceOf(block, little, index) {
 
 // Yield every packet of one file: { number, byte, at (interface), ns, exact, wire, data }.
 export function* packets(path, hash, note) {
+  const r = reader(path, hash), name = basename(path);
+  try {
+    const magic = r.need(4) ? r.buffer.readUInt32BE(0) : 0;
+    if (magic === SECTION) yield* blockPackets(r, name, note);
+    else if (CLASSIC.has(magic)) yield* classicPackets(r, name, note, ...CLASSIC.get(magic));
+    else throw Error(name + ' is not a PCAP or PCAPNG file.');
+  } finally { r.close(); }
+}
+
+function* classicPackets(r, name, note, little, scale) {
+  if (!r.need(24)) throw Error(name + ': incomplete PCAP header.');
+  const head = r.take(24), u32 = (b, i) => little ? b.readUInt32LE(i) : b.readUInt32BE(i);
+  if ((little ? head.readUInt16LE(4) : head.readUInt16BE(4)) !== 2 || (little ? head.readUInt16LE(6) : head.readUInt16BE(6)) !== 4)
+    throw Error(name + ': requires classic PCAP 2.4.');
+  const at = { index: 0, link: u32(head, 20), name: '' };
+  for (let number = 1; r.need(16); number++) {
+    const kept = u32(r.buffer, 8), part = BigInt(u32(r.buffer, 4)) * scale;
+    if (kept > MAX_BLOCK || part >= BILLION) throw Error(`${name}: packet ${number} has an invalid header.`);
+    if (!r.need(16 + kept)) break;
+    const h = r.take(16), byte = r.offset;
+    yield { number, byte, at, wire: u32(h, 12), data: r.take(kept), ns: BigInt(u32(h, 0)) * BILLION + part, exact: true };
+  }
+  if (r.buffer.length) note?.tail(r.buffer.length);
+}
+
+function* blockPackets(r, name, note) {
   let faces = [], number = 0;
-  for (const [b, offset, little, unread] of chunks(path, hash)) {
+  for (const [b, offset, little, unread] of chunks(r, name)) {
     if (!b) { note?.tail(unread); break; }
     const u32 = i => little ? b.readUInt32LE(i) : b.readUInt32BE(i), u16 = i => little ? b.readUInt16LE(i) : b.readUInt16BE(i);
     const type = b.readUInt32BE(0) === SECTION ? SECTION : u32(0);
     if (type === SECTION) {
-      if (b.length < 28 || u16(12) !== 1) throw Error(basename(path) + ': unsupported PCAPNG version.');
+      if (b.length < 28 || u16(12) !== 1) throw Error(name + ': unsupported PCAPNG version.');
       faces = [];
     } else if (type === INTERFACE) {
-      if (b.length < 20) throw Error(basename(path) + ': incomplete interface block.');
+      if (b.length < 20) throw Error(name + ': incomplete interface block.');
       faces.push(interfaceOf(b, little, faces.length));
     } else if (type === PACKET || type === OLD_PACKET || type === SIMPLE) {
       const simple = type === SIMPLE, start = simple ? 12 : 28, at = faces[simple ? 0 : type === PACKET ? u32(8) : u16(8)];
       number++;
-      if (!at || b.length < start + 4) throw Error(`${basename(path)}: packet ${number} has no valid interface or header.`);
+      if (!at || b.length < start + 4) throw Error(`${name}: packet ${number} has no valid interface or header.`);
       const wire = u32(simple ? 8 : 24), kept = simple ? Math.min(wire, at.snaplen || wire, b.length - 16) : u32(20);
-      if (start + kept > b.length - 4) throw Error(`${basename(path)}: packet ${number} is longer than its block.`);
+      if (start + kept > b.length - 4) throw Error(`${name}: packet ${number} is longer than its block.`);
       const packet = { number, byte: offset + start, at, wire, data: b.subarray(start, start + kept), ns: null, exact: true };
       if (!simple) {
         const units = (BigInt(u32(12)) << 32n) + BigInt(u32(16)), scaled = units * BILLION;
@@ -93,26 +125,55 @@ export function* packets(path, hash, note) {
   }
 }
 
+// The sentences of one packet, found with the packet rules of the core. A device header before a sentence is left out.
+function sentencesOf(p, wanted) {
+  const found = { reason: '', label: '', lines: [], hidden: 0, binary: 0 }, bytes = Buffer.concat([classicHeader(p.at.link), ...record(p)]);
+  channelPcap(bytes, row => {
+    found.reason = row.reason;
+    if (row.reason) return;
+    found.label = 'udp_' + row.source.replace('VLAN ', 'v').replace(' / ', '_').replace(' → ', '_').replace(/[:/]/g, '_');
+    let start = row.payloadStart;
+    if (bytes.toString('latin1', start, start + 6) === 'UdPbC\0') start += 6;
+    for (const line of bytes.toString('latin1', start, row.payloadEnd).split(/(\r\n|\r|\n)/)) {
+      if (line.match(wanted)) {
+        const plain = /[\t -~]*$/.exec(line)[0], at = plain.search(/[$!\\]/), text = at < 0 ? '' : plain.slice(at);
+        if (text.match(wanted)) {
+          found.lines.push({ text, byte: p.byte + start - 40 + line.length - text.length });
+          if (text !== line) found.hidden++;
+        } else found.binary++;
+      }
+      start += line.length;
+    }
+  });
+  return found;
+}
+
 // Yield the packets with a requested sentence in recorded order. `note` receives everything else.
-function* read(files, wanted, note) {
+function* read(files, wanted, text, note) {
   const last = new Map();
   for (const file of files) {
     const hash = createHash('sha256');
     for (const p of packets(file.path, hash, note.blocks(file))) {
       note.packet(file, p);
-      const text = p.data.toString('latin1'), sentences = text.match(wanted)?.length ?? 0;
+      const content = p.data.toString('latin1'), sentences = content.match(wanted)?.length ?? 0;
       if (!sentences) { note.plain(file); continue; }
       const track = `${p.at.link} ${p.at.name || p.at.index}`;
       if (p.ns === null) { note.aside(file, p, 'No time recorded'); continue; }
       if (p.ns < 0n || p.ns >= BILLION << 32n) { note.aside(file, p, 'Time outside 1970 to 2106'); continue; }
       if (p.data.length > p.wire) { note.aside(file, p, 'Longer than on the wire'); continue; }
       if (p.ns < last.get(track)) { note.aside(file, p, 'Time runs backwards', Number(last.get(track) - p.ns) / 1e9); continue; }
+      const found = sentencesOf(p, wanted), base = { ...p, file, track, hidden: found.hidden, minute: Number(p.ns / MINUTE) };
+      if (text && (found.reason || !found.lines.length)) { note.aside(file, p, found.reason || 'No readable sentence in the UDP data'); continue; }
+      if (text && found.binary) note.aside(file, p, 'Sentence with binary bytes left out');
       last.set(track, p.ns);
-      yield { ...p, file, track, sentences, lines: text.split('\n').length, minute: Number(p.ns / MINUTE), data: Buffer.from(p.data) };
+      const rows = text ? found.lines.map(l => [l.byte, Buffer.from(`${time(p.ns)} ${found.label}: ${l.text}\n`)]) : [[p.byte, Buffer.concat(record(p))]];
+      yield { ...base, rows, data: null, sentences: text ? rows.length : sentences, lines: text ? rows.length : content.split(/[\r\n]/).length };
     }
     note.done(file, hash.digest('hex'));
   }
 }
+
+const time = ns => new Date(Number(ns / 1000000n)).toISOString().slice(0, 19) + '.' + String(ns % BILLION).padStart(9, '0') + 'Z';
 
 function classicHeader(link) {
   const h = Buffer.alloc(24);
@@ -132,17 +193,17 @@ function record(p) {
   return [h, p.data];
 }
 
-export function importCaptures({ output, files, types = DEFAULT_TYPES, join: joined = false }) {
+export function importCaptures({ output, files, types = DEFAULT_TYPES, join: joined = false, text = false }) {
   const wanted = typePattern(types, 'g'), warnings = [];
   output = outputFolder(output);
-  if (!files.length) throw Error('Name at least one PCAPNG file.');
+  if (!files.length) throw Error('Name at least one capture.');
   const firstTime = path => {
     for (const p of packets(path)) if (p.ns !== null) return p.ns;
     return -1n;
   };
   files = files.map(path => ({ path, name: basename(path), start: firstTime(path) }))
     .sort((a, b) => a.start < b.start ? -1 : a.start > b.start ? 1 : 0)
-    .map((f, i) => ({ ...f, id: i + 1, packets: 0, kept: 0, plain: 0, rounded: 0, unread: 0, blocks: new Map(), aside: new Map(), step: 0 }));
+    .map((f, i) => ({ ...f, id: i + 1, packets: 0, kept: 0, plain: 0, hidden: 0, rounded: 0, unread: 0, blocks: new Map(), aside: new Map(), step: 0 }));
 
   // First pass: count. No output is written if a file cannot be read.
   const asides = [], tracks = new Map(), slots = new Map();
@@ -162,9 +223,10 @@ export function importCaptures({ output, files, types = DEFAULT_TYPES, join: joi
     },
     done(file, digest) { file.sha256 = digest; }
   };
-  for (const p of read(files, wanted, count)) {
+  for (const p of read(files, wanted, text, count)) {
     const track = tracks.get(p.track), place = joined ? 0 : track.id;
     p.file.kept++;
+    p.file.hidden += p.hidden;
     if (!p.exact) p.file.rounded++;
     track.kept++;
     track.first ??= p.ns;
@@ -173,7 +235,7 @@ export function importCaptures({ output, files, types = DEFAULT_TYPES, join: joi
     const minutes = slots.get(place), slot = minutes.get(p.minute) ?? { sentences: 0, lines: 0, bytes: 24 };
     slot.sentences += p.sentences;
     slot.lines += p.lines;
-    slot.bytes += 16 + p.data.length;
+    for (const [, bytes] of p.rows) slot.bytes += bytes.length;
     minutes.set(p.minute, slot);
   }
   if (!slots.size) throw Error('No packet with a sentence of the requested types: ' + types.join(', '));
@@ -192,13 +254,14 @@ export function importCaptures({ output, files, types = DEFAULT_TYPES, join: joi
     // Interfaces are joined by time. Packets of one interface keep their order.
     const list = joined ? rows.map((p, i) => [p, i]).sort(([a, i], [b, j]) => a.ns < b.ns ? -1 : a.ns > b.ns ? 1 : i - j).map(([p]) => p) : rows;
     const name = (place ? `if${place}-` : '') + blockName(key, length);
-    const bytes = Buffer.concat([classicHeader(link), ...list.flatMap(record)]);
-    writeFileSync(join(output, name + '.pcap'), bytes, { flag: 'wx' });
+    const bytes = Buffer.concat([...(text ? [] : [classicHeader(link)]), ...list.flatMap(p => p.rows.map(([, b]) => b))]);
+    const file = name + (text ? '.log' : '.pcap');
+    writeFileSync(join(output, file), bytes, { flag: 'wx' });
     writeFileSync(join(output, name + '.index.tsv'), 'source\tpacket\tbyte\tinterface\n'
-      + list.map(p => `${p.file.id}\t${p.number}\t${p.byte}\t${tracks.get(p.track).id}\n`).join(''), { flag: 'wx' });
-    parts.push({ name: name + '.pcap', packets: list.length, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') });
+      + list.flatMap(p => p.rows.map(([byte]) => `${p.file.id}\t${p.number}\t${byte}\t${tracks.get(p.track).id}\n`)).join(''), { flag: 'wx' });
+    parts.push({ name: file, packets: list.length, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') });
   };
-  for (const p of read(files, wanted, check)) {
+  for (const p of read(files, wanted, text, check)) {
     const place = joined ? 0 : tracks.get(p.track).id, key = Math.floor(p.minute / lengths.get(place)), id = place + ' ' + key;
     if (!open.has(id)) {
       // Interfaces of one capture run side by side, so a part closes once its own interface moves on.
@@ -211,30 +274,31 @@ export function importCaptures({ output, files, types = DEFAULT_TYPES, join: joi
 
   for (const f of files) {
     for (const [reason, n] of f.aside) warnings.push(`${f.name} has ${n} packets set aside: ${reason}${f.step && reason === 'Time runs backwards' ? `, by up to ${f.step.toFixed(6)} s` : ''}.`);
-    if (f.unread) warnings.push(`${f.name} ends inside a block. The last ${f.unread} bytes were not read.`);
+    if (f.hidden) warnings.push(text ? `${f.name} has ${f.hidden} sentences behind a device header. The header was left out.`
+      : `${f.name} has ${f.hidden} sentences behind a device header. The core does not read them from a capture. Use --text.`);
+    if (f.unread) warnings.push(`${f.name} ends inside a block or packet. The last ${f.unread} bytes were not read.`);
     if (f.rounded) warnings.push(`${f.name} has ${f.rounded} times finer than one nanosecond. They were rounded down.`);
   }
-  for (const t of used) if (t.link !== 1) warnings.push(`Interface ${t.id} has link type ${t.link}. The core reads Ethernet only.`);
+  for (const t of used) if ((t.link & 0xffff) !== 1) warnings.push(`Interface ${t.id} has link type ${t.link}. The core reads Ethernet only.`);
   if (joined && used.length > 1) warnings.push('Interfaces were joined. A packet recorded on two of them appears twice in one series.');
   if (!joined && used.length > 1) warnings.push(`${used.length} interfaces hold sentences and were written separately. Use --join to compare them in one session.`);
-  const time = ns => ns === null ? null : new Date(Number(ns / 1000000n)).toISOString().slice(0, 19) + '.' + String(ns % BILLION).padStart(9, '0') + 'Z';
   const report = {
-    format: 'SECURITE-IMPORT-PCAPNG/1', types, joined, warnings,
+    format: 'SECURITE-IMPORT-CAPTURE/1', types, joined, text, warnings,
     sources: files.map(f => ({
-      id: f.id, name: f.name, bytes: statSync(f.path).size, sha256: f.sha256, packets: f.packets, kept: f.kept, withoutSentence: f.plain,
+      id: f.id, name: f.name, bytes: statSync(f.path).size, sha256: f.sha256, packets: f.packets, kept: f.kept, withoutSentence: f.plain, behindHeader: f.hidden,
       setAside: Object.fromEntries(f.aside), unreadBytes: f.unread, otherBlocks: Object.fromEntries(f.blocks)
     })),
-    interfaces: [...tracks.values()].map(t => ({ ...t, first: time(t.first), last: time(t.last) })),
+    interfaces: [...tracks.values()].map(t => ({ ...t, first: t.kept ? time(t.first) : null, last: t.kept ? time(t.last) : null })),
     parts
   };
   writeReport(output, 'source\tpacket\tbyte\tlength\treason', asides, report);
   return report;
 }
 
-command(import.meta.url, { types: true, join: false }, ([output, ...files], options) => {
-  if (!output || !files.length) throw Error('Usage: node tools/pcapng.mjs OUTPUT [--types=GGA,RMC,HDT,THS] [--join] FILE...');
+command(import.meta.url, { types: true, join: false, text: false }, ([output, ...files], options) => {
+  if (!output || !files.length) throw Error('Usage: node tools/capture.mjs OUTPUT [--types=GGA,RMC,HDT,THS] [--join] [--text] FILE...');
   const r = importCaptures({ output, files, ...options });
   for (const t of r.interfaces) console.log(`Interface ${t.id}${t.name ? ' ' + JSON.stringify(t.name) : ''}: ${t.packets} packets, ${t.kept} kept${t.first ? `, ${t.first} to ${t.last}` : ''}`);
-  console.log(r.parts.length + ' captures written');
+  console.log(`${r.parts.length} ${r.text ? 'logs' : 'captures'} written`);
   for (const w of r.warnings) console.log('Check: ' + w);
 });

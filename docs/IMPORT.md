@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [Limitations](LIMITATIONS.md) · [Field checks](FIELD_CHECKS.md)
 
-Two tools prepare recordings that the core does not read directly. Both use Node.js 22 or later, write to a new folder and change no original file. Use the first for text files of a logger and the [second](#network-captures-in-pcapng) for network captures in PCAPNG.
+Two tools prepare recordings that the core does not read directly. Both use Node.js 22 or later, write to a new folder and change no original file. Use the first for text files of a logger and the [second](#network-captures) for network captures.
 
 ## Logger files
 
@@ -65,22 +65,37 @@ The tool was run on the published recordings of all six cruises in the [field ch
 
 VDR exports and other logger formats were not tested. An unknown format stops the import with a message.
 
-## Network captures in PCAPNG
+## Network captures
 
-Wireshark and similar programs save PCAPNG by default. The core reads classic PCAP. [pcapng.mjs](../tools/pcapng.mjs) converts the packets that carry the requested sentences.
+The core reads classic PCAP files up to 32 MiB. Wireshark and similar programs save PCAPNG by default, and radar traffic soon exceeds the core limits. [capture.mjs](../tools/capture.mjs) reads both formats and writes only the packets that carry the requested sentences.
 
 ~~~sh
-node tools/pcapng.mjs ../case-02 --types=GGA,HDT ../captures/bridge_00001.pcapng ../captures/bridge_00002.pcapng
+node tools/capture.mjs ../case-02 --types=GGA,HDT ../captures/bridge_00001.pcapng ../captures/bridge_00002.pcapng
 ~~~
 
 - Files are ordered by their first packet. Packets keep their recorded bytes. Times keep every digit down to one nanosecond.
 - A packet is kept if a requested sentence starts anywhere in its data. Other packets are counted and not copied. The core then decides which of the kept packets it can use. It reads Ethernet, IPv4 and UDP without fragments.
-- Each capture interface is written to its own files, such as `if1-2024-02-11T0200.pcap`. Use `--join` to compare two interfaces in one session. A packet recorded on both would then count twice.
+- Each capture interface is written to its own files, such as `if1-2024-02-11T0200.pcap`. Use `--join` to compare two interfaces in one session. A packet recorded on both would then count twice. Classic PCAP does not name its interface, so give files from one capture point only.
 - `import.json`, the index files and `set-aside.tsv` work as above. The index names the source file, the packet number, the byte offset and the interface. Packets without a time, or with a time that runs backwards on their interface, are set aside.
-- A capture that ends inside a block is read up to that point, and the number of unread bytes is reported. A damaged block elsewhere stops the import.
+- A capture that ends inside a block or packet is read up to that point, and the number of unread bytes is reported. A damaged block elsewhere stops the import.
 
 The packet number counts packets only. Wireshark may also number custom blocks, so its frame numbers can be higher. The byte offset is exact in both cases.
 
-The reader was compared with Wireshark 4.2.2 on the 48 files of a [public test set](https://github.com/hadrielk/pcapng-test-generator). Number, time, length and bytes were equal for all 140 packets. Wireshark also listed 28 custom blocks, which hold no packet. In a second check, two hours of real heading sentences from RR2401 were put into UDP packets by a script, and Wireshark wrote them as PCAPNG. After the import the core gave the same 35,905 pairs, differences and times as for the text log. [A synthetic test](../tools/test-pcapng.mjs) covers byte orders, clock units, sections, interfaces and damaged files.
+### Sentences behind a device header
 
-No real capture from a ship's bridge network was available. Such a capture can contain traffic that these checks do not cover.
+Some devices send bytes of their own before a sentence. Furuno radar networks do this with 8 or 20 bytes. The core does not read these sentences from a capture, and the tool warns when it finds them. Add `--text` to write a text log instead:
+
+~~~text
+2023-11-14T22:13:20.000000000Z udp_10.0.0.1_5000_10.0.0.255_10036: $IIHDT,310.4,T*24
+~~~
+
+The label holds the sender and receiver with their ports, so each network path stays a series of its own. Only lines with a requested sentence are written, with their recorded text. The device header is left out and not interpreted. The index gives the byte of the sentence in the original file. Packets that the core could not use, and sentences with binary bytes, are listed in `set-aside.tsv`.
+
+### How the capture import was checked
+
+- **Public test set.** On the 48 files of a [PCAPNG test set](https://github.com/hadrielk/pcapng-test-generator), number, time, length and bytes were equal to Wireshark 4.2.2 for all 140 packets. Wireshark also listed 28 custom blocks, which hold no packet.
+- **Ship sentences.** Two hours of heading sentences from RR2401 were put into UDP packets by a script, and Wireshark wrote them as PCAPNG. After the import the core gave the same 35,905 pairs, differences and times as for the text log.
+- **Boat networks.** Six recordings from the networks of small craft, in the public [radar-recordings](https://github.com/keesverruijt/radar-recordings/tree/caa80bb4154d18163e2bd98b077ea92b7feaa67f) collection, hold 27,029 GGA and HDT sentences. The text form gave the same sentences, times and network paths as Wireshark, with none missing and none added, and the core accepted all of them. In the five Furuno recordings, 25,955 of 25,957 sentences lie behind a device header. Without the tool the core refused four of the recordings, for their format, size, number of records or time order, and accepted one sentence in the other two. The collection has no license file, so the recordings are cited and not included.
+- **Synthetic test.** [test-capture.mjs](../tools/test-capture.mjs) covers both formats, byte orders, clock units, sections, interfaces, device headers and damaged files.
+
+The boats are yachts and small craft. No capture from the bridge network of a merchant ship was available. Such a capture can contain traffic that these checks do not cover.
