@@ -31,6 +31,7 @@ const t = {
     difference: (kind, x, a, b, t) => `The largest ${kind} difference is ${x}, between ${a} and ${b} at ${t}.`,
     agrees: x => `The clock of the recorder agrees with the time in the position messages, typically within ${x}.`,
     differs: (x, ahead) => `The clock of the recorder is typically ${x} ${ahead ? 'ahead of' : 'behind'} the time in the position messages. Correct the times before comparing with another recording.`,
+    varies: (a, b) => `The clock of the recorder differs from the time in the position messages by ${a} to ${b} during the recording. Correct the times before comparing with another recording.`,
     mixed: (a, b) => `The senders disagree about the time. The recorder differs from them by ${a} to ${b}.`,
     zone: 'The difference is close to whole or half hours. The time zone may be wrong.',
     jump: (n, x, t, who) => `The difference to the recorder clock changes suddenly${n > 1 ? ` ${n} times. The largest change is` : ' by'} ${x} at ${t}${who}`,
@@ -91,9 +92,10 @@ export function render(data) {
     }
     for (const g of data.groups) said.push(t.said.group(t.kinds[g.kind], g.ids.map(name).join(', ')));
     if (data.weak) said.push(t.weak);
-    const { reading, offset, senders, jumps, zone } = data.time, typical = senders.map(s => s.typical);
-    if (reading === 'agrees') said.push(t.said.agrees(`${number(Math.max(Math.ceil(Math.abs(offset) * 10) / 10, 0.1), 1)} s`));
-    if (reading === 'differs') said.push(t.said.differs(plainTime(offset), offset > 0));
+    const { reading, offset, senders, jumps, zone, range, varies, rules } = data.time, typical = senders.map(s => s.typical);
+    if (reading === 'agrees') said.push(t.said.agrees(`${number(Math.max(Math.ceil(Math.max(...range.map(Math.abs)) * 10) / 10, 0.1), 1)} s`));
+    if (reading === 'differs' && varies && range[1] - range[0] > rules.jump) said.push(t.said.varies(signed(range[0]), signed(range[1])));
+    else if (reading === 'differs') said.push(t.said.differs(plainTime(offset), offset > 0));
     if (reading === 'mixed') said.push(t.said.mixed(signed(Math.min(...typical)), signed(Math.max(...typical))));
     if (zone !== null) said.push(t.said.zone);
     if (jumps.length) {

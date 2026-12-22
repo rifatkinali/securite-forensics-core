@@ -54,6 +54,8 @@ r = await check([['A', 'RMC']], { clock: s => s / 400 });
 assert.deepEqual(r.jumps, []);
 near(r.senders[0].start, 0.2, 0.1);
 near(r.senders[0].end, 3.2, 0.1);
+assert.deepEqual([r.reading, r.varies], ['differs', true]);
+assert.match(r.page, /by \+0\.\d\d s to \+3\.\d\d s during the recording/);
 
 // The recorder is set during the recording. All senders show it at the same place.
 r = await check([['A', 'RMC'], ['B', 'GGA', { late: () => 0.6 }]], { clock: s => (s < 500 ? 0 : 4) });
@@ -63,6 +65,15 @@ near(Number(BigInt(r.jumps[0].ns) / 1000000n), START + 504200, 500);
 assert.match(r.page, /changes suddenly by \+4\.00 s at \d\d:58:24|changes suddenly by \+4\.00 s at .*23:58:24/);
 assert.match(r.page, /in all senders\. The recorder clock was probably set/);
 assert.match(r.page, /2 of 2/);
+// Set in the middle, so that the typical value of a sender can fall on either side. The senders still agree.
+r = await check([['A', 'RMC'], ['B', 'GGA', { late: () => 0.3 }], ['C', 'RMC', { from: 5, talker: 'GN' }]], { clock: s => (s < 600 ? -6 : 0) });
+assert.equal(r.reading, 'differs');
+assert.match(r.page, /by −5\.80 s to \+0\.30 s during the recording/);
+// Changed and changed back. Start, end and typical value are equal, so the page gives one number and both changes.
+r = await check([['A', 'RMC'], ['B', 'GGA']], { clock: s => (s >= 400 && s < 700 ? 8 : 3) });
+assert.deepEqual([r.reading, r.varies, r.jumps.map(j => Math.round(j.seconds))], ['differs', true, [5, -5]]);
+assert.match(r.page, /typically 3\.\d s ahead/);
+assert.doesNotMatch(r.page, /during the recording\. Correct/);
 
 // Only one sender changes, there and back.
 r = await check([['A', 'RMC'], ['B', 'GGA', { late: s => (s >= 300 && s < 700 ? 2.5 : 0.2) }]]);

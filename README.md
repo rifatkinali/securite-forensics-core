@@ -19,6 +19,8 @@ This is research software. This version has been checked with synthetic records 
 
 No installation is needed. Open [docs/index.html](docs/index.html) on GitHub, choose *Download raw file* and open the saved file in a browser. Drop the recording on it. A [one-page report](docs/REPORT.md) lists the devices, the interruptions, the largest differences, the repeats and the error of the recorder clock. The recording stays on your computer. The page reads network captures, text logs and one [export of voyage data recorders](docs/IMPORT.md#voyage-data-recorders).
 
+If you use an AI assistant that can run commands, let it read [AGENTS.md](AGENTS.md) first. It explains which command fits which recording and what the results do not show.
+
 ## Try a comparison
 
 The package requires Node.js 22 or later. This version was tested with Node.js 22.24.0 and 24.16.0. Run these commands from the repository root. The examples use bundled synthetic records and require no package installation, network connection or vessel data.
