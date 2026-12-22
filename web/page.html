@@ -62,8 +62,15 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
   <form id="moment" class="bar">
     <label>Time of the event <input type="text" id="at" size="26" placeholder="2026-03-14 22:16:00"></label>
     <label><select id="offset" aria-label="Clock of this time"></select></label>
+    <label id="ahead" hidden>Capture clock ahead of the log, in seconds <input type="text" id="clock2" size="8" placeholder="if known"></label>
     <button>Show the minutes around it</button>
   </form>
+  <div id="ship" class="bar" hidden>
+    <span>List of the ship: <span id="shipname">none</span></span>
+    <input type="file" id="shipfile"><label class="button second" for="shipfile">Choose a filled list</label>
+    <button class="second" id="template">Save a list to fill in</button>
+    <button class="second" id="noship">Remove the list</button>
+  </div>
   <iframe id="view" title="Report" sandbox="allow-same-origin allow-modals"></iframe>
 </div>
 
@@ -71,7 +78,7 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
   <summary>Which files can it read?</summary>
   <ul>
     <li>Network captures of the bridge network: PCAP and PCAPNG</li>
-    <li>Network captures of the control network with Modbus TCP, the messages that switch engines, pumps and valves on some ships. They get <a href="https://github.com/rifatkinali/securite-forensics-core/blob/main/docs/NETWORK.md">their own report</a></li>
+    <li>Network captures of the control network with Modbus TCP, the messages that switch engines, pumps and valves on some ships. They get <a href="https://github.com/rifatkinali/securite-forensics-core/blob/main/docs/NETWORK.md">their own report</a>. Choose the log of the bridge at the same time to see both on one time line</li>
     <li>Text logs with a time in every line: <code>2024-02-11T00:00:00.100Z $HEHDT,…</code>, <code>02/11/2024,00:00:00.100,$HEHDT,…</code> or <code>NAV 2024/02/11 00:00:00.100 GYRO $HEHDT,…</code></li>
     <li>The export of a FURUNO voyage data recorder (VDR) that has the file <code>Track.txt</code> and files named <code>serial.1.000000001</code>. Choose the whole folder. Sound and pictures are not read. This layout was checked with a synthetic sample only</li>
     <li>Not other VDR files. Export them as text with the software of the manufacturer first</li>
@@ -94,7 +101,7 @@ const $ = id => document.getElementById(id), LIMIT = 512 * 1024 * 1024;
 const worker = new Worker(URL.createObjectURL(new Blob([$('engine').textContent], { type: 'text/javascript' })));
 const NEEDED = /* NEEDED */;               // the only files of a voyage data recorder that are read
 const waiting = new Map();
-let count = 0, chosen = [], options = {}, names = [], shown = null, turn = 0;
+let count = 0, chosen = [], options = {}, names = [], shown = null, turn = 0, ship = null;
 worker.onmessage = ({ data }) => {
   const { yes, no } = waiting.get(data.id);
   waiting.delete(data.id);
@@ -131,12 +138,17 @@ async function next(result, current, moment = null) {
   $('part').replaceChildren(...names.map((name, i) => new Option(`${i + 1} of ${names.length}: ${name.replace(/\.log$/, '')}`, i)));
   $('choose').hidden = names.length < 2;
   $('join').hidden = !result.join;
-  await open(0, current, moment || null);
+  if (result.open) $('part').value = result.open;
+  await open(result.open ?? 0, current, moment || null);
 }
 async function open(index, current, moment = null) {
-  const result = await call({ step: 'report', index, moment });
+  const result = await call({ step: 'report', index, moment, ship: ship?.text, clock: $('clock2').value.trim() });
   if (!current()) return;
   shown = { ...result, name: names[index].replace(/\.[^.]*$/, '') };
+  $('ship').hidden = !result.network;
+  $('ahead').hidden = !result.logs;
+  $('shipname').textContent = ship?.name ?? 'none';
+  $('noship').hidden = !ship;
   $('view').srcdoc = result.page;
   show('result');
 }
@@ -148,8 +160,9 @@ const begin = extra => run(async current => {
 });
 function take(list) {
   if (!list.length) return;
-  chosen = list.some(f => f.name === 'Track.txt') ? list.filter(f => NEEDED.test(f.name)) : list.filter(f => !f.name.startsWith('.'));
+  chosen = list.some(f => f.name === 'Track.txt') ? list.filter(f => NEEDED.test(f.name) || /\.p?cap(ng)?\d*$/i.test(f.name)) : list.filter(f => !f.name.startsWith('.'));
   options = {};
+  ship = null; $('clock2').value = '';
   begin({});
 }
 // All files below a dropped folder.
@@ -171,21 +184,31 @@ for (const type of ['dragover', 'dragleave', 'drop']) addEventListener(type, eve
 });
 for (const [id, at] of [['sample', ''], ['network', '2026-01-01 04:30:05']]) $(id).onclick = () => run(async current => {
   const result = await call({ step: 'sample', options: { network: id === 'network' } });
-  if (current()) { $('at').value = at; $('offset').value = '+00:00'; await next(result, current, at && at.replace(' ', 'T') + '+00:00'); }
+  if (current()) { ship = result.ship ? { name: 'synthetic example', text: result.ship } : null; $('clock2').value = ''; $('at').value = at; $('offset').value = '+00:00'; await next(result, current, at && at.replace(' ', 'T') + '+00:00'); }
 });
 $('ask').onsubmit = event => {
   event.preventDefault();
   begin({ labels: [...$('names').querySelectorAll('input')].map(i => i.value), zone: $('clock').hidden ? null : $('zone').value });
 };
 // The time is recorder time. A wrong entry keeps the report on the page.
-$('moment').onsubmit = event => {
-  event.preventDefault();
+let good = true;
+const again = () => run(async current => {
+  good = false;
   const text = $('at').value.trim();
-  run(async current => {
-    try { await open(+$('part').value, current, text && text.replace(' ', 'T') + $('offset').value); }
-    catch (error) { if (current()) { $('error').textContent = error.message; show('error', 'result'); } }
-  });
+  try { await open(+$('part').value, current, text && text.replace(' ', 'T') + $('offset').value); good = true; }
+  catch (error) { if (current()) { $('error').textContent = error.message; show('error', 'result'); } }
+});
+$('moment').onsubmit = event => { event.preventDefault(); again(); };
+$('shipfile').onchange = async event => {
+  const [file] = event.target.files;
+  event.target.value = '';
+  if (!file) return;
+  const old = ship, mine = ship = { name: file.name, text: await file.text() };
+  await again();
+  if (!good && ship === mine) ship = old;                                // a list that cannot be read changes nothing
 };
+$('noship').onclick = () => { ship = null; again(); };
+$('template').onclick = () => save(shown.template, 'text/plain', '-list.txt');
 $('part').onchange = event => run(current => open(+event.target.value, current));
 $('join').onclick = () => begin({ join: true });
 $('view').onload = () => { const d = $('view').contentDocument; $('view').style.height = '0'; if (d?.body) $('view').style.height = d.documentElement.scrollHeight + 4 + 'px'; };

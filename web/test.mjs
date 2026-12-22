@@ -12,10 +12,12 @@ import { importLogs } from '../tools/import.mjs';
 import { inspectNetwork } from '../tools/network.mjs';
 import { renderNetwork } from '../tools/network-page.mjs';
 import { inspect } from '../tools/report.mjs';
+import { readShip } from '../tools/ship.mjs';
+import { combine } from '../tools/timeline.mjs';
 import { render } from '../tools/report-page.mjs';
 import { importVdr } from '../tools/vdr.mjs';
 import { ACCIDENT, syntheticAccident } from '../examples/accident.mjs';
-import { STOP, network, syntheticNetwork } from '../examples/control.mjs';
+import { SHIP, STOP, network, syntheticBridge, syntheticNetwork } from '../examples/control.mjs';
 import { syntheticEvent } from '../examples/event.mjs';
 import { syntheticVdr } from '../examples/vdr.mjs';
 import { engine, page } from './build.mjs';
@@ -153,14 +155,51 @@ try {
     }
     assert.match(result.page, /10\.10\.0\.77 had not appeared in the recording before/);
     await assert.rejects(call({ step: 'report', index: 0, moment: '2026-01-02T00:00:00Z' }), /outside the recording/);
-    const bridge = { name: 'bridge.pcap', bytes: new Uint8Array(capture(...frames)) };
+    const event0 = syntheticEvent(), bridge = { name: 'bridge.pcap', bytes: new Uint8Array(capture(...frames)) };
     result = await call({ step: 'start', files: [bridge, plant] });
     assert.equal(result.parts.at(-1), 'Network commands');
     assert.match((await call({ step: 'report', index: 0 })).page, /HEHDT/);
     assert.match((await call({ step: 'report', index: result.parts.length - 1 })).page, /Commands on the ship network/);
     const plain0 = network(); plain0.send(STOP, plain0.connect(STOP - 1, '10.0.0.1', '10.0.0.2', 80), Buffer.from('x'));
     await assert.rejects(call({ step: 'start', files: [{ name: 'other.pcap', bytes: new Uint8Array(plain0.bytes()) }] }), /or control message was found/);
-    same(await call({ step: 'sample', options: { network: true } }), { parts: ['Network commands'], join: false });
+    same(await call({ step: 'sample', options: { network: true } }), { parts: ['synthetic-bridge.txt', 'Network commands'], join: false, open: 1, ship: SHIP });
+    // A capture and a log of the bridge together, with the list of the ship. The page equals that of the tools.
+    result = await call({ step: 'report', index: 1, moment: when, ship: SHIP });
+    const log = syntheticBridge('stranger'), direct = inspectNetwork([path], { at: BigInt(STOP + 5) * 1000000000n, ship: readShip(SHIP) });
+    direct.files[0].name = 'synthetic-network.pcap';
+    direct.timeline = combine(direct, await inspect([log]));
+    assert.equal(result.page, renderNetwork(direct));
+    same(JSON.parse(result.data), JSON.parse(JSON.stringify(direct)));
+    assert.match(result.template, /# computer, 10\.10\.0\.77, \?, \?/);
+    assert.equal(result.logs, true);
+    assert.match((await call({ step: 'report', index: 1, moment: when, clock: '7' })).page, /taken as 7 s ahead of the log/);
+    await assert.rejects(call({ step: 'report', index: 1, ship: 'computer, x' }), /Line 1 of the list of the ship/);
+    // Logger files of another recorder with the capture. The places lead to these files.
+    const split2 = { name: 'GPS.txt', bytes: text(new TextDecoder().decode(log.bytes).split('\n').map(l => l.replace(/ [A-Z]+: /, ' '))) };
+    same(await call({ step: 'start', files: [plant, split2] }), { ask: [{ name: 'GPS.txt', label: 'GPS' }], zone: false });
+    result = await call({ step: 'start', files: [plant, split2], options: { labels: ['GPS'] } });
+    assert.equal(result.open, 1);
+    result = await call({ step: 'report', index: 1, moment: when });
+    const lines2 = new TextDecoder().decode(split2.bytes).split('\r\n'), row2 = JSON.parse(result.data).timeline.rows.find(r => r.kind === 'rpm'), [, n2] = row2.place.match(/line (\d+)$/);
+    assert.match(lines2[n2 - 1], /ERRPM,S,1,0\.0/);
+    // Navigation and control messages in captures of one computer use its clock. A log that holds nothing at that time is said so.
+    result = await call({ step: 'start', files: [plant, { ...event0, name: 'event.txt' }] });
+    assert.match((await call({ step: 'report', index: result.open, moment: when })).page, /The navigation log does not cover this time/);
+    await call({ step: 'start', files: [bridge, plant] });
+    assert.equal(JSON.parse((await call({ step: 'report', index: 1, moment: when })).data).timeline.clock.kind, 'same');
+    // Of two logs the one that covers the time is used, also when its clock is not known. Each source counts its own parts.
+    const hdt = (name, from) => ({ name, bytes: text(Array.from({ length: 900 }, (_, i) => `${new Date((from + i) * 1000).toISOString()} GYRO: ${msg('HEHDT,50.0,T')}`)) });
+    await call({ step: 'start', files: [plant, hdt('a.log', STOP - 600), hdt('b.log', STOP + 90000)] });
+    const { timeline } = JSON.parse((await call({ step: 'report', index: 2, moment: when })).data);
+    assert.deepEqual([timeline.covered, timeline.files[0].name, timeline.clock.kind], [true, 'a.log', 'unknown']);
+    result = await call({ step: 'start', files: [bridge, split2], options: { labels: ['GPS'] } });
+    assert.equal(result.parts.length, 2);
+    for (const index of [0, 1]) assert.doesNotMatch((await call({ step: 'report', index })).page, /covers part/);
+    // A voyage data recorder and a capture together.
+    result = await call({ step: 'start', files: [plant, ...[...syntheticVdr()].map(([name, bytes]) => ({ name, bytes }))] });
+    assert.deepEqual([result.parts.length, result.open], [2, 1]);
+    assert.match((await call({ step: 'report', index: 0 })).page, /list of digests/);
+    await call({ step: 'start', files: [plant] });
     assert.equal(JSON.parse((await call({ step: 'report', index: 0 })).data).files[0].sha256, createHash('sha256').update(plant.bytes).digest('hex'));
     const event = syntheticEvent();
     same(await call({ step: 'start', files: [event, { name: 'x.index.tsv', bytes: text(['a']) }] }), { parts: [event.name] });
@@ -186,6 +225,7 @@ try {
     await fails([{ name: 'a.vdr', bytes: text(['VDR']) }], /a\.vdr was not recognised.*only the FURUNO export/);
     await fails([...folder, folder[0]], /one recording only/);
     await fails([event, first], /not both/);
+    await fails([{ name: 'other.pcap', bytes: new Uint8Array(plain0.bytes()) }, event], /Leave them out/);
     await fails([{ name: 'a.log', bytes: new Uint8Array() }], /empty/);
     await fails([], /No recording/);
     await fails([{ name: 'z.log', bytes: text(['2024-01-01T00:00:00Z $GPZDA,1*00']) }], /No position/, { labels: ['A'] });

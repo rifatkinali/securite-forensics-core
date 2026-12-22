@@ -68,6 +68,33 @@ th,td{padding:4px 10px 4px 0;border-bottom:1px solid #e4e4e4;vertical-align:midd
 tr{break-inside:avoid}h2{break-after:avoid}svg{display:block}.wide{overflow-x:auto}.path{overflow-wrap:anywhere}
 @media print{body{padding:0;max-width:none;font-size:10px;line-height:1.35}h1{font-size:18px}h2{font-size:12px;margin:9px 0 2px}.glance{margin-top:8px}.glance li{font-size:11px;margin:1px 0}.note,.small,th{font-size:9px}.hash{font-size:9px}table{margin-top:2px}th,td{padding-top:1px;padding-bottom:1px}.limits{margin:2px 0}}`;
 
+// Names and values of what changed, in the words of the page.
+export function describe(data, { number, duration, clock, ref, oneDay, name }) {
+  const quantities = new Map(data.changes.quantities.map(q => [q.id, q]));
+  const thing = q => (q.series ? `${t.things[q.what]}, ${name(q.series)}` : [t.things[q.what], ['telegraph-order', 'telegraph-answer', 'sub-order', 'sub-answer', 'lever'].includes(q.what) ? q.part && `${t.engineNo} ${q.part}` : ['alarm', 'alert'].includes(q.what) ? q.part : q.part].filter(Boolean).join(' '));
+  const value = (q, p) => {
+    const v = p.v;
+    if (q.what === 'alarm' || q.what === 'alert') return t[q.what][v];
+    if (q.what === 'steering' || q.what === 'override') return t[q.what][v];
+    if (q.what.endsWith('limit')) return t.limit[v];
+    if (/^(telegraph|sub)/.test(q.what)) return t.telegraph[v];
+    if (q.what === 'heading' || q.what === 'course') return `${number(v, 1)}°`;
+    if (q.what.startsWith('rudder')) return `${number(Math.abs(v), 1)}°${Math.abs(v) < 0.05 ? '' : ' ' + t.side[+(v > 0)]}`;
+    return `${v < 0 ? '−' : ''}${number(Math.abs(v), 1)}${q.unit}`;
+  };
+  const label = p => (p.text ? `“${p.text}”${t.priorities[p.priority] ? `, ${t.priorities[p.priority]}` : ''}: ` : '');
+  const change = c => {
+    const q = quantities.get(c.id), notes = [], a = c.answer;
+    if (c.gap) notes.push(t.whenGap(duration(c.gap)));
+    if (a) notes.push(a.seconds === null ? t.notAnswered(`${data.changes.rules.answer} s`, c.what === 'rudder-order' ? t.rudderWord : t.answerWord) : t.answered(`${number(a.seconds, 1)} s`, c.what === 'rudder-order' ? t.rudderWord : t.answerWord));
+    const one = !c.from || !('low' in q || q.what === 'heading' || q.what === 'course');
+    return { ns: one ? c.to.ns : c.from.ns, time: one ? clock(c.to.ns) : `${clock(c.from.ns)} → ${clock(c.to.ns).slice(oneDay ? 0 : 11)}`, what: thing(q),
+      text: `${label(c.to)}${c.from ? `${value(q, c.from)} → ${value(q, c.to)}` : `${value(q, c.to)}, ${t.firstSeen}`}${notes.length ? `. ${notes.join('. ')}` : ''}`,
+      place: [c.from, c.to].filter(Boolean).map(p => ref(p.ref)).join(' → ') };
+  };
+  return { thing, value, label, change };
+}
+
 export function render(data) {
   const start = BigInt(data.start), span = Math.max(Number(BigInt(data.end) - start), 1);
   const number = (x, digits = 0) => x.toLocaleString('en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -95,29 +122,8 @@ export function render(data) {
       `<rect x="${(i * step + 0.5).toFixed(1)}" y="${(25 - v / top * 24).toFixed(1)}" width="${(step - 1).toFixed(1)}" height="${Math.max(v / top * 24, 0.5).toFixed(1)}" fill="#257de0"/>`).join('')}</svg>`;
   };
 
-  // Names and values of what changed.
+  const { thing, value, label, change } = describe(data, { number, duration, clock, ref, oneDay, name });
   const quantities = new Map(data.changes.quantities.map(q => [q.id, q]));
-  const thing = q => (q.series ? `${t.things[q.what]}, ${name(q.series)}` : [t.things[q.what], ['telegraph-order', 'telegraph-answer', 'sub-order', 'sub-answer', 'lever'].includes(q.what) ? q.part && `${t.engineNo} ${q.part}` : ['alarm', 'alert'].includes(q.what) ? q.part : q.part].filter(Boolean).join(' '));
-  const value = (q, p) => {
-    const v = p.v;
-    if (q.what === 'alarm' || q.what === 'alert') return t[q.what][v];
-    if (q.what === 'steering' || q.what === 'override') return t[q.what][v];
-    if (q.what.endsWith('limit')) return t.limit[v];
-    if (/^(telegraph|sub)/.test(q.what)) return t.telegraph[v];
-    if (q.what === 'heading' || q.what === 'course') return `${number(v, 1)}°`;
-    if (q.what.startsWith('rudder')) return `${number(Math.abs(v), 1)}°${Math.abs(v) < 0.05 ? '' : ' ' + t.side[+(v > 0)]}`;
-    return `${v < 0 ? '−' : ''}${number(Math.abs(v), 1)}${q.unit}`;
-  };
-  const label = p => (p.text ? `“${p.text}”${t.priorities[p.priority] ? `, ${t.priorities[p.priority]}` : ''}: ` : '');
-  const change = c => {
-    const q = quantities.get(c.id), notes = [], a = c.answer;
-    if (c.gap) notes.push(t.whenGap(duration(c.gap)));
-    if (a) notes.push(a.seconds === null ? t.notAnswered(`${data.changes.rules.answer} s`, c.what === 'rudder-order' ? t.rudderWord : t.answerWord) : t.answered(`${number(a.seconds, 1)} s`, c.what === 'rudder-order' ? t.rudderWord : t.answerWord));
-    const one = !c.from || !('low' in q || q.what === 'heading' || q.what === 'course');
-    return { ns: one ? c.to.ns : c.from.ns, time: one ? clock(c.to.ns) : `${clock(c.from.ns)} → ${clock(c.to.ns).slice(oneDay ? 0 : 11)}`, what: thing(q),
-      text: `${label(c.to)}${c.from ? `${value(q, c.from)} → ${value(q, c.to)}` : `${value(q, c.to)}, ${t.firstSeen}`}${notes.length ? `. ${notes.join('. ')}` : ''}`,
-      place: [c.from, c.to].filter(Boolean).map(p => ref(p.ref)).join(' → ') };
-  };
   const timeline = (from, to) => [
     ...data.changes.list.filter(c => BigInt(c.to.ns) >= from && BigInt(c.from?.ns ?? c.to.ns) <= to && (BigInt(c.to.ns) <= to || BigInt(c.from.ns) >= from)).map(change),
     ...data.silences.flatMap(g => [[g.from, g.before, t.silent], [g.to, g.after, t.back]].filter(([ns, , w]) => BigInt(ns) >= from && BigInt(ns) <= to && ns !== data.start && ns !== data.end)

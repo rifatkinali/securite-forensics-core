@@ -13,7 +13,7 @@ Download [index.html](index.html) with *Download raw file* on GitHub, open it in
 - For logger files it asks which device is in which file, and for the clock of the logger if the file does not state it.
 - Long captures and logger files are divided into parts with one report each. Up to 512 MB can be chosen at once.
 - The digests and the places in the report belong to the files you chose, not to a prepared copy.
-- A capture that holds control messages gets a [report on commands](NETWORK.md) as its last part.
+- A capture that holds control messages gets a [report on commands](NETWORK.md) as its last part. Choose the log of the bridge together with the capture to see both on [one time line](NETWORK.md#one-time-line).
 - Several network interfaces are reported separately. One button compares them together.
 
 ## On the command line

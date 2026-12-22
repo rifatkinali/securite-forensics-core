@@ -5,10 +5,12 @@ import { inspectNetwork } from '../tools/network.mjs';
 import { renderNetwork } from '../tools/network-page.mjs';
 import { NEEDED, importVdr } from '../tools/vdr.mjs';
 import { readMoment } from '../tools/events.mjs';
+import { readShip, shipTemplate } from '../tools/ship.mjs';
+import { combine, readClock } from '../tools/timeline.mjs';
 import { inspect } from '../tools/report.mjs';
 import { render } from '../tools/report-page.mjs';
 import { syntheticAccident } from '../examples/accident.mjs';
-import { syntheticNetwork } from '../examples/control.mjs';
+import { SHIP, syntheticBridge, syntheticNetwork } from '../examples/control.mjs';
 import { clear, readFileSync, remove, writeFileSync } from './shim.mjs';
 
 const CAPTURES = ['0a0d0d0a', 'a1b2c3d4', 'd4c3b2a1', 'a1b23c4d', '4d3cb2a1'];
@@ -32,68 +34,72 @@ export function labelOf(name) {
   return !plain || /^(COM\d{1,5}|UDP|TCP)$/.test(plain) ? 'Device' + plain : plain;
 }
 
-let parts = [], source = null;
+let parts = [];
 const plainNote = s => s.replace('. They are in set-aside.tsv and not in the logs.', ' and left out.').replace(' were written separately. Use --join to compare them in one session.', ' are reported separately.')
   .replace(' Import each device under its own label.', ' Give each device its own name.');
 
-const plainError = s => s.replace(/^No (sentence|packet with a sentence) of the requested types: .*/, 'No position, heading, rudder, engine, alarm or control message was found in these files.')
+const plainError = s => s.replace(/^Write --clock=same .*/, 'Write the seconds that the capture is ahead of the log, such as 1.5 or -7, or “same” if one computer recorded both.')
+  .replace(/^No (sentence|packet with a sentence) of the requested types: .*/, 'No position, heading, rudder, engine, alarm or control message was found in these files.')
   .replace(/^(Limit of .*) No partial report\.$/, '$1 Divide the file into shorter ones.');
 
-// First step. Returns what the page must ask, or the list of reports.
+// First step. Returns what the page must ask, or the list of reports. A capture of the control network and a log of the bridge may come together.
 export function start(files, options = {}) {
   clear();
-  parts = []; source = null;
+  parts = [];
   files = files.filter(f => !OURS.test(f.name));
   if (!files.length) throw Error('No recording was chosen.');
-  if (files.some(f => f.name === 'Track.txt')) {
-    files = files.filter(f => NEEDED.test(f.name));
-    if (new Set(files.map(f => f.name)).size < files.length) throw Error('Choose the folder of one recording only.');
-    for (const f of files) writeFileSync('/in/' + f.name, f.bytes);
-    source = importVdr({ output: '/out', folder: '/in' });
-    files.forEach(f => remove('/in/' + f.name));
-    parts = source.blocks.map(p => ({ name: p.name, prepared: true }));
-    return { parts: parts.map(p => p.name) };
-  }
+  const recorder = files.some(f => f.name === 'Track.txt');
+  if (recorder) files = files.filter(f => NEEDED.test(f.name) || recognise(f).kind === 'capture');
   const empty = files.filter(f => !f.bytes.length);
-  if (empty.length) throw Error(`${empty[0].name} is empty. Leave it out.`);
-  const known = files.map(f => ({ ...recognise(f), name: f.name }));
+  if (empty.length && !recorder) throw Error(`${empty[0].name} is empty. Leave it out.`);
+  const known = files.map(f => ({ ...(recorder && NEEDED.test(f.name) ? { kind: 'recorder' } : recognise(f)), name: f.name, file: f }));
   const unknown = known.find(k => k.kind === 'unknown');
   if (unknown) throw Error(`${unknown.name} was not recognised. It must be a network capture or a text log with a time in every line. Of voyage data recorders only the FURUNO export can be read, as a whole folder with the file Track.txt. Export others as text with the software of the manufacturer.`);
-  const kinds = new Set(known.map(k => k.kind));
-  if (kinds.size > 1) throw Error('Choose captures or logs, not both at once.');
-  const [kind] = kinds;
-  if (kind === 'prepared') {
-    parts = files.map(f => ({ name: f.name, files: [f] })).sort((a, b) => (a.name < b.name ? -1 : 1));
-    return { parts: parts.map(p => p.name) };
-  }
-  if (kind === 'logger' && !options.labels) return { ask: known.map(({ name, label }) => ({ name, label })), zone: known.some(k => k.zone) };
+  const captures = known.filter(k => k.kind === 'capture').map(k => k.file), logs = known.filter(k => k.kind !== 'capture'), kinds = new Set(logs.map(k => k.kind));
+  if (kinds.size > 1) throw Error('Choose prepared logs or logger files, not both at once.');
+  if (kinds.has('logger') && !options.labels) return { ask: logs.map(({ name, label }) => ({ name, label })), zone: logs.some(k => k.zone) };
 
-  // The tools read and write files, so give them folders in memory.
-  const buffers = files.map((f, i) => {
-    const folder = kind === 'capture' ? `/in/${i}` : `/in/${options.labels[i]}`, path = `${folder}/${f.name}`;
-    writeFileSync(path, f.bytes, { flag: 'wx' });
-    return path;
-  });
-  if (kind === 'capture') {
-    // Captures can hold navigation messages, control messages or both. Each gets its own report.
-    const data = inspectNetwork(buffers), control = data.messages || Object.keys(data.others).length;
-    try { source = importCaptures({ output: '/out', files: buffers, text: true, join: Boolean(options.join) }); }
-    catch (error) { if (!control || !/^No packet with a sentence/.test(error.message)) throw error; }
-    parts = [...(source?.parts ?? []).map(p => ({ name: p.name, prepared: true })), ...(control ? [{ name: 'Network commands', network: buffers, data }] : [])];
-    return { parts: parts.map(p => p.name), join: Boolean(source) && !options.join && source.interfaces.filter(i => i.kept).length > 1 };
+  const own = readLogs([...kinds][0], logs.map(k => k.file), options), { found, network, join } = readCaptures(captures, options, logs.length > 0);
+  parts = [...own, ...found, ...network];
+  if (!captures.length) return { parts: parts.map(p => p.name) };
+  return { parts: parts.map(p => p.name), join, ...(logs.length && network.length ? { open: parts.length - 1 } : {}) };
+}
+// The tools read and write files, so give them folders in memory.
+const store = (path, f) => { writeFileSync(path, f.bytes, { flag: 'wx' }); return path; };
+function readLogs(kind, files, options) {
+  if (!kind) return [];
+  if (kind === 'prepared') return files.map(f => ({ name: f.name, files: [f] })).sort((a, b) => (a.name < b.name ? -1 : 1));
+  let source;
+  if (kind === 'recorder') {
+    if (new Set(files.map(f => f.name)).size < files.length) throw Error('Choose the folder of one recording only.');
+    const paths = files.map(f => store('/in/logs/' + f.name, f));
+    source = importVdr({ output: '/out/logs', folder: '/in/logs' });
+    paths.forEach(remove);
+  } else {
+    const paths = files.map((f, i) => store(`/in/logs/${options.labels[i]}/${f.name}`, f));
+    source = importLogs({ output: '/out/logs', zone: options.zone ?? null, sources: [...new Set(options.labels)].map(label => ({ label, path: '/in/logs/' + label })) });
+    paths.forEach(remove);
   }
-  source = importLogs({ output: '/out', zone: options.zone ?? null, sources: [...new Set(options.labels)].map(label => ({ label, path: '/in/' + label })) });
-  buffers.forEach(remove);
-  parts = source.blocks.map(p => ({ name: p.name, prepared: true }));
-  return { parts: parts.map(p => p.name) };
+  return source.blocks.map(p => ({ name: p.name, prepared: '/out/logs/', source }));
+}
+// Captures can hold navigation messages, control messages or both. Each gets its own report.
+function readCaptures(files, options, mixed) {
+  if (!files.length) return { found: [], network: [], join: false };
+  const buffers = files.map((f, i) => store(`/in/${i}/${f.name}`, f)), data = inspectNetwork(buffers), control = data.messages || Object.keys(data.others).length;
+  let source = null;
+  try { source = importCaptures({ output: '/out/captures', files: buffers, text: true, join: Boolean(options.join) }); }
+  catch (error) { if (!control && !mixed || !/^No packet with a sentence/.test(error.message)) throw error; }
+  if (!source && !control) throw Error('No navigation or control message was found in the captures. Leave them out to see the report of the logs.');
+  return { found: (source?.parts ?? []).map(p => ({ name: p.name, prepared: '/out/captures/', source, capture: true })), network: control ? [{ name: 'Network commands', network: buffers, data }] : [],
+    join: Boolean(source) && !options.join && source.interfaces.filter(i => i.kept).length > 1 };
 }
 
 // Second step. The data of one report, with places in the files that were chosen.
 export async function report(index, moment = null) {
-  const part = parts[index], options = { at: moment ? readMoment(moment) : null };
+  const part = parts[index], { source } = part, options = { at: moment ? readMoment(moment) : null };
   if (!part.prepared) return inspect(part.files, options);
-  const data = await inspect([{ name: part.name, bytes: new Uint8Array(readFileSync('/out/' + part.name)) }], options);
-  const rows = readFileSync('/out/' + part.name.replace(/\.log$/, '.index.tsv')).toString('latin1').split('\n');
+  const data = await inspect([{ name: part.name, bytes: new Uint8Array(readFileSync(part.prepared + part.name)) }], options);
+  const rows = readFileSync(part.prepared + part.name.replace(/\.log$/, '.index.tsv')).toString('latin1').split('\n');
   const packets = source.parts !== undefined;
   const place = ref => {
     if (!ref) return ref;
@@ -112,21 +118,26 @@ export async function report(index, moment = null) {
   const others = new Map();
   for (const f of originals) for (const [h, n] of Object.entries(f.otherSentences ?? {})) others.set(h, (others.get(h) ?? 0) + n);
   data.others = [...others].sort((a, b) => b[1] - a[1]);
-  const own = parts.filter(p => !p.network).length;
-  data.notes = [...(own > 1 ? [`This report covers part ${index + 1} of ${own}. The remarks below cover the whole recording.`] : []), ...source.warnings.map(plainNote)];
+  const same = parts.filter(p => p.source === source), own = same.length;
+  data.notes = [...(own > 1 ? [`This report covers part ${same.indexOf(part) + 1} of ${own}. The remarks below cover the whole recording.`] : []), ...source.warnings.map(plainNote)];
   return data;
 }
 
-export async function answer({ step, files, options, index, moment }) {
-  if (step === 'sample') return start([options?.network ? { name: 'synthetic-network.pcap', bytes: syntheticNetwork('stranger') } : syntheticAccident()]);
-  if (step === 'start') return start(files, options);
-  const part = parts[index];
-  if (part.network) {
-    const found = moment ? inspectNetwork(part.network, { at: readMoment(moment) }) : part.data;
-    return { page: renderNetwork(found), data: JSON.stringify(found, null, 1) };
+// The report of the control network. With a time of the event, the changes on the bridge at that time go on the same time line.
+async function networkReport(part, { moment, ship, clock }) {
+  const at = moment ? readMoment(moment) : null, data = at || ship ? inspectNetwork(part.network, { at, ship: ship ? readShip(ship) : null }) : part.data, given = clock ? readClock(clock) : null;
+  if (at) for (const [i, p] of parts.entries()) if (!p.network && !(data.timeline?.covered && data.timeline.clock.kind !== 'unknown')) {
+    const found = combine(data, await report(i), p.capture ? 'same' : given);
+    if (!data.timeline || found.covered) data.timeline = found;
   }
-  const data = await report(index, moment);
-  return { page: render(data), data: JSON.stringify(data, null, 1) };
+  return data;
+}
+export async function answer({ step, files, options, index, moment, ship, clock }) {
+  if (step === 'sample') return options?.network ? { ...start([{ name: 'synthetic-network.pcap', bytes: syntheticNetwork('stranger') }, syntheticBridge('stranger')]), ship: SHIP } : start([syntheticAccident()]);
+  if (step === 'start') return start(files, options);
+  const part = parts[index], data = part.network ? await networkReport(part, { moment, ship, clock }) : await report(index, moment);
+  const both = part.network ? { network: true, template: shipTemplate(part.data), logs: parts.some(p => !p.network && !p.capture) } : {};
+  return { page: part.network ? renderNetwork(data) : render(data), data: JSON.stringify(data, null, 1), ...both };
 }
 if (typeof self !== 'undefined') self.onmessage = async ({ data }) => {
   try { self.postMessage({ id: data.id, result: await answer(data) }); }
