@@ -17,7 +17,7 @@ This is research software. This version has been checked with synthetic records 
 
 ## See what a recording holds
 
-No installation is needed. Open [docs/index.html](docs/index.html) on GitHub, choose *Download raw file* and open the saved file in a browser. Drop the recording on it. A [one-page report](docs/REPORT.md) lists the devices, the interruptions, the largest differences and the repeats. The recording stays on your computer. The page reads network captures, text logs and one [export of voyage data recorders](docs/IMPORT.md#voyage-data-recorders).
+No installation is needed. Open [docs/index.html](docs/index.html) on GitHub, choose *Download raw file* and open the saved file in a browser. Drop the recording on it. A [one-page report](docs/REPORT.md) lists the devices, the interruptions, the largest differences, the repeats and the error of the recorder clock. The recording stays on your computer. The page reads network captures, text logs and one [export of voyage data recorders](docs/IMPORT.md#voyage-data-recorders).
 
 ## Try a comparison
 

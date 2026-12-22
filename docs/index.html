@@ -178,6 +178,7 @@ async function report(index) {
   for (const s of [...data.series.flatMap(s => s.silent), ...data.silences]) { s.before = place(s.before); s.after = place(s.after); }
   for (const p of data.pairs) if (p.at) { p.at.left = place(p.at.left); p.at.right = place(p.at.right); }
   for (const r of data.rejected) r.first = place(r.first);
+  for (const j of data.time.senders.flatMap(s => s.jumps)) { j.before.ref = place(j.before.ref); j.after.ref = place(j.after.ref); }
   const originals = source.files ?? (packets ? source.sources : source.sources.flatMap(s => s.files));
   data.files = originals.map(({ name, sha256, bytes }) => ({ name, sha256, bytes }));
   const others = new Map();
@@ -954,6 +955,7 @@ $modules["tools/report.mjs"] = ($out, $get) => {
 const { readFileSync, writeFileSync } = $get("web/shim.mjs");
 const { basename } = $get("web/shim.mjs");
 const { analyzeSession } = $get("core/src/index.mjs");
+const { clockCheck } = $get("tools/clock.mjs");
 const { findRelays } = $get("tools/relay.mjs");
 const { render } = $get("tools/report-page.mjs");
 const { command, outside } = $get("tools/shared.mjs");
@@ -1045,7 +1047,7 @@ async function inspect(files) {
   return {
     format: 'SECURITE-REPORT/1', rules: RULES, clock: summary.clock,
     files: summary.files.map(({ name, sha256, bytes }) => ({ name, sha256, bytes })),
-    start: String(start), end: String(end), seconds: span / 1e9, series, silences, pairs,
+    start: String(start), end: String(end), seconds: span / 1e9, series, silences, pairs, time: clockCheck(groups),
     groups: linked.map(g => ({ kind: g.kind, ids: [...g.ids].sort((x, y) => x - y) })),
     weak: relays.notes.some(n => n.includes('shorter')),
     rejected: summary.excluded.map(({ reason, count, first }) => ({ reason, count, header: first.header, first })),
@@ -1081,9 +1083,14 @@ const t = {
   compared: 'Compared', median: 'Typical', largest: 'Largest', over: 'Difference over time', at: 'Largest at', repeat: 'Repeat of the other?',
   readings: { repeats: 'Yes', partial: 'In part', 'not-found': 'Not found', 'too-few-changes': 'Too few changes to tell', 'too-steady': 'Course too steady to tell', 'not-tested': 'Not tested' },
   crowded: 'Often several messages arrive at once. This series may hold more than one device.',
+  time: 'The clock of the recorder', timeNote: 'Recorder time minus the UTC inside the position messages. A plus sign means the recorder is ahead. A message needs some time to arrive, often up to a second, so a small plus is normal.',
+  checked: 'Checked', band: '90% of the messages', first: 'At the start', last: 'At the end', changes: 'Sudden change', moment: 'At', seen: 'Seen in', of: (n, all) => `${n} of ${all}`,
+  overflow: names => `${names}: the date is 1,024 weeks off, a known counter overflow of GPS receivers. It was left out of the difference.`,
+  notChecked: 'It could not be checked. That needs 30 usable positions of one sender.',
   aside: 'Set aside and not analysed', notes: 'Remarks on the files', rejected: 'Not usable', unread: n => `${n} lines without a valid message, for example with a wrong checksum`, others: 'Other message types, only counted',
   limits: 'What this page does not say', limitList: ['It does not name a cause and does not assign fault.', 'It does not show which device was right.',
-    '“Not found” does not show that two devices measured separately.', 'Times are those of the recorder. Its clock was not checked.', 'It covers positions (GGA, RMC) and headings (HDT, THS) only.'],
+    '“Not found” does not show that two devices measured separately.', 'It covers positions (GGA, RMC) and headings (HDT, THS) only.'],
+  times: checked => (checked ? 'Times are those of the recorder. They were not corrected.' : 'Times are those of the recorder. Its clock was not checked.'),
   weak: 'The recording is shorter than two hours and the headings are coarse. Separate instruments can look like repeats here. Check a longer recording.',
   line: 'line', packet: 'packet', file: 'file', start: 'start', end: 'end', by: 'SECURITE Forensics, research software. Keep the original recording unchanged. The digest identifies the file that was read.',
   duration: (d, h, m, s) => [d && `${d} d`, h && `${h} h`, m && `${m} min`, (s || !(d || h || m)) && `${s} s`].filter(Boolean).join(' '),
@@ -1093,6 +1100,13 @@ const t = {
     alone: 'No two senders gave the same quantity at about the same time, so nothing could be compared.',
     noSilence: 'No interruption longer than the limit was found.', silence: (n, d, who, t) => `${n === 1 ? 'There is one interruption, ' : `There are ${n} interruptions. The longest is `}${d}: ${who}, from ${t}.`,
     difference: (kind, x, a, b, t) => `The largest ${kind} difference is ${x}, between ${a} and ${b} at ${t}.`,
+    agrees: x => `The clock of the recorder agrees with the time in the position messages, typically within ${x}.`,
+    differs: (x, ahead) => `The clock of the recorder is typically ${x} ${ahead ? 'ahead of' : 'behind'} the time in the position messages. Correct the times before comparing with another recording.`,
+    mixed: (a, b) => `The senders disagree about the time. The recorder differs from them by ${a} to ${b}.`,
+    zone: 'The difference is close to whole or half hours. The time zone may be wrong.',
+    jump: (n, x, t, who) => `The difference to the recorder clock changes suddenly${n > 1 ? ` ${n} times. The largest change is` : ' by'} ${x} at ${t}${who}`,
+    jumpAll: ', in all senders. The recorder clock was probably set.', jumpOne: names => `, only in ${names}. This sender or its connection probably changed.`,
+    jumpAlone: '. With one sender the page cannot tell whether the recorder or the sender changed.',
     group: (kind, names) => `These give the same ${kind}: ${names}. They are most likely one measurement and its repeats, so their agreement confirms nothing.`
   }
 };
@@ -1120,6 +1134,7 @@ function render(data) {
   const name = id => { const s = byId.get(id); return `${t.talkers[s.header.slice(0, 2)] ?? t.unknown} ${s.header} (${id})`; };
   const size = (x, kind) => (kind === 'heading' ? `${number(x, 2)}°` : `${number(x, x < 100 ? 1 : 0)} m`);
   const ref = r => [data.files.length > 3 ? escape(data.files[r.file - 1].name) : data.files.length > 1 && `${t.file} ${r.file}`, r.packet ? `${t.packet} ${r.packet}` : `${t.line} ${r.line}`].filter(Boolean).join(' ');
+  const signed = x => `${x < 0 ? '−' : '+'}${number(Math.abs(x), Math.abs(x) < 100 ? 2 : 0)} s`, plainTime = x => (Math.abs(x) < 60 ? `${number(Math.abs(x), 1)} s` : duration(Math.abs(x)));
   const cell = (x, n) => `<td${n ? ' class="n"' : ''}>${x}</td>`, row = cells => `<tr>${cells.join('')}</tr>`;
   const table = (heads, rows) => `<div class="wide"><table><thead><tr>${heads.map(([h, n]) => `<th${n ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
   const W = 210, x = ns => Number(BigInt(ns) - start) / span * W;
@@ -1147,6 +1162,15 @@ function render(data) {
     }
     for (const g of data.groups) said.push(t.said.group(t.kinds[g.kind], g.ids.map(name).join(', ')));
     if (data.weak) said.push(t.weak);
+    const { reading, offset, senders, jumps, zone } = data.time, typical = senders.map(s => s.typical);
+    if (reading === 'agrees') said.push(t.said.agrees(`${number(Math.max(Math.ceil(Math.abs(offset) * 10) / 10, 0.1), 1)} s`));
+    if (reading === 'differs') said.push(t.said.differs(plainTime(offset), offset > 0));
+    if (reading === 'mixed') said.push(t.said.mixed(signed(Math.min(...typical)), signed(Math.max(...typical))));
+    if (zone !== null) said.push(t.said.zone);
+    if (jumps.length) {
+      const j = jumps.reduce((a, b) => (Math.abs(b.seconds) > Math.abs(a.seconds) ? b : a));
+      said.push(t.said.jump(jumps.length, signed(j.seconds), clock(j.ns), j.of < 2 ? t.said.jumpAlone : j.ids.length === j.of ? t.said.jumpAll : t.said.jumpOne(j.ids.map(name).join(', '))));
+    }
   }
 
   const SHOWN = 8, more = list => (list.length > SHOWN ? `<p class="small">${t.more(list.length - SHOWN)}</p>` : '');
@@ -1168,12 +1192,20 @@ ${data.pairs.length ? table([[t.unknown], [t.compared, 1], [t.median, 1], [t.lar
     cell(p.largest ? `${clock(p.at.ns)}<br><span class="small">${ref(p.at.left)}, ${ref(p.at.right)}</span>` : ''),
     cell(t.readings[p.repeat.reading] + (p.repeat.compared ? `<br><span class="small">${number(p.repeat.matched)} / ${number(p.repeat.compared)}</span>` : ''))]))) + more(data.pairs) : `<p>${t.said.alone}</p>`}
 ${crowded.length ? `<p class="small">${[...new Set(crowded.flatMap(p => [p.left, p.right]))].sort((a, b) => a - b).map(name).join(', ')}: ${t.crowded}</p>` : ''}
+<h2>${t.time}</h2>
+${data.time.senders.length ? `<p class="note">${t.timeNote}</p>` + table([[t.unknown], [t.checked, 1], [t.median, 1], [t.band, 1], [t.first, 1], [t.last, 1]], data.time.senders.slice(0, SHOWN).map(s => row([cell(name(s.id)), cell(number(s.count), 1),
+    cell(signed(s.typical), 1), cell(`${signed(s.low)} … ${signed(s.high)}`, 1), cell(signed(s.start), 1), cell(signed(s.end), 1)]))) + more(data.time.senders) : `<p>${t.notChecked}</p>`}
+${data.time.jumps.length ? table([[t.changes], [t.moment], [t.seen], [t.place]], data.time.jumps.slice(0, SHOWN).map(j => {
+    const id = j.ids[0], own = data.time.senders.find(s => s.id === id).jumps.find(x => x.after.ns === j.ns);
+    return row([cell(signed(j.seconds)), cell(clock(j.ns)), cell(`${t.of(j.ids.length, j.of)}: ${j.ids.map(name).join(', ')}`), cell(`${ref(own.before.ref)} → ${ref(own.after.ref)}`)]);
+  })) + more(data.time.jumps) : ''}
+${data.time.senders.some(s => s.weeks) ? `<p>${t.overflow(data.time.senders.filter(s => s.weeks).map(s => name(s.id)).join(', '))}</p>` : ''}
 ${data.rejected.length || data.unread || data.others.length ? `<h2>${t.aside}</h2>` : ''}
 ${data.rejected.length ? `<p>${t.rejected}: ${data.rejected.map(r => `${number(r.count)} × ${escape(r.header)} (${escape(r.reason)}, ${ref(r.first)})`).join(', ')}.</p>` : ''}
 ${data.unread ? `<p>${t.unread(number(data.unread))}.</p>` : ''}
 ${data.others.length ? `<p>${t.others}: ${data.others.slice(0, 12).map(([h, n]) => `${escape(h)} ${number(n)}`).join(', ')}${data.others.length > 12 ? ' …' : '.'}</p>` : ''}
 ${data.notes?.length ? `<h2>${t.notes}</h2><p>${data.notes.map(escape).join('<br>')}</p>` : ''}
-<h2>${t.limits}</h2><ul class="limits">${t.limitList.map(x => `<li>${x}</li>`).join('')}</ul>
+<h2>${t.limits}</h2><ul class="limits">${[...t.limitList, t.times(data.time.senders.length)].map(x => `<li>${x}</li>`).join('')}</ul>
 <p class="small">${t.by}</p>
 </body></html>
 `;
@@ -1645,6 +1677,99 @@ async function analyzeTiming({name,bytes},parameters) {
 }
 
 Object.assign($out, { compareSession: compareSession, compareView: compareView, compareReport: compareReport, sourceMapping: sourceMapping, topologyIndex: topologyIndex, sourceCoverage: sourceCoverage, coverageReport: coverageReport, independenceObservations: independenceObservations, independenceAssessment: independenceAssessment, repeatObservations: repeatObservations, repeatAssessment: repeatAssessment, tuReport: tuReport, steeringReview: steeringReview, contractVersion, analyzeSession, analyzeTiming });
+};
+$modules["tools/clock.mjs"] = ($out, $get) => {
+// Compare the clock of the recorder with the UTC inside the position messages. See docs/REPORT.md#the-clock.
+const CLOCK = {
+  minimum: 30,            // messages of one sender, fewer are not judged
+  offset: 2,              // seconds, a larger typical difference is reported
+  jump: 1, wholeJump: 1.9, // seconds between the minute before and after. The larger limit is for recorders that note whole seconds
+  bin: 10, side: 6,       // the minute is six medians of 10 s each
+  together: 60, alike: 0.5 // seconds, jumps of several senders that count as one
+};
+const DAY = 86400000, WEEKS = 1024 * 7 * DAY;                     // GPS receivers count weeks modulo 1024
+const middle = list => { const s = list.slice().sort((a, b) => a - b), n = s.length >> 1; return s.length % 2 ? s[n] : (s[n - 1] + s[n]) / 2; };
+
+// Recorder minus message in seconds, and the 1024-week periods that were taken out. GGA has no date, so the nearest day counts.
+// `arrival` is in milliseconds since 1970. The core has checked the time and date fields already.
+function difference(arrival, header, body) {
+  const fields = body.split(','), time = (fields[0].slice(0, 2) * 3600 + fields[0].slice(2, 4) * 60 + +fields[0].slice(4)) * 1000;
+  if (!header.endsWith('RMC')) {
+    const gap = (((arrival - time) % DAY) + DAY) % DAY;
+    return { seconds: (gap >= DAY / 2 ? gap - DAY : gap) / 1000, weeks: 0 };
+  }
+  const [day, month, year] = fields[8].match(/\d\d/g).map(Number);
+  const gap = arrival - (Date.UTC(year + (year < 80 ? 2000 : 1900), month - 1, day) + time), weeks = Math.round(gap / WEEKS);
+  return weeks && Math.abs(gap - weeks * WEEKS) < DAY ? { seconds: (gap - weeks * WEEKS) / 1000, weeks } : { seconds: gap / 1000, weeks: 0 };
+}
+
+// `samples` are { t: ns as BigInt, seconds, ref } in recorded order.
+function findJumps(samples, limit) {
+  const bins = [];
+  for (const [i, s] of samples.entries()) {
+    const key = s.t / BigInt(CLOCK.bin * 1e9);
+    if (bins.at(-1)?.key !== key) bins.push({ key, from: i, values: [] });
+    bins.at(-1).values.push(s.seconds);
+  }
+  for (const b of bins) b.value = middle(b.values);
+  const n = CLOCK.side, step = i => middle(bins.slice(i, i + n).map(b => b.value)) - middle(bins.slice(i - n, i).map(b => b.value)), jumps = [];
+  for (let i = n; i + n <= bins.length;) {
+    if (Math.abs(step(i)) <= limit) { i++; continue; }
+    // Neighbouring places see the same jump. Take the largest step of the values among them.
+    let last = i, size = step(i);
+    for (let k = i; k + n <= bins.length && Math.abs(step(k)) > limit && step(k) * size > 0; k++) { last = k; if (Math.abs(step(k)) > Math.abs(size)) size = step(k); }
+    let at = bins[i].from, best = -1;
+    for (let k = Math.max(1, bins[i - 1].from); k < (bins[last + 1]?.from ?? samples.length); k++) {
+      const d = (samples[k].seconds - samples[k - 1].seconds) * Math.sign(size);
+      if (d > best) { best = d; at = k; }
+    }
+    jumps.push({ seconds: size, before: samples[at - 1], after: samples[at] });
+    i = last + 1;
+  }
+  return jumps;
+}
+
+// `groups` are the series of the core.
+function clockCheck(groups) {
+  const senders = [], few = [];
+  for (const { meta, data } of groups) {
+    if (meta.kind !== 'position') continue;
+    const samples = [], weeks = new Map();
+    for (const x of data) {
+      const d = difference(Number(x.t / 1000n) / 1000, meta.header, x.body);
+      samples.push({ t: x.t, seconds: d.seconds, ref: x.ref });
+      weeks.set(d.weeks, (weeks.get(d.weeks) ?? 0) + 1);
+    }
+    if (samples.length < CLOCK.minimum) { few.push(meta.id); continue; }
+    const sorted = samples.map(s => s.seconds).sort((a, b) => a - b), at = p => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
+    const whole = samples.every(s => s.t % 1000000000n === 0n);
+    const place = s => ({ ns: String(s.t), ref: s.ref });
+    senders.push({ id: meta.id, count: samples.length, typical: middle(sorted), low: at(0.05), high: at(0.95), whole,
+      start: middle(samples.slice(0, CLOCK.minimum).map(s => s.seconds)), end: middle(samples.slice(-CLOCK.minimum).map(s => s.seconds)),
+      weeks: [...weeks].sort((a, b) => b[1] - a[1])[0][0],
+      jumps: findJumps(samples, whole ? CLOCK.wholeJump : CLOCK.jump).map(j => ({ seconds: j.seconds, before: place(j.before), after: place(j.after) })) });
+  }
+  if (!senders.length) return { rules: CLOCK, reading: 'none', senders, few, jumps: [], offset: null, zone: null };
+
+  // A jump that all senders show at the same time points to the recorder, a jump of one sender to that sender.
+  const jumps = [];
+  for (const s of senders) for (const j of s.jumps) {
+    const same = jumps.find(q => !q.ids.includes(s.id) && Math.abs(Number(BigInt(q.ns) - BigInt(j.after.ns))) <= CLOCK.together * 1e9 && Math.abs(q.seconds - j.seconds) <= CLOCK.alike);
+    if (same) same.ids.push(s.id); else jumps.push({ ns: j.after.ns, seconds: j.seconds, ids: [s.id] });
+  }
+  for (const j of jumps) {
+    const present = senders.filter(s => j.ids.includes(s.id) || groups.find(g => g.meta.id === s.id).data.some(x => Math.abs(Number(x.t - BigInt(j.ns))) <= CLOCK.together * 1e9));
+    j.of = present.length;
+  }
+  jumps.sort((a, b) => (BigInt(a.ns) < BigInt(b.ns) ? -1 : 1));
+
+  const typical = senders.map(s => s.typical), low = Math.min(...typical), high = Math.max(...typical);
+  const offset = senders.reduce((a, s) => (Math.abs(s.typical) > Math.abs(a) ? s.typical : a), 0), half = Math.round(offset / 1800);
+  return { rules: CLOCK, reading: Math.abs(offset) <= CLOCK.offset ? 'agrees' : high - low > CLOCK.offset ? 'mixed' : 'differs', offset,
+    zone: half && Math.abs(offset - half * 1800) <= 120 ? half / 2 : null, senders, few, jumps };
+}
+
+Object.assign($out, { CLOCK, difference, findJumps, clockCheck });
 };
 $modules["tools/relay.mjs"] = ($out, $get) => {
 // Find headings that one device repeats from another, also across HDT and THS. See docs/RELAY.md.

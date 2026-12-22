@@ -52,6 +52,7 @@ async function compare(files, options, prepare) {
     };
     for (const [i, s] of data.silences.entries()) { check(s.before, direct.silences[i].before); check(s.after, direct.silences[i].after); }
     for (const [i, p] of data.pairs.entries()) if (p.at) { check(p.at.left, direct.pairs[i].at.left); check(p.at.right, direct.pairs[i].at.right); }
+    for (const [i, s] of data.time.senders.entries()) for (const [k, j] of s.jumps.entries()) for (const side of ['before', 'after']) check(j[side].ref, direct.time.senders[i].jumps[k][side].ref);
     for (const f of data.files) assert.equal(f.sha256, createHash('sha256').update(files.find(x => x.name === f.name).bytes).digest('hex'));
     assert.equal(shown, render(data));
   }
@@ -107,6 +108,13 @@ try {
     const large = { name: 'large.Raw', bytes: text(numbers.flatMap(s => [row(s, 100, value(s)), `07/18/2023,00:${two(Math.floor(s / 60))}:${two(s % 60)}.200,${filler}`])) };
     assert.ok(large.bytes.length > 5e6);
     assert.match(await logger([large, other], ['L', 'B'], '+00:00'), /^1 reports equal/);
+
+    // The recorder clock is set during the recording. The change leads to the lines of the chosen file.
+    const set = numbers.concat(numbers.map(s => s + 120)).map(s => [s + (s < 120 ? 0 : 4), s]);
+    const gps = { name: 'GPS.Raw', bytes: text(set.map(([t, s]) => `07/18/2023,00:${two(Math.floor(t / 60))}:${two(t % 60)}.300,${msg(`GPRMC,00${two(Math.floor(s / 60))}${two(s % 60)}.00,A,4000.000,N,02900.000,E,1.0,1.0,180723,,,A`)}`)) };
+    assert.match(await logger([other, gps], ['B', 'GPS'], '+00:00'), /^1 reports equal/);
+    await call({ step: 'start', files: [other, gps], options: { labels: ['B', 'GPS'], zone: '+00:00' } });
+    assert.match((await call({ step: 'report', index: 0 })).page, /\+4\.00 s<.*file 2 line 120 → file 2 line 121/s);
 
     // Captures, prepared logs and the synthetic sample.
     const frames = numbers.map(i => [1700000000 + (i >> 1), i % 2 * 1e8, 1000 + i % 2, msg(`HEHDT,${value(i >> 1).toFixed(1)},T`)]);
