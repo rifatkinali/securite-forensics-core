@@ -38,9 +38,20 @@ Give it one log or the captures of one session. [Prepare](IMPORT.md) other forma
 | Interruptions | More than 10 s without a usable message, also at the start and the end. A slow sender is allowed five of the interval that 90% of its messages keep. A pause of the whole recording is listed once |
 | Where the senders differ | One comparison for every two senders. A sender is a talker code on one recorded path. If a sender has two message types, the type that both share is used. Each strip has its own scale |
 | Repeat of the other? | For headings the [relay search](RELAY.md), for positions the repeat search of the [core](METHODS.md#6-assess-independence--si1) |
+| The clock of the recorder | Recorder time minus the UTC inside the position messages, for every sender. See [below](#the-clock) |
 | Set aside | Unusable messages with their reason and the first place, and other message types with their count |
 
 The report sets no alarm. It shows the largest difference and where it is, not whether it matters.
+
+## The clock
+
+Every position message carries the UTC of its fix. The report compares it with the time that the recorder gave to the same message. [clock.mjs](../tools/clock.mjs) holds the rules. They were fixed before this check ran on ship recordings.
+
+- **Difference.** A typical difference of more than 2 s is reported. A receiver needs time to send, often up to a second, so a small plus is normal. A clear minus is not, because a message cannot arrive before its fix. Then the recorder is behind, or the time in the message is wrong.
+- **Sudden change.** The median of the minute before is compared with the minute after. A step of more than 1 s is listed with its place. For a recorder that notes whole seconds the limit is 1.9 s. If all senders show the step at the same time, the recorder was probably set. If only one does, that sender or its connection changed.
+- **Time zone.** A difference close to whole or half hours suggests that the chosen time zone is wrong.
+- **Old receivers.** A date that is 1,024 weeks off is a known counter overflow. It is named and left out of the difference.
+- **Limits.** The check needs 30 usable positions of one sender. GGA has no date, so an error of whole days stays hidden without RMC. The report does not correct any time.
 
 ## What to keep in mind
 
@@ -52,6 +63,8 @@ The report sets no alarm. It shows the largest difference and where it is, not w
 
 ## How it was checked
 
-A separate Python program calculated the counts, interruptions, differences and their places again from the text of 50 prepared logs of the [field checks](FIELD_CHECKS.md) and of the merchant ship log. All were equal. The repeat results have their own [check](RELAY.md#how-it-was-checked). [A synthetic test](../tools/test-report.mjs) covers late starts, early ends, slow senders, unusable messages, packets and refusals. The report has not been used on the recording of a real accident.
+A separate Python program calculated the counts, interruptions, differences and their places again from the text of 50 prepared logs of the [field checks](FIELD_CHECKS.md) and of the merchant ship log. All were equal. The clock check was run on 253 prepared logs with positions from five research vessels. A separate Python program gave the same differences and changes for all 506 series. In three of them it counted one damaged message more, which the core had excluded. On four vessels the typical difference stayed between −0.01 and +1.7 s and no change was found. On the fifth, TN420, the logger clock fell up to 3 s behind and was set forward five times by 2.2 to 3.3 s. Both receivers showed every step at the same moment. The [field checks](FIELD_CHECKS.md#clock-offsets-on-the-ships) had found the drift before. The same logs can appear in several comparisons, so these are not 253 independent recordings.
+
+The repeat results have their own [check](RELAY.md#how-it-was-checked). [A synthetic test](../tools/test-report.mjs) covers late starts, early ends, slow senders, unusable messages, packets and refusals. The report has not been used on the recording of a real accident.
 
 The program inside the page gave the same results as the command line tools for raw logs of three research vessels, the merchant ship log and four published network captures. Every place it printed led to the right bytes of the original file. In the saved data the last digit of a distance can differ between a browser and Node.js, because they round sines and cosines differently. In one of the five a distance of 6.3 m differed in the fifteenth decimal place, and the report was the same. Five of these recordings were also opened with the page itself in Chromium, without a network connection. The page made no request. Firefox and Safari were not tried. [A test](../web/test.mjs) repeats the comparison on synthetic files and checks that `index.html` is built from the present sources. After a change run `node web/build.mjs > docs/index.html`.

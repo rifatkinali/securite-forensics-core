@@ -28,6 +28,7 @@ node tools/test-capture.mjs
 node tools/test-vdr.mjs
 node tools/test-relay.mjs
 node tools/test-report.mjs
+node tools/test-clock.mjs
 node web/test.mjs
 ~~~
 
@@ -42,6 +43,7 @@ node web/test.mjs
 | Log import | Three logger formats, time zones, set-aside lines, division and refusals pass |
 | Capture import | PCAPNG and classic PCAP, byte orders, clock units, sections, interfaces, device headers, set-aside packets and refusals pass |
 | Recorder import | Names, places, date order, digests, missing blocks, set-aside lines and refusals pass on synthetic files |
+| Clock check | Offsets, midnight, drift, sudden changes, time zone and counter overflow pass on synthetic records |
 | Browser page | The page and the tools agree on synthetic files, and `docs/index.html` is built from the present sources |
 | Relay search | Repeats across HDT and THS are found, separate instruments are not, and undecided cases are named |
 | Report | Interruptions, largest differences, unusable messages, empty recordings and refusals pass |

@@ -12,9 +12,14 @@ const t = {
   compared: 'Compared', median: 'Typical', largest: 'Largest', over: 'Difference over time', at: 'Largest at', repeat: 'Repeat of the other?',
   readings: { repeats: 'Yes', partial: 'In part', 'not-found': 'Not found', 'too-few-changes': 'Too few changes to tell', 'too-steady': 'Course too steady to tell', 'not-tested': 'Not tested' },
   crowded: 'Often several messages arrive at once. This series may hold more than one device.',
+  time: 'The clock of the recorder', timeNote: 'Recorder time minus the UTC inside the position messages. A plus sign means the recorder is ahead. A message needs some time to arrive, often up to a second, so a small plus is normal.',
+  checked: 'Checked', band: '90% of the messages', first: 'At the start', last: 'At the end', changes: 'Sudden change', moment: 'At', seen: 'Seen in', of: (n, all) => `${n} of ${all}`,
+  overflow: names => `${names}: the date is 1,024 weeks off, a known counter overflow of GPS receivers. It was left out of the difference.`,
+  notChecked: 'It could not be checked. That needs 30 usable positions of one sender.',
   aside: 'Set aside and not analysed', notes: 'Remarks on the files', rejected: 'Not usable', unread: n => `${n} lines without a valid message, for example with a wrong checksum`, others: 'Other message types, only counted',
   limits: 'What this page does not say', limitList: ['It does not name a cause and does not assign fault.', 'It does not show which device was right.',
-    '“Not found” does not show that two devices measured separately.', 'Times are those of the recorder. Its clock was not checked.', 'It covers positions (GGA, RMC) and headings (HDT, THS) only.'],
+    '“Not found” does not show that two devices measured separately.', 'It covers positions (GGA, RMC) and headings (HDT, THS) only.'],
+  times: checked => (checked ? 'Times are those of the recorder. They were not corrected.' : 'Times are those of the recorder. Its clock was not checked.'),
   weak: 'The recording is shorter than two hours and the headings are coarse. Separate instruments can look like repeats here. Check a longer recording.',
   line: 'line', packet: 'packet', file: 'file', start: 'start', end: 'end', by: 'SECURITE Forensics, research software. Keep the original recording unchanged. The digest identifies the file that was read.',
   duration: (d, h, m, s) => [d && `${d} d`, h && `${h} h`, m && `${m} min`, (s || !(d || h || m)) && `${s} s`].filter(Boolean).join(' '),
@@ -24,6 +29,13 @@ const t = {
     alone: 'No two senders gave the same quantity at about the same time, so nothing could be compared.',
     noSilence: 'No interruption longer than the limit was found.', silence: (n, d, who, t) => `${n === 1 ? 'There is one interruption, ' : `There are ${n} interruptions. The longest is `}${d}: ${who}, from ${t}.`,
     difference: (kind, x, a, b, t) => `The largest ${kind} difference is ${x}, between ${a} and ${b} at ${t}.`,
+    agrees: x => `The clock of the recorder agrees with the time in the position messages, typically within ${x}.`,
+    differs: (x, ahead) => `The clock of the recorder is typically ${x} ${ahead ? 'ahead of' : 'behind'} the time in the position messages. Correct the times before comparing with another recording.`,
+    mixed: (a, b) => `The senders disagree about the time. The recorder differs from them by ${a} to ${b}.`,
+    zone: 'The difference is close to whole or half hours. The time zone may be wrong.',
+    jump: (n, x, t, who) => `The difference to the recorder clock changes suddenly${n > 1 ? ` ${n} times. The largest change is` : ' by'} ${x} at ${t}${who}`,
+    jumpAll: ', in all senders. The recorder clock was probably set.', jumpOne: names => `, only in ${names}. This sender or its connection probably changed.`,
+    jumpAlone: '. With one sender the page cannot tell whether the recorder or the sender changed.',
     group: (kind, names) => `These give the same ${kind}: ${names}. They are most likely one measurement and its repeats, so their agreement confirms nothing.`
   }
 };
@@ -51,6 +63,7 @@ export function render(data) {
   const name = id => { const s = byId.get(id); return `${t.talkers[s.header.slice(0, 2)] ?? t.unknown} ${s.header} (${id})`; };
   const size = (x, kind) => (kind === 'heading' ? `${number(x, 2)}°` : `${number(x, x < 100 ? 1 : 0)} m`);
   const ref = r => [data.files.length > 3 ? escape(data.files[r.file - 1].name) : data.files.length > 1 && `${t.file} ${r.file}`, r.packet ? `${t.packet} ${r.packet}` : `${t.line} ${r.line}`].filter(Boolean).join(' ');
+  const signed = x => `${x < 0 ? '−' : '+'}${number(Math.abs(x), Math.abs(x) < 100 ? 2 : 0)} s`, plainTime = x => (Math.abs(x) < 60 ? `${number(Math.abs(x), 1)} s` : duration(Math.abs(x)));
   const cell = (x, n) => `<td${n ? ' class="n"' : ''}>${x}</td>`, row = cells => `<tr>${cells.join('')}</tr>`;
   const table = (heads, rows) => `<div class="wide"><table><thead><tr>${heads.map(([h, n]) => `<th${n ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
   const W = 210, x = ns => Number(BigInt(ns) - start) / span * W;
@@ -78,6 +91,15 @@ export function render(data) {
     }
     for (const g of data.groups) said.push(t.said.group(t.kinds[g.kind], g.ids.map(name).join(', ')));
     if (data.weak) said.push(t.weak);
+    const { reading, offset, senders, jumps, zone } = data.time, typical = senders.map(s => s.typical);
+    if (reading === 'agrees') said.push(t.said.agrees(`${number(Math.max(Math.ceil(Math.abs(offset) * 10) / 10, 0.1), 1)} s`));
+    if (reading === 'differs') said.push(t.said.differs(plainTime(offset), offset > 0));
+    if (reading === 'mixed') said.push(t.said.mixed(signed(Math.min(...typical)), signed(Math.max(...typical))));
+    if (zone !== null) said.push(t.said.zone);
+    if (jumps.length) {
+      const j = jumps.reduce((a, b) => (Math.abs(b.seconds) > Math.abs(a.seconds) ? b : a));
+      said.push(t.said.jump(jumps.length, signed(j.seconds), clock(j.ns), j.of < 2 ? t.said.jumpAlone : j.ids.length === j.of ? t.said.jumpAll : t.said.jumpOne(j.ids.map(name).join(', '))));
+    }
   }
 
   const SHOWN = 8, more = list => (list.length > SHOWN ? `<p class="small">${t.more(list.length - SHOWN)}</p>` : '');
@@ -99,12 +121,20 @@ ${data.pairs.length ? table([[t.unknown], [t.compared, 1], [t.median, 1], [t.lar
     cell(p.largest ? `${clock(p.at.ns)}<br><span class="small">${ref(p.at.left)}, ${ref(p.at.right)}</span>` : ''),
     cell(t.readings[p.repeat.reading] + (p.repeat.compared ? `<br><span class="small">${number(p.repeat.matched)} / ${number(p.repeat.compared)}</span>` : ''))]))) + more(data.pairs) : `<p>${t.said.alone}</p>`}
 ${crowded.length ? `<p class="small">${[...new Set(crowded.flatMap(p => [p.left, p.right]))].sort((a, b) => a - b).map(name).join(', ')}: ${t.crowded}</p>` : ''}
+<h2>${t.time}</h2>
+${data.time.senders.length ? `<p class="note">${t.timeNote}</p>` + table([[t.unknown], [t.checked, 1], [t.median, 1], [t.band, 1], [t.first, 1], [t.last, 1]], data.time.senders.slice(0, SHOWN).map(s => row([cell(name(s.id)), cell(number(s.count), 1),
+    cell(signed(s.typical), 1), cell(`${signed(s.low)} … ${signed(s.high)}`, 1), cell(signed(s.start), 1), cell(signed(s.end), 1)]))) + more(data.time.senders) : `<p>${t.notChecked}</p>`}
+${data.time.jumps.length ? table([[t.changes], [t.moment], [t.seen], [t.place]], data.time.jumps.slice(0, SHOWN).map(j => {
+    const id = j.ids[0], own = data.time.senders.find(s => s.id === id).jumps.find(x => x.after.ns === j.ns);
+    return row([cell(signed(j.seconds)), cell(clock(j.ns)), cell(`${t.of(j.ids.length, j.of)}: ${j.ids.map(name).join(', ')}`), cell(`${ref(own.before.ref)} → ${ref(own.after.ref)}`)]);
+  })) + more(data.time.jumps) : ''}
+${data.time.senders.some(s => s.weeks) ? `<p>${t.overflow(data.time.senders.filter(s => s.weeks).map(s => name(s.id)).join(', '))}</p>` : ''}
 ${data.rejected.length || data.unread || data.others.length ? `<h2>${t.aside}</h2>` : ''}
 ${data.rejected.length ? `<p>${t.rejected}: ${data.rejected.map(r => `${number(r.count)} × ${escape(r.header)} (${escape(r.reason)}, ${ref(r.first)})`).join(', ')}.</p>` : ''}
 ${data.unread ? `<p>${t.unread(number(data.unread))}.</p>` : ''}
 ${data.others.length ? `<p>${t.others}: ${data.others.slice(0, 12).map(([h, n]) => `${escape(h)} ${number(n)}`).join(', ')}${data.others.length > 12 ? ' …' : '.'}</p>` : ''}
 ${data.notes?.length ? `<h2>${t.notes}</h2><p>${data.notes.map(escape).join('<br>')}</p>` : ''}
-<h2>${t.limits}</h2><ul class="limits">${t.limitList.map(x => `<li>${x}</li>`).join('')}</ul>
+<h2>${t.limits}</h2><ul class="limits">${[...t.limitList, t.times(data.time.senders.length)].map(x => `<li>${x}</li>`).join('')}</ul>
 <p class="small">${t.by}</p>
 </body></html>
 `;

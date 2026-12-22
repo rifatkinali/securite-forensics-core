@@ -70,6 +70,8 @@ jobs:
         run: node tools/test-relay.mjs
       - name: Report
         run: node tools/test-report.mjs
+      - name: Clock check
+        run: node tools/test-clock.mjs
       - name: Browser page
         run: node web/test.mjs
 

@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { analyzeSession } from '../core/src/index.mjs';
+import { clockCheck } from './clock.mjs';
 import { findRelays } from './relay.mjs';
 import { render } from './report-page.mjs';
 import { command, outside } from './shared.mjs';
@@ -94,7 +95,7 @@ export async function inspect(files) {
   return {
     format: 'SECURITE-REPORT/1', rules: RULES, clock: summary.clock,
     files: summary.files.map(({ name, sha256, bytes }) => ({ name, sha256, bytes })),
-    start: String(start), end: String(end), seconds: span / 1e9, series, silences, pairs,
+    start: String(start), end: String(end), seconds: span / 1e9, series, silences, pairs, time: clockCheck(groups),
     groups: linked.map(g => ({ kind: g.kind, ids: [...g.ids].sort((x, y) => x - y) })),
     weak: relays.notes.some(n => n.includes('shorter')),
     rejected: summary.excluded.map(({ reason, count, first }) => ({ reason, count, header: first.header, first })),
