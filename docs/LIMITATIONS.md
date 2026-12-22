@@ -20,6 +20,7 @@
 ## Input boundaries
 
 - Session comparison supports one ISO Z text log or non-overlapping classic PCAP parts. The separate [import tools](IMPORT.md) convert three logger formats, PCAPNG, large PCAP captures and one voyage data recorder export to these inputs. The recorder export was checked with synthetic files only. The [packet reader](../core/src/capture/pcap.mjs) handles Ethernet, up to two VLAN tags and unfragmented IPv4 UDP. It does not read PCAPNG itself, reassemble fragments or validate network checksums. Unsupported traffic may be skipped. Some devices put a header of their own before each sentence, and the core does not read such sentences from a capture.
+- The [report on control commands](NETWORK.md) reads Modbus TCP only and was not checked on a capture from a ship. It cannot tell an attack from service work or from the usual crew.
 - Comparison is limited to the message families in [Methods](METHODS.md). An inventoried sentence may be ineligible. Presence of an AIS report in a fixture does not imply an AIS comparison capability.
 - The first applicable limit stops processing. See the table below and the [API contract](../core/contracts/README.md).
 - MC1 stores arrival timestamps as integer nanoseconds. TU1 takes millisecond inputs. Timestamp precision does not establish clock accuracy. UTC labels alone cannot establish a common time base.

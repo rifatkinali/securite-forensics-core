@@ -9,10 +9,13 @@ import vm from 'node:vm';
 import { capture, msg } from '../core/tests/support.mjs';
 import { importCaptures } from '../tools/capture.mjs';
 import { importLogs } from '../tools/import.mjs';
+import { inspectNetwork } from '../tools/network.mjs';
+import { renderNetwork } from '../tools/network-page.mjs';
 import { inspect } from '../tools/report.mjs';
 import { render } from '../tools/report-page.mjs';
 import { importVdr } from '../tools/vdr.mjs';
 import { ACCIDENT, syntheticAccident } from '../examples/accident.mjs';
+import { STOP, network, syntheticNetwork } from '../examples/control.mjs';
 import { syntheticEvent } from '../examples/event.mjs';
 import { syntheticVdr } from '../examples/vdr.mjs';
 import { engine, page } from './build.mjs';
@@ -139,6 +142,26 @@ try {
     // Captures, prepared logs and the synthetic sample.
     const frames = numbers.map(i => [1700000000 + (i >> 1), i % 2 * 1e8, 1000 + i % 2, msg(`HEHDT,${value(i >> 1).toFixed(1)},T`)]);
     assert.match(await captures([{ name: 'a.pcap', bytes: new Uint8Array(capture(...frames)) }], false), /^1 reports equal/);
+    // A capture of the control network gets the report of the network tool. One with both kinds of messages gets both reports.
+    const plant = { name: 'plant.pcap', bytes: new Uint8Array(syntheticNetwork('stranger')) }, [path] = store('plant', [plant]), when = '2026-01-01T07:30:05+03:00';
+    for (const [moment, at] of [[null, null], [when, BigInt(STOP + 5) * 1000000000n]]) {
+      same(await call({ step: 'start', files: [plant] }), { parts: ['Network commands'], join: false });
+      result = await call({ step: 'report', index: 0, moment });
+      const direct = inspectNetwork([path], { at });
+      assert.equal(result.page, renderNetwork(direct));
+      same(JSON.parse(result.data), JSON.parse(JSON.stringify(direct)));
+    }
+    assert.match(result.page, /10\.10\.0\.77 had not appeared in the recording before/);
+    await assert.rejects(call({ step: 'report', index: 0, moment: '2026-01-02T00:00:00Z' }), /outside the recording/);
+    const bridge = { name: 'bridge.pcap', bytes: new Uint8Array(capture(...frames)) };
+    result = await call({ step: 'start', files: [bridge, plant] });
+    assert.equal(result.parts.at(-1), 'Network commands');
+    assert.match((await call({ step: 'report', index: 0 })).page, /HEHDT/);
+    assert.match((await call({ step: 'report', index: result.parts.length - 1 })).page, /Commands on the ship network/);
+    const plain0 = network(); plain0.send(STOP, plain0.connect(STOP - 1, '10.0.0.1', '10.0.0.2', 80), Buffer.from('x'));
+    await assert.rejects(call({ step: 'start', files: [{ name: 'other.pcap', bytes: new Uint8Array(plain0.bytes()) }] }), /or control message was found/);
+    same(await call({ step: 'sample', options: { network: true } }), { parts: ['Network commands'], join: false });
+    assert.equal(JSON.parse((await call({ step: 'report', index: 0 })).data).files[0].sha256, createHash('sha256').update(plant.bytes).digest('hex'));
     const event = syntheticEvent();
     same(await call({ step: 'start', files: [event, { name: 'x.index.tsv', bytes: text(['a']) }] }), { parts: [event.name] });
     result = await call({ step: 'report', index: 0 });

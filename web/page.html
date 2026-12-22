@@ -31,13 +31,13 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
 <body>
 <main>
 <h1>What does this recording hold?</h1>
-<p>Drop a recording of ship navigation devices. You get one page with the devices, the interruptions, the largest differences and the values that one device only repeats from another.</p>
+<p>Drop a recording of ship navigation devices. You get one page with the devices, the interruptions, the largest differences and the values that one device only repeats from another. From a capture of the control network you see which commands were given before the event, and by which computer.</p>
 <p class="quiet">The recording stays on this computer. The page sends nothing and also works without the internet.</p>
 
 <div id="drop">
   <p><input type="file" id="file" multiple><label class="button" for="file">Choose files</label> <input type="file" id="folder" webkitdirectory><label class="button second" for="folder">Choose a folder</label></p>
   <p>or drop them or a whole folder here</p>
-  <p class="quiet"><button class="second" id="sample">Try a synthetic recording</button></p>
+  <p class="quiet">Try a synthetic recording: <button class="second" id="sample">Bridge devices</button> <button class="second" id="network">Control network</button></p>
 </div>
 
 <p id="busy" class="box" role="status" hidden>Reading …</p>
@@ -71,6 +71,7 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
   <summary>Which files can it read?</summary>
   <ul>
     <li>Network captures of the bridge network: PCAP and PCAPNG</li>
+    <li>Network captures of the control network with Modbus TCP, the messages that switch engines, pumps and valves on some ships. They get <a href="https://github.com/rifatkinali/securite-forensics-core/blob/main/docs/NETWORK.md">their own report</a></li>
     <li>Text logs with a time in every line: <code>2024-02-11T00:00:00.100Z $HEHDT,…</code>, <code>02/11/2024,00:00:00.100,$HEHDT,…</code> or <code>NAV 2024/02/11 00:00:00.100 GYRO $HEHDT,…</code></li>
     <li>The export of a FURUNO voyage data recorder (VDR) that has the file <code>Track.txt</code> and files named <code>serial.1.000000001</code>. Choose the whole folder. Sound and pictures are not read. This layout was checked with a synthetic sample only</li>
     <li>Not other VDR files. Export them as text with the software of the manufacturer first</li>
@@ -110,7 +111,7 @@ async function run(work) {
   try { await work(current); }
   catch (error) { if (current()) { $('error').textContent = error.message; show('error'); } }
 }
-async function next(result, current) {
+async function next(result, current, moment = null) {
   if (!current()) return;
   if (result.ask) {
     $('names').replaceChildren(...result.ask.map(({ name, label }) => {
@@ -130,7 +131,7 @@ async function next(result, current) {
   $('part').replaceChildren(...names.map((name, i) => new Option(`${i + 1} of ${names.length}: ${name.replace(/\.log$/, '')}`, i)));
   $('choose').hidden = names.length < 2;
   $('join').hidden = !result.join;
-  await open(0, current);
+  await open(0, current, moment || null);
 }
 async function open(index, current, moment = null) {
   const result = await call({ step: 'report', index, moment });
@@ -168,7 +169,10 @@ for (const type of ['dragover', 'dragleave', 'drop']) addEventListener(type, eve
   if (!entries.some(e => e.isDirectory)) return take(files);
   run(async current => { const all = (await Promise.all(entries.map(below))).flat(); if (current()) take(all); });
 });
-$('sample').onclick = () => run(async current => next(await call({ step: 'sample' }), current));
+for (const [id, at] of [['sample', ''], ['network', '2026-01-01 04:30:05']]) $(id).onclick = () => run(async current => {
+  const result = await call({ step: 'sample', options: { network: id === 'network' } });
+  if (current()) { $('at').value = at; $('offset').value = '+00:00'; await next(result, current, at && at.replace(' ', 'T') + '+00:00'); }
+});
 $('ask').onsubmit = event => {
   event.preventDefault();
   begin({ labels: [...$('names').querySelectorAll('input')].map(i => i.value), zone: $('clock').hidden ? null : $('zone').value });

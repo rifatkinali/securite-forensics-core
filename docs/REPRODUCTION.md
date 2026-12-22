@@ -20,6 +20,7 @@ node examples/compare.mjs
 node examples/repeats.mjs
 node examples/relay.mjs
 node examples/report.mjs
+node examples/network.mjs
 node examples/packets.mjs
 node examples/anchors.mjs
 node examples/timing.mjs
@@ -30,6 +31,7 @@ node tools/test-relay.mjs
 node tools/test-report.mjs
 node tools/test-clock.mjs
 node tools/test-events.mjs
+node tools/test-network.mjs
 node web/test.mjs
 ~~~
 
@@ -46,6 +48,7 @@ node web/test.mjs
 | Recorder import | Names, places, date order, digests, missing blocks, set-aside lines and refusals pass on synthetic files |
 | Clock check | Offsets, midnight, drift, sudden changes, time zone and counter overflow pass on synthetic records |
 | Changes | Rudder, steering, engine, alarms, orders and answers, the minutes around a moment, waves and pauses pass on synthetic records |
+| Network commands | Requests, answers, divided and missing packets, new senders and values, silent devices, searches, link layers and refusals pass on synthetic captures |
 | Browser page | The page and the tools agree on synthetic files, and `docs/index.html` is built from the present sources |
 | Relay search | Repeats across HDT and THS are found, separate instruments are not, and undecided cases are named |
 | Report | Interruptions, largest differences, unusable messages, empty recordings and refusals pass |

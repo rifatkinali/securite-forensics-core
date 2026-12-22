@@ -1,5 +1,5 @@
 // Turn the data of report.mjs into one page for a browser or a printer.
-const escape = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+export const escape = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 const t = {
   title: 'What this recording holds', record: 'Recording', path: 'Source in the recording', glance: 'At a glance',
@@ -56,7 +56,7 @@ const t = {
   }
 };
 
-const STYLE = `
+export const STYLE = `
 @page{size:A4;margin:11mm}
 *{box-sizing:border-box}
 body{margin:0 auto;max-width:960px;padding:24px;background:#fff;color:#191919;font:13px/1.45 system-ui,-apple-system,'Segoe UI',Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}

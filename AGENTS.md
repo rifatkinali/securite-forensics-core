@@ -22,6 +22,7 @@ Look at the file names and the first lines, not at the whole file.
 | Text, `2024-02-11T00:00:00.100Z GYRO1: $HEHDT,...` with a label in every line | None, go to the report |
 | Text with `2024-02-11T00:00:00.100Z $...`, `02/11/2024,00:00:00.100,$...` or `NAV 2024/02/11 00:00:00.100 GYRO $...` | `node tools/import.mjs OUT --zone=+00:00 GPS1=PATH GYRO1=PATH` |
 | Network capture, PCAP or PCAPNG | `node tools/capture.mjs OUT --text FILE...` |
+| Network capture of the control system, or a suspicion that a stop came over the network | `node tools/network.mjs --out=REPORT.html --at=TIME FILE...` and again with `--json` instead of `--out`. See “A capture of the control network” below |
 | Folder with `Track.txt` and `serial.1.000000001` | `node tools/vdr.mjs OUT FOLDER` |
 | Anything else | Say that it is not supported. Do not guess a format. Ask for a text export from the software of the manufacturer |
 
@@ -50,11 +51,22 @@ Give the person the HTML file. Use the JSON for your own work. [docs/REPORT.md](
 - `groups` are headings that are most likely one measurement and its repeats.
 - `rejected` counts messages without a usable value and gives only the first place of each kind.
 
+### A capture of the control network
+
+[docs/NETWORK.md](docs/NETWORK.md) explains the report. A capture can hold navigation messages and control messages, so run both tools if unsure.
+
+- `reading` is the first sentence of the page: `new`, `odd`, `usual`, `none`, `too-short`, `no-control` or `no-moment`. Ask for the time of the event if it is `no-moment`.
+- `commands` holds each command with sender, device, register, values, answer and `signs`. `sender` is a computer that gave no command before, `target` a new place, `value` a new value, `rate` a higher rate. `range` alone is not unusual.
+- `contacts`, `floods`, `cuts`, `scans`, `remote` and `doubles` are connections to look at. `silences` are devices that stopped answering.
+- Never call a result an attack, and never call it a fault. `new` can be a technician. `usual` and `none` do not rule out an intruder on the usual computer or a command that did not pass this place.
+- Do not say what a register does unless the person gives you the list of the yard or the maker. Ask for it.
+- Tell the person to keep the control device, the computers and their memory as they are until a specialist has copied them.
+
 ### Look closer
 
 - To see when something began, search the log around the time from `bins`. Do not stop at the largest value.
 - A line number in the report belongs to the prepared log. Line N of `X.log` is row N + 1 of `X.index.tsv`, because the first row is a heading. It gives the number of the source file in `import.json`, the line and the byte there. Give the person the original place.
-- The tools read positions, headings, rudder, steering, engine, thrusters and alarms. You may read other messages, such as AIS, depth or tracked targets, in the original files with your own program. Say then that this is your reading and not a result of the tools.
+- The tools read positions, headings, rudder, steering, engine, thrusters, alarms and Modbus TCP commands. You may read other messages, such as AIS, depth or tracked targets, in the original files with your own program. Say then that this is your reading and not a result of the tools.
 
 ### Rules for the answer
 
