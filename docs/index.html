@@ -1499,7 +1499,7 @@ ${data.notes?.length ? `<h2>${t.notes}</h2><p>${data.notes.map(escape).join('<br
 `;
 }
 
-Object.assign($out, { render });
+Object.assign($out, { escape, STYLE, render });
 };
 $modules["examples/accident.mjs"] = ($out, $get) => {
 // Forty synthetic minutes with a grounding. Not a real ship. The ship steers a track, the watch changes to manual steering and
