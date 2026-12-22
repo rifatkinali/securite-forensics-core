@@ -68,6 +68,8 @@ jobs:
         run: node tools/test-relay.mjs
       - name: Report
         run: node tools/test-report.mjs
+      - name: Browser page
+        run: node web/test.mjs
 
       - name: Working tree unchanged
         run: test -z "$(git status --porcelain)"

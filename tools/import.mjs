@@ -43,7 +43,7 @@ function day(y, m, d) {                                           // minutes sin
   return days.get(key);
 }
 // Split the logger prefix from the sentence. The digits of the second are kept as recorded.
-function split(text, zone) {
+export function split(text, zone) {
   for (const [format, pattern] of Object.entries(FORMATS)) {
     const g = pattern.exec(text)?.groups;
     if (!g) continue;
