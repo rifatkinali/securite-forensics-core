@@ -51,6 +51,8 @@ jobs:
         run: node examples/repeats.mjs
       - name: Example · relay
         run: node examples/relay.mjs
+      - name: Example · report
+        run: node examples/report.mjs
       - name: Example · packets
         run: node examples/packets.mjs
       - name: Example · anchors
@@ -64,6 +66,8 @@ jobs:
         run: node tools/test-capture.mjs
       - name: Relay search
         run: node tools/test-relay.mjs
+      - name: Report
+        run: node tools/test-report.mjs
 
       - name: Working tree unchanged
         run: test -z "$(git status --porcelain)"

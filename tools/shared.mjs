@@ -1,4 +1,4 @@
-// Rules used by both import tools.
+// Rules used by the tools.
 import { appendFileSync, existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -16,13 +16,19 @@ export function typePattern(types, flags = '') {
   return new RegExp('\\$(' + types.map(t => t.length === 3 ? '[A-Z]{2}' + t : t).join('|') + '),', flags);
 }
 
-// A new or empty folder outside the repository. Nothing is created here.
-export function outputFolder(path) {
+// Results stay outside the repository. Nothing is created here.
+export function outside(path) {
   const output = resolve(path);
   let parent = output;
   while (!existsSync(parent)) parent = dirname(parent);
   const real = realpathSync(parent);
   if (real === ROOT || real.startsWith(ROOT + sep)) throw Error('Choose an output folder outside the repository.');
+  return output;
+}
+
+// A new or empty folder.
+export function outputFolder(path) {
+  const output = outside(path);
   if (existsSync(output) && readdirSync(output).length) throw Error('The output folder is not empty. Nothing was changed.');
   return output;
 }
