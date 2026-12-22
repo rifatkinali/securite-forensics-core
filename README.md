@@ -17,7 +17,7 @@ This is research software. This version has been checked with synthetic records 
 
 ## See what a recording holds
 
-No installation is needed. Open [docs/index.html](docs/index.html) on GitHub, choose *Download raw file* and open the saved file in a browser. Drop the recording on it. A [one-page report](docs/REPORT.md) lists the devices, the interruptions, the largest differences, the repeats and the error of the recorder clock. Give the time of an event, and it shows what the rudder, the engine, the alarms, the heading and the speed did in the [minutes around it](docs/REPORT.md#what-changed). The recording stays on your computer. The page reads network captures, text logs and one [export of voyage data recorders](docs/IMPORT.md#voyage-data-recorders).
+No installation is needed. Open [docs/index.html](docs/index.html) on GitHub, choose *Download raw file* and open the saved file in a browser. Drop the recording on it. A [one-page report](docs/REPORT.md) lists the devices, the interruptions, the largest differences, the repeats and the error of the recorder clock. Give the time of an event, and it shows what the rudder, the engine, the alarms, the heading and the speed did in the [minutes around it](docs/REPORT.md#what-changed). The recording stays on your computer. From a capture of the control network it lists the [commands given before the event](docs/NETWORK.md) and the computers that sent them. This helps when a stop looks like a fault and an intrusion cannot be excluded. The page reads network captures, text logs and one [export of voyage data recorders](docs/IMPORT.md#voyage-data-recorders).
 
 If you use an AI assistant that can run commands, let it read [AGENTS.md](AGENTS.md) first. It explains which command fits which recording and what the results do not show.
 
@@ -48,6 +48,7 @@ To use your own logger files or network captures, [prepare them](docs/IMPORT.md)
 | Which arrivals can be paired? | `node examples/compare.mjs` | Counts at two windows and the device declaration |
 | Does one feed repeat the other with a delay? | `node examples/repeats.mjs` | Lag, matching value changes and the paired count that misses them |
 | What does a recording hold? | `node examples/report.mjs` | An interruption, two diverging GPS receivers and a repeated heading |
+| Did a command come over the network before a stop? | `node examples/network.mjs` | An unknown computer, the usual computer and a loss of power, told apart by commands and silent devices |
 | Does an INS only repeat the gyro in another sentence type? | `node examples/relay.mjs` | Matching value changes of a copy and of a separate gyro |
 | Where do recorded positions diverge? | `node examples/packets.mjs` | Packet references and distances before and after a synthetic offset |
 | Can a single offset explain two clocks? | `node examples/anchors.mjs` | Compatibility under three uncertainty assumptions |
@@ -59,7 +60,7 @@ To use your own logger files or network captures, [prepare them](docs/IMPORT.md)
 |---|---|
 | [examples/](examples/README.md) | Executable walkthroughs with assertions and expected results |
 | [docs/](docs/METHODS.md) | Scientific methods, interpretation limits and reproducibility |
-| [tools/](docs/IMPORT.md) | Import of three ship logger formats, of network captures and of one voyage data recorder export, with an index back to the original bytes. A [search for repeated headings](docs/RELAY.md) across HDT and THS, and a [one-page report](docs/REPORT.md) |
+| [tools/](docs/IMPORT.md) | Import of three ship logger formats, of network captures and of one voyage data recorder export, with an index back to the original bytes. A [search for repeated headings](docs/RELAY.md) across HDT and THS, a [one-page report](docs/REPORT.md) and a report on [control commands](docs/NETWORK.md) in a network capture |
 | [web/](docs/REPORT.md#in-the-browser) | Source of the page in `docs/index.html`, which runs the core and the tools in a browser |
 | [validation/](docs/FIELD_CHECKS.md) | Scripts and results for the checks on published ship recordings |
 | [core/src/](core/src/index.mjs) | ES module entry point for `analyzeSession` and `analyzeTiming` |

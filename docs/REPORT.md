@@ -13,6 +13,7 @@ Download [index.html](index.html) with *Download raw file* on GitHub, open it in
 - For logger files it asks which device is in which file, and for the clock of the logger if the file does not state it.
 - Long captures and logger files are divided into parts with one report each. Up to 512 MB can be chosen at once.
 - The digests and the places in the report belong to the files you chose, not to a prepared copy.
+- A capture that holds control messages gets a [report on commands](NETWORK.md) as its last part.
 - Several network interfaces are reported separately. One button compares them together.
 
 ## On the command line
@@ -77,7 +78,7 @@ With `--at` the page starts with two tables. The first gives what every sender l
 - **Rudder angle.** The standard does not promise that a rudder sensor is exact to the degree.
 - **Alert letters.** Manuals give the state letters of ALF different meanings. In a FURUNO manual A means acknowledged, in an Icom manual it means not acknowledged. The report uses the first reading and always prints the letter. Check the manual of the device.
 - **Alarm times.** The time inside an alarm message is not used. On a ship recording it did not agree with the clock.
-- **Not read.** Sound, radar pictures, AIS, tracked targets, doors, fire and water alarms.
+- **Not read.** Sound, radar pictures, AIS, tracked targets, doors, fire and water alarms. Control commands from a network capture have [their own report](NETWORK.md).
 
 ## The clock
 

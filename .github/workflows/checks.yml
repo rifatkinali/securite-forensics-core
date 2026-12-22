@@ -53,6 +53,8 @@ jobs:
         run: node examples/relay.mjs
       - name: Example · report
         run: node examples/report.mjs
+      - name: Example · network
+        run: node examples/network.mjs
       - name: Example · packets
         run: node examples/packets.mjs
       - name: Example · anchors
@@ -74,6 +76,8 @@ jobs:
         run: node tools/test-clock.mjs
       - name: Changes
         run: node tools/test-events.mjs
+      - name: Network commands
+        run: node tools/test-network.mjs
       - name: Browser page
         run: node web/test.mjs
 

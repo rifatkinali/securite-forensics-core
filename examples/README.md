@@ -101,6 +101,18 @@ GYRO1 and ECDIS | repeats
 
 `node examples/report.mjs --accident` prints the report of a [synthetic grounding](accident.mjs) with [the minutes around it](../docs/REPORT.md#what-changed).
 
+## 8. See what came before a stop
+
+Run [network.mjs](network.mjs) with `node examples/network.mjs`. It [builds](control.mjs) three captures of a control network. In each of them the propulsion stops at 04:30:00.
+
+~~~text
+stranger | 10.10.0.77 sent register 1 = 0 to 10.10.0.11, new: sender, target | silent together: 0
+console | 10.10.0.2 sent register 1 = 0 to 10.10.0.11, new: target | silent together: 0
+fault | no unusual command | silent together: 3
+~~~
+
+In the first an unknown computer sends the stop. In the second the usual computer sends it for the first time. In the third no command is seen and three devices fall silent at once. `node examples/network.mjs --stranger` prints the [report](../docs/NETWORK.md) of the first one. Use `--console` or `--fault` for the others.
+
 ## Preserve results
 
 Use `result.mc1.bytes` and, when present, `result.si1.bytes` and `result.mapCoverage.bytes` for exact exports. Timing results provide `tu1.bytes`. Keep the matching `sha256` values and the original inputs together in a separate evidence location. Reformatting JSON changes its digest. The in-memory view contains BigInt values and cannot be directly serialized with ordinary JSON.stringify.
