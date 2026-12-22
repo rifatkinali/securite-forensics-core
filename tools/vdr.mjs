@@ -1,0 +1,204 @@
+// Prepare the export of a voyage data recorder for a session comparison. See docs/IMPORT.md.
+// Usage: node tools/vdr.mjs OUTPUT [--types=GGA,RMC,HDT,THS] FOLDER
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { DEFAULT_TYPES, add, blockLength, blockWriter, command, outputFolder, typePattern, writeReport } from './shared.mjs';
+
+// The files that are read. Sound, pictures and all other files of the recorder stay closed.
+export const NEEDED = /^(?:Track(?:Info)?\.txt|VdrCheck(?:List|File)\.dat|(?:serial|configure)\.\d+\.\d+)$/;
+const LINE = /^\d{3}\/[\d/]+:<([0-9a-f]+),([0-9a-f]+),\w+>:[^|]*\|(\d\d)\/(\d\d)\/(\d{4}) (\d\d):(\d\d):(\d\d)\.(\d{3}) (.*)$/s;
+const EARLY = 30, LATE = 75;                                      // seconds around the start of a block of 15 s
+const visible = s => s.replace(/[^ -~]|\\/g, c => '\\x' + c.charCodeAt(0).toString(16).padStart(2, '0'));
+const digest = (name, bytes) => createHash(name).update(bytes).digest('hex');
+
+// The recorder lists the MD5 of its files as a Windows program reads text: up to the byte 1A, with CRLF as LF.
+export function textDigest(bytes) {
+  const end = bytes.indexOf(0x1a), text = end < 0 ? bytes : bytes.subarray(0, end), out = new Uint8Array(text.length);
+  let n = 0;
+  for (let i = 0; i < text.length; i++) if (text[i] !== 13 || text[i + 1] !== 10) out[n++] = text[i];
+  return digest('md5', out.subarray(0, n));
+}
+const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+
+// Compare the files that are read with the list. Returns the names that differ and those without an entry.
+function checkList(folder, names, digests) {
+  const result = { listed: 0, equal: 0, different: [], missing: [], sealed: null };
+  if (!names.includes('VdrCheckList.dat')) return null;
+  const list = readFileSync(join(folder, 'VdrCheckList.dat')), entries = new Map();
+  if (list.length % 64) return null;
+  for (let i = 0; i < list.length; i += 64) entries.set(list.subarray(i, i + 48).toString('latin1').replace(/[\0 ]+$/, ''), hex(list.subarray(i + 48, i + 64)));
+  for (const [name, value] of digests) {
+    if (!entries.has(name)) { result.missing.push(name); continue; }
+    result.listed++;
+    if (entries.get(name) === value) result.equal++; else result.different.push(name);
+  }
+  if (names.includes('VdrCheckFile.dat') && names.includes('TrackInfo.txt')) {
+    const seal = readFileSync(join(folder, 'VdrCheckFile.dat'));
+    if (seal.length === 48) result.sealed = hex(seal) === ['Track.txt', 'TrackInfo.txt', 'VdrCheckList.dat'].map(n => textDigest(readFileSync(join(folder, n)))).join('');
+  }
+  return result;
+}
+
+// Device names from the settings. The ship's name and all other entries are not read.
+function deviceNames(texts) {
+  const names = new Map();
+  for (const text of new Set(texts)) for (const [, group, body] of text.matchAll(/<category id="(Serial|Sensor)">(.*?)<\/category>/gs)) {
+    for (const [, id, channel] of body.matchAll(/<channel id="(\d+)"[^>]*>(.*?)<\/channel>/gs)) {
+      const name = /<parameter [^>]*name="Data Name" value="([^"]*)"/.exec(channel)?.[1] ?? '', key = group + id;
+      names.set(key, names.has(key) && names.get(key) !== name ? '' : name);     // changed during the recording
+    }
+  }
+  return names;
+}
+// The group c9 is the serial board, d9 the network. Serial inputs 1 to 8 carry the numbers 41 to 48.
+function labelOf(group, port, names) {
+  const n = parseInt(port.slice(-4), 16), key = group === 'd9' ? 'Sensor' + n : group === 'c9' && n > 64 && n < 73 ? 'Serial' + (n - 64) : null;
+  const name = (names.get(key) ?? '').replace(/&\w+;/g, ' ').replace(/[^A-Za-z0-9.-]+/g, '_').replace(/^[^A-Za-z]+|[_.-]+$/g, '').slice(0, 40);
+  return `${name || 'Port'}.${group}-${n.toString(16)}`;
+}
+
+function parse(text, dayFirst) {
+  const m = LINE.exec(text);
+  if (!m) return null;
+  const [, group, port, a, b, year, H, M, S, ms, sentence] = m, day = dayFirst ? a : b, month = dayFirst ? b : a;
+  const t = Date.UTC(+year, month - 1, +day, +H, +M, +S), back = new Date(t);
+  const valid = back.getUTCMonth() === month - 1 && back.getUTCDate() === +day && H < 24 && M < 60 && S < 60;
+  return { group, port, sentence, t: valid ? t + +ms : null };
+}
+function* linesOf(bytes) {
+  const text = bytes.toString('latin1');
+  for (let start = 0, number = 1; start < text.length; number++) {
+    const next = text.indexOf('\n', start), stop = next < 0 ? text.length : next;
+    yield [text.slice(start, text[stop - 1] === '\r' && stop > start ? stop - 1 : stop), number, start];
+    start = stop + 1;
+  }
+}
+
+// Yield the kept lines of all devices in the order of their time. `note` receives everything else.
+function* read(folder, blocks, wanted, dayFirst, names, note) {
+  const last = new Map(), labels = new Map();
+  let waiting = [];
+  for (const [i, file] of blocks.entries()) {
+    const bytes = readFileSync(join(folder, file.name));
+    note.file(file, bytes);
+    for (const [text, line, byte] of linesOf(bytes)) {
+      if (!text) continue;
+      const at = { file, line, byte, text }, x = parse(text, dayFirst);
+      if (!x) { note.aside(at, 'Unknown line'); continue; }
+      if (x.t === null) { note.aside(at, 'Invalid time'); continue; }
+      const key = x.group + ' ' + x.port, away = x.t / 1000 - file.start;
+      if (!labels.has(key)) labels.set(key, labelOf(x.group, x.port, names));
+      const label = labels.get(key);
+      note.line(file, label, x.sentence);
+      if (!wanted.test(x.sentence)) continue;
+      if (away < -EARLY || away > LATE) { note.aside(at, 'Time far from its block'); continue; }
+      if (x.t < last.get(key)) { note.aside(at, 'Time runs backwards'); continue; }
+      last.set(key, x.t);
+      waiting.push({ t: x.t, minute: Math.floor(x.t / 60000), file, line, byte, label, text: `${new Date(x.t).toISOString()} ${label}: ${x.sentence}\n` });
+    }
+    // Lines of different devices can be a little out of order. Sorting keeps the order of equal times.
+    waiting.sort((a, b) => a.t - b.t);
+    const safe = i + 1 < blocks.length ? (blocks[i + 1].start - EARLY) * 1000 : Infinity, n = waiting.findIndex(x => x.t >= safe);
+    yield* n < 0 ? waiting : waiting.slice(0, n);
+    waiting = n < 0 ? [] : waiting.slice(n);
+  }
+}
+
+export function importVdr({ output, folder, types = DEFAULT_TYPES }) {
+  const wanted = typePattern(types);
+  output = outputFolder(output);
+  const names = readdirSync(folder, { withFileTypes: true }).filter(e => e.isFile() && NEEDED.test(e.name)).map(e => e.name).sort();
+  const serial = names.filter(n => n.startsWith('serial.')), warnings = [];
+  if (!names.includes('Track.txt') || !serial.length)
+    throw Error('This is not a supported export of a voyage data recorder. The folder must hold Track.txt and files named serial.1.000000001. Only this FURUNO layout can be read.');
+
+  // Track.txt gives the start of every block in seconds since 1970.
+  const starts = new Map();
+  for (const line of readFileSync(join(folder, 'Track.txt')).toString('latin1').split(/\r?\n/)) {
+    if (!line) continue;
+    const m = /^(\d+),(\d+),(\d+)$/.exec(line), key = m && `serial.${m[2]}.${m[1]}`;
+    if (!m || starts.has(key)) throw Error('Track.txt has a line that cannot be read.');
+    starts.set(key, +m[3]);
+  }
+  const blocks = serial.filter(n => starts.has(n)).map(name => ({ name, start: starts.get(name) })).sort((a, b) => a.start - b.start || (a.name < b.name ? -1 : 1))
+    .map((f, i) => ({ ...f, id: i + 1, bytes: 0, sha256: null, kept: 0, other: new Map(), aside: new Map() }));
+  if (!blocks.length) throw Error('Track.txt names none of the serial files.');
+  const unlisted = serial.length - blocks.length, absent = [...starts.keys()].filter(n => !serial.includes(n)).length;
+
+  // The lines do not say whether the day or the month comes first. The start of the block decides.
+  const near = { true: 0, false: 0 };
+  let readable = 0;
+  for (const f of blocks) for (const [text] of linesOf(readFileSync(join(folder, f.name)))) for (const dayFirst of [true, false]) {
+    const x = parse(text, dayFirst);
+    if (!x) break;
+    if (dayFirst) readable++;
+    if (x.t !== null && x.t / 1000 - f.start >= -EARLY && x.t / 1000 - f.start <= LATE) near[dayFirst]++;
+  }
+  if (!readable) throw Error('The serial files have an unknown layout.');
+  if (Math.max(near.true, near.false) * 2 < readable) throw Error('The times in the serial files do not agree with Track.txt, so their clock is not known.');
+  const dayFirst = near.true >= near.false;
+  const devices = deviceNames(names.filter(n => n.startsWith('configure.')).map(n => readFileSync(join(folder, n)).toString()));
+
+  // First pass: count. No output is written if the input cannot be read.
+  const slots = new Map(), asides = [], digests = new Map(), sources = new Map();
+  const count = {
+    file(file, bytes) { file.bytes = bytes.length; file.sha256 = digest('sha256', bytes); digests.set(file.name, textDigest(bytes)); },
+    line(file, label, sentence) {
+      if (!sources.has(label)) sources.set(label, { label, kept: 0, first: null, last: null });
+      if (!wanted.test(sentence)) add(file.other, /[$!]([A-Z0-9]{3,10}),/.exec(sentence)?.[1] ?? '(no sentence)');
+    },
+    aside({ file, line, byte, text }, reason) { add(file.aside, reason); asides.push([file.id, line, byte, reason, visible(text)].join('\t')); }
+  };
+  for (const x of read(folder, blocks, wanted, dayFirst, devices, count)) {
+    const slot = slots.get(x.minute) ?? { sentences: 0, bytes: 0 }, source = sources.get(x.label), time = x.text.slice(0, 24);
+    slot.sentences++;
+    slot.bytes += x.text.length;
+    slots.set(x.minute, slot);
+    x.file.kept++;
+    source.kept++;
+    source.first ??= time;
+    source.last = time;
+  }
+  if (!slots.size) throw Error('No sentence of the requested types: ' + types.join(', '));
+  const length = blockLength(slots), check = checkList(folder, names, digests);
+
+  // Second pass: write. A file that changed in between stops the run.
+  mkdirSync(output, { recursive: true });
+  const none = () => {}, writer = blockWriter(output, length), again = { line: none, aside: none, file(file, bytes) {
+    if (digest('sha256', bytes) !== file.sha256) throw Error(file.name + ' changed while it was read. Discard this output.');
+  } };
+  for (const x of read(folder, blocks, wanted, dayFirst, devices, again)) writer.add(x.minute, x.text, `${x.file.id}\t${x.line}\t${x.byte}`);
+  const parts = writer.close();
+
+  warnings.push('This is an export of a FURUNO voyage data recorder. Its layout is not published and was worked out from a synthetic sample and published notes. Compare important values with the software of the manufacturer.');
+  if (!check) warnings.push('The export has no readable list of digests. Changes after the export cannot be seen.');
+  else {
+    if (check.different.length) warnings.push(`${check.different.length} of ${check.listed} files with messages differ from the list of digests in the export: ${check.different.slice(0, 3).join(', ')}${check.different.length > 3 ? ' and others' : ''}. They may have been changed after the export.`);
+    else if (check.listed) warnings.push(`All ${check.listed} files with messages that are in the list of digests agree with it.`);
+    if (check.missing.length) warnings.push(`${check.missing.length} files with messages are not in the list of digests.`);
+    if (check.sealed === false) warnings.push('The list of digests or Track.txt differs from the check file of the export.');
+    if (check.sealed === null) warnings.push('The list of digests itself could not be checked.');
+  }
+  if (unlisted) warnings.push(`${unlisted} files with messages have no time in Track.txt and were not read.`);
+  if (absent) warnings.push(`${absent} blocks named in Track.txt have no file with messages.`);
+  const reasons = new Map();
+  for (const f of blocks) for (const [reason, n] of f.aside) add(reasons, reason, n);
+  for (const [reason, n] of reasons) warnings.push(`${n} lines were set aside: ${reason}. They are in set-aside.tsv and not in the logs.`);
+  const report = {
+    format: 'SECURITE-IMPORT-VDR/1', types, layout: 'FURUNO, one file per stream', dates: dayFirst ? 'day first' : 'month first', blockMinutes: length, warnings, check,
+    sources: [...sources.values()],
+    files: blocks.map(f => ({ id: f.id, name: f.name, bytes: f.bytes, sha256: f.sha256, kept: f.kept, otherSentences: Object.fromEntries([...f.other].sort()), setAside: Object.fromEntries(f.aside) })),
+    blocks: parts
+  };
+  writeReport(output, 'source\tline\tbyte\treason\ttext', asides, report);
+  return report;
+}
+
+command(import.meta.url, { types: true }, ([output, folder, ...more], options) => {
+  if (!output || !folder || more.length) throw Error('Usage: node tools/vdr.mjs OUTPUT [--types=GGA,RMC,HDT,THS] FOLDER');
+  const r = importVdr({ output, folder, ...options });
+  for (const s of r.sources) console.log(`${s.label}: ${s.kept} sentences${s.first ? `, ${s.first} to ${s.last}` : ''}`);
+  console.log(`${r.blocks.length} logs of up to ${r.blockMinutes} minutes`);
+  for (const w of r.warnings) console.log('Check: ' + w);
+});

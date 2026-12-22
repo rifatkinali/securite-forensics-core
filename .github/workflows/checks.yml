@@ -64,6 +64,8 @@ jobs:
         run: node tools/test.mjs
       - name: Capture import
         run: node tools/test-capture.mjs
+      - name: Recorder import
+        run: node tools/test-vdr.mjs
       - name: Relay search
         run: node tools/test-relay.mjs
       - name: Report

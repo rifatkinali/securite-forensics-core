@@ -12,7 +12,7 @@ const t = {
   compared: 'Compared', median: 'Typical', largest: 'Largest', over: 'Difference over time', at: 'Largest at', repeat: 'Repeat of the other?',
   readings: { repeats: 'Yes', partial: 'In part', 'not-found': 'Not found', 'too-few-changes': 'Too few changes to tell', 'too-steady': 'Course too steady to tell', 'not-tested': 'Not tested' },
   crowded: 'Often several messages arrive at once. This series may hold more than one device.',
-  aside: 'Set aside and not analysed', rejected: 'Not usable', unread: n => `${n} lines without a valid message, for example with a wrong checksum`, others: 'Other message types, only counted',
+  aside: 'Set aside and not analysed', notes: 'Remarks on the files', rejected: 'Not usable', unread: n => `${n} lines without a valid message, for example with a wrong checksum`, others: 'Other message types, only counted',
   limits: 'What this page does not say', limitList: ['It does not name a cause and does not assign fault.', 'It does not show which device was right.',
     '“Not found” does not show that two devices measured separately.', 'Times are those of the recorder. Its clock was not checked.', 'It covers positions (GGA, RMC) and headings (HDT, THS) only.'],
   weak: 'The recording is shorter than two hours and the headings are coarse. Separate instruments can look like repeats here. Check a longer recording.',
@@ -50,7 +50,7 @@ export function render(data) {
   const byId = new Map(data.series.map(s => [s.id, s]));
   const name = id => { const s = byId.get(id); return `${t.talkers[s.header.slice(0, 2)] ?? t.unknown} ${s.header} (${id})`; };
   const size = (x, kind) => (kind === 'heading' ? `${number(x, 2)}°` : `${number(x, x < 100 ? 1 : 0)} m`);
-  const ref = r => [data.files.length > 1 && `${t.file} ${r.file}`, r.packet ? `${t.packet} ${r.packet}` : `${t.line} ${r.line}`].filter(Boolean).join(' ');
+  const ref = r => [data.files.length > 3 ? escape(data.files[r.file - 1].name) : data.files.length > 1 && `${t.file} ${r.file}`, r.packet ? `${t.packet} ${r.packet}` : `${t.line} ${r.line}`].filter(Boolean).join(' ');
   const cell = (x, n) => `<td${n ? ' class="n"' : ''}>${x}</td>`, row = cells => `<tr>${cells.join('')}</tr>`;
   const table = (heads, rows) => `<div class="wide"><table><thead><tr>${heads.map(([h, n]) => `<th${n ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
   const W = 210, x = ns => Number(BigInt(ns) - start) / span * W;
@@ -99,11 +99,11 @@ ${data.pairs.length ? table([[t.unknown], [t.compared, 1], [t.median, 1], [t.lar
     cell(p.largest ? `${clock(p.at.ns)}<br><span class="small">${ref(p.at.left)}, ${ref(p.at.right)}</span>` : ''),
     cell(t.readings[p.repeat.reading] + (p.repeat.compared ? `<br><span class="small">${number(p.repeat.matched)} / ${number(p.repeat.compared)}</span>` : ''))]))) + more(data.pairs) : `<p>${t.said.alone}</p>`}
 ${crowded.length ? `<p class="small">${[...new Set(crowded.flatMap(p => [p.left, p.right]))].sort((a, b) => a - b).map(name).join(', ')}: ${t.crowded}</p>` : ''}
-${data.rejected.length || data.unread || data.others.length || data.notes?.length ? `<h2>${t.aside}</h2>` : ''}
+${data.rejected.length || data.unread || data.others.length ? `<h2>${t.aside}</h2>` : ''}
 ${data.rejected.length ? `<p>${t.rejected}: ${data.rejected.map(r => `${number(r.count)} × ${escape(r.header)} (${escape(r.reason)}, ${ref(r.first)})`).join(', ')}.</p>` : ''}
 ${data.unread ? `<p>${t.unread(number(data.unread))}.</p>` : ''}
 ${data.others.length ? `<p>${t.others}: ${data.others.slice(0, 12).map(([h, n]) => `${escape(h)} ${number(n)}`).join(', ')}${data.others.length > 12 ? ' …' : '.'}</p>` : ''}
-${data.notes?.length ? `<p>${data.notes.map(escape).join('<br>')}</p>` : ''}
+${data.notes?.length ? `<h2>${t.notes}</h2><p>${data.notes.map(escape).join('<br>')}</p>` : ''}
 <h2>${t.limits}</h2><ul class="limits">${t.limitList.map(x => `<li>${x}</li>`).join('')}</ul>
 <p class="small">${t.by}</p>
 </body></html>

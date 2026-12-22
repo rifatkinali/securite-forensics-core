@@ -1,4 +1,5 @@
 // Rules used by the tools.
+import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -50,6 +51,28 @@ export function blockLength(slots) {
 export function blockName(key, length) {
   const t = new Date(key * length * 60000).toISOString();
   return t.slice(0, 13) + t.slice(14, 16);
+}
+
+// Write logs of `length` minutes, each with an index back to the original files. Lines arrive in the order of time.
+export function blockWriter(output, length) {
+  const blocks = [];
+  let key = null, text = [], index = [];
+  const flush = () => {
+    if (key === null) return;
+    const name = blockName(key, length), bytes = Buffer.from(text.join(''), 'latin1');
+    writeFileSync(join(output, name + '.log'), bytes, { flag: 'wx' });
+    writeFileSync(join(output, name + '.index.tsv'), 'source\tline\tbyte\n' + index.join('\n') + '\n', { flag: 'wx' });
+    blocks.push({ name: name + '.log', lines: text.length, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') });
+  };
+  return {
+    add(minute, line, place) {
+      const now = Math.floor(minute / length);
+      if (now !== key) { flush(); key = now; text = []; index = []; }
+      text.push(line);
+      index.push(place);
+    },
+    close() { flush(); return blocks; }
+  };
 }
 
 export function writeReport(output, columns, asides, report) {
