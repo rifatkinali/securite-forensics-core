@@ -1,0 +1,87 @@
+# Checks on ship recordings
+
+The unmodified core was run on published recordings from five research vessels on six cruises and on AIS traffic received at a river station. A separate Python program repeated each calculation from the original files. The two agreed on every pair and every AIS position report.
+
+This shows that the core reads these recordings and computes what the [methods](METHODS.md) describe. It does not show which sensor was right. The recordings contain no known attack or fault label, so detection rates cannot be derived from them.
+
+## Recordings
+
+The ship recordings come from the [Rolling Deck to Repository](https://www.rvdata.us/) (R2R) programme. R2R marks each fileset as CC0 1.0 or Public Domain Mark. Every file matched its published MD5 value. No recording is stored in this repository.
+
+| Vessel | Cruise | R2R filesets | Files |
+|---|---|---|---|
+| Armstrong | AR86-01 | [164144](https://doi.org/10.7284/164144), [164152](https://doi.org/10.7284/164152) | 192 |
+| Armstrong | AR86-02 | [164186](https://doi.org/10.7284/164186), [164202](https://doi.org/10.7284/164202) | 249 |
+| Atlantis | AT50-32 | [166696](https://doi.org/10.7284/166696) | 292 |
+| Thompson | TN420 | [156969](https://doi.org/10.7284/156969), [156977](https://doi.org/10.7284/156977), [156978](https://doi.org/10.7284/156978), [156979](https://doi.org/10.7284/156979) | 48 |
+| Revelle | RR2401 | [165313](https://doi.org/10.7284/165313), [165314](https://doi.org/10.7284/165314), [165315](https://doi.org/10.7284/165315), [165319](https://doi.org/10.7284/165319), [165316](https://doi.org/10.7284/165316) | 20 |
+| Sally Ride | SR2410 | [160830](https://doi.org/10.7284/160830), [160845](https://doi.org/10.7284/160845), [160846](https://doi.org/10.7284/160846) | 18 |
+
+The AIS logs were recorded by the [CaribeWave station in Vernon](https://github.com/caribewave/vessels-monitoring) on the Seine, France, and are published under CC BY 4.0. They contain messages from passing vessels. They are not own-ship recordings.
+
+## Position and heading comparisons
+
+Each session holds one pair of series in a time block that fits the core limits. The arrival window is 500 ms. Differences are distances between reported positions or circular heading differences. Positions are not corrected for antenna location.
+
+| Cruise | Series | Sessions | Pairs | Median | 95th percentile | Maximum |
+|---|---|---|---|---|---|---|
+| AR86-01 | DPS112 GGA, C-Nav GGA | 9 | 339,500 | 13.21 m | 13.96 m | 15.97 m |
+| AR86-01 | DPS112 GGA, C-Nav RMC | 9 | 339,499 | 13.21 m | 13.96 m | 15.97 m |
+| AR86-01 | C-Nav RMC, C-Nav GGA | 9 | 339,568 | 0 m | 0 m | 0 m |
+| AR86-02 | DPS112 GGA, C-Nav GGA | 11 | 439,266 | 12.79 m | 13.94 m | 21.16 m |
+| AR86-02 | DPS112 GGA, C-Nav RMC | 11 | 439,274 | 12.79 m | 13.94 m | 21.16 m |
+| AR86-02 | C-Nav RMC, C-Nav GGA | 11 | 439,404 | 0 m | 0 m | 0 m |
+| AT50-32 | C-Nav RMC, C-Nav GGA | 25 | 1,041,693 | 0 m | 0 m | 0 m |
+| TN420 | Gyro 1 HDT, Gyro 2 HDT | 20 | 742,312 | 0.09° | 0.19° | 1.02° |
+| TN420 | C-Nav GGA, POS MV GGA | 29 | 782,330 | 28.33 m | 28.69 m | 33.07 m |
+| RR2401 | Gyro HDT, Seapath 330+ HDT | 35 | 1,221,334 | 0.25° | 0.39° | 0.69° |
+| RR2401 | GP-170 aft GGA, GP-170 forward GGA | 6 | 158,456 | 28.90 m | 31.97 m | 39.39 m |
+| RR2401 | GP-170 aft GGA, Trimble GGA | 18 | 244,867 | 27.94 m | 36.40 m | 45.78 m |
+| RR2401 | Trimble GGA, Seapath 330+ GGA | 23 | 489,778 | 7.13 m | 10.99 m | 16.81 m |
+| SR2410 | Seapath 380+ 5 HDT, Seapath 380-R3 HDT | 55 | 1,979,162 | 0.03° | 0.09° | 0.30° |
+| SR2410 | Seapath 380+ 5 GGA, Seapath 380-R3 GGA | 55 | 1,893,922 | 0.089 m | 0.128 m | 0.579 m |
+| SR2410 | Hemisphere HDT, Seapath 380+ 5 HDT | 37 | 791,656 | 1.50° | 4.26° | 8.86° |
+| SR2410 | Hemisphere GGA, Seapath 380+ 5 GGA | 37 | 791,658 | 32.07 m | 34.48 m | 38.10 m |
+
+The table covers 400 sessions and 12,473,679 pairs. Pair counts, the bytes of the paired sentences and the time differences were identical in both calculations. The minimum, median and maximum differences agreed within 0.001 m or 0.001°. The [results file](../validation/results.json) adds exclusions and counts for windows of 100, 250 and 1000 ms.
+
+## Repeat search
+
+- Between different devices, 355 sessions gave no `sustained` or `partial` reading. The readings were `none` in 189, `coincident` in 146 and `different-formats` in 20.
+- The longest coincidental run was 47 matching changes, between the two Seapath headings on SR2410. The `partial` reading starts at 60. The simulated sensors in [METHODS.md](METHODS.md) reached 34, so the margin on real data is smaller than the simulation suggests.
+- A copy of the left series was added with a delay of 600 ms. It was reported as `sustained` at 600 ms in all 400 sessions. These copies were made from real sentences, but the delay was introduced by the script.
+
+## AIS
+
+The 20 logs hold 1,549,594 lines. The core inventory accepted 1,544,472 sentences, the same number as a separate checksum calculation. The core decoder and [pyais](https://github.com/M0r13n/pyais) 3.3.1 gave the same values for all 1,211,259 single-sentence position reports of types 1 to 3. One further message ends early and neither decoder returned a report. MC1 does not compare AIS positions, so this check covers inventory and decoding only.
+
+## What the recordings showed
+
+- **Logger clock.** On AR86-02 a few lines carry an hour field that is one hour behind, and some carry second 60. The core refuses a block when time runs backwards. It excludes lines with second 60 and counts them.
+- **Arrival is not fix time.** MC1 pairs by arrival. On RR2401 every pair of the aft GP-170 and the Trimble joined different GNSS fixes. The median was 27.94 m by arrival and 25.43 m when matched by reported fix time. Check the reported times before reading a distance as a position error.
+- **Unsupported fix quality.** On SR2410, 85,240 GGA sentences reported a fix quality that the core does not accept. They are counted as exclusions.
+- **Constant offsets.** Medians of 7 to 32 m between receivers on one ship can come from antenna separation. The recordings used here do not settle the cause.
+
+## Adaptations and limits
+
+- Logger prefixes were rewritten to ISO time with a label. The logger clock was taken as UTC. Sentence bytes were not changed.
+- Lines with an hour one hour behind were removed before the comparison and counted. The unedited blocks were also run, and the core refused them.
+- Only the two compared sentence types were kept in each session.
+- The acceptance rules for the ship comparisons were fixed before the first run. The AIS script was adjusted twice after its first runs: once for the message that ends early and once for a file with a different time prefix.
+- Packet captures, wiring maps, TU1 timing and AIS comparison were not tested on real recordings. The public captures found for this purpose came from simulators.
+- Five research vessels do not represent other ships, sensors or recorders. The figures are not error rates.
+
+## Run it again
+
+You need Node.js 22 or later, Python 3.11 or later, `curl`, numpy and about 13 GB of free space. The work directory must be outside the repository. The `ais.py` step also needs pyais 3.3.1 and a clone of the station repository at the commit named in [sources.json](../validation/sources.json).
+
+~~~sh
+cd validation
+python3 -B fetch.py ../../field-work
+python3 -B convert.py ../../field-work
+find ../../field-work/log -name '*.log' -o -name '*.unedited' | xargs -P 3 -n 4 node core.mjs ../../field-work
+python3 -B check.py ../../field-work
+python3 -B ais.py ../../vessels-monitoring
+~~~
+
+`check.py` and `ais.py` write `results.json`. `check.py` stops at the first difference. The run used Node.js 22.24.0, Python 3.13.18 and numpy 2.5.3 on Linux. Continuous integration does not repeat it because of the download size.

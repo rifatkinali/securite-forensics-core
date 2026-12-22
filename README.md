@@ -5,7 +5,7 @@
 SECURITE Forensics traces navigation measurements back to the recorded lines or packets that carried them. Use the JavaScript scientific core to compare two series, inspect declared signal paths and test how timing assumptions change an interpretation.
 
 **Version 0.9.23-lab · API contract 2.0.0 · [Apache License 2.0](LICENSE)**  
-This is research software. This version has been checked with synthetic records only, not with recordings from a real ship.
+This is research software. This version has been checked with synthetic records and with [published recordings](docs/FIELD_CHECKS.md) from five research vessels. Its calculations matched a separate program on 12.5 million pairs. That is not a measure of how well it finds faults or attacks.
 
 [Examples](examples/README.md) · [Methods](docs/METHODS.md) · [Glossary](docs/GLOSSARY.md) · [Limitations](docs/LIMITATIONS.md) · [API contract](core/contracts/README.md) · [Reproduction](docs/REPRODUCTION.md)
 
@@ -43,16 +43,17 @@ Why does the result change? The six eligible pairs of position messages have rec
 |---|---|
 | [examples/](examples/README.md) | Executable walkthroughs with assertions and expected results |
 | [docs/](docs/METHODS.md) | Scientific methods, interpretation limits and reproducibility |
+| [validation/](docs/FIELD_CHECKS.md) | Scripts and results for the checks on published ship recordings |
 | [core/src/](core/src/index.mjs) | ES module entry point for `analyzeSession` and `analyzeTiming` |
 | [core/contracts/](core/contracts/v2.json) | Machine-readable keys, units and wire formats |
 | [core/tests/](core/tests/README.md) | Contract tests, synthetic inputs and frozen browser expectations |
 | [core/tools/](core/tools/integrity.mjs) | Byte verification and [fixture generation](core/tools/generate.py) |
 
-The [core snapshot](core/README.md) has its own manifest. Run commands in its README from inside `core/`. The root documentation and examples are maintained separately. The [reproduction guide](docs/REPRODUCTION.md) lists the checks and the version labels in exports.
+The [core snapshot](core/README.md) has its own manifest. Run commands in its README from inside `core/`. The root documentation, examples and validation scripts are maintained separately. The [reproduction guide](docs/REPRODUCTION.md) lists the checks and the version labels in exports.
 
 ## Scope and responsible use
 
-This is a research library for existing recordings. It provides no live navigation service or automatic incident verdict. Use synthetic data for shared examples. Keep real captures, wiring plans, reports and identifying details outside this tree. Read the [interpretation limits](docs/LIMITATIONS.md) before drawing conclusions and the [review guide](CONTRIBUTING.md) before preparing changes.
+This is a research library for existing recordings. It provides no live navigation service or automatic incident verdict. Use synthetic data for shared examples. Keep all recordings, wiring plans, reports and identifying details outside this tree. The [field checks](docs/FIELD_CHECKS.md) cite published recordings and store totals only. Read the [interpretation limits](docs/LIMITATIONS.md) before drawing conclusions and the [review guide](CONTRIBUTING.md) before preparing changes.
 
 ## Licence
 

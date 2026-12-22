@@ -58,5 +58,5 @@ These definitions describe the scientific core's behaviour. Short labels such as
 | SI1 · source independence assessment | Descriptive evidence about field repetition, shared transport and declared roles. The reported physical independence status remains `unverified`. |
 | Identical fields | Exact equality of the recorded field text after the header and before the checksum. Different formatting can change this result without changing the numerical value. |
 | Unresolved | The available evidence or specified bound does not settle a particular question. A device declaration and a temporal order are separate questions. |
-| Regression baseline | Previously recorded expected output used to detect behavioural changes. Its agreement with a new run cannot establish accuracy on real vessels. |
+| Regression baseline | Previously recorded expected output used to detect behavioural changes. Its agreement with a new run cannot establish accuracy on real vessels. The [field checks](FIELD_CHECKS.md) are a separate test on ship recordings. |
 | Digest | SHA-256 of a specific byte sequence. The map digest covers the full input, even when the exported report includes only a relevant excerpt. |

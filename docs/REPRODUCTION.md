@@ -50,7 +50,7 @@ The [generator](../core/tools/generate.py) builds five synthetic inputs in memor
 python3 -IB core/tools/generate.py --output ../synthetic-replay
 ~~~
 
-The [browser record](../core/tests/fixtures/browser.json) is a sixth file containing expected results from the 0.9.22 reference. A [second record](../core/tests/fixtures/browser-0.9.23.json) holds the 0.9.23 expectations, read from the exports of the original HTML in Chromium. It repeats the seven selections and adds a delayed copy. The generator produces neither record. The Node contract test compares the report digests in each selection. Expected counts in order are 31, 31, 6, 0, 6, 6 and 31. The check does not launch a browser or re-run the historical application. Matching the frozen bytes supports regression equivalence on these inputs. It cannot establish real-world accuracy.
+The [browser record](../core/tests/fixtures/browser.json) is a sixth file containing expected results from the 0.9.22 reference. A [second record](../core/tests/fixtures/browser-0.9.23.json) holds the 0.9.23 expectations, read from the exports of the original HTML in Chromium. It repeats the seven selections and adds a delayed copy. The generator produces neither record. The Node contract test compares the report digests in each selection. Expected counts in order are 31, 31, 6, 0, 6, 6 and 31. The check does not launch a browser or re-run the historical application. Matching the frozen bytes supports regression equivalence on these inputs. It cannot establish real-world accuracy. The [field checks](FIELD_CHECKS.md) use ship recordings and need a separate download.
 
 ## Timing input checklist
 

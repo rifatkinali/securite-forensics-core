@@ -1,0 +1,714 @@
+{
+ "ais": {
+  "files": 20,
+  "lines": 1549594,
+  "coreValidSentences": 1544472,
+  "checksumValid": 1544472,
+  "positionReports": 1211259,
+  "equal": 1211259,
+  "withPosition": 1187521,
+  "differences": {
+   "incomplete for both decoders": 1
+  },
+  "pyais": "3.3.1"
+ },
+ "coreManifestSha256": "346938675f27c1df6a56b592f69af46620bc29f81ce5f3a8992b28e668c912d0",
+ "windowMs": 500,
+ "totalPairs": 12473679,
+ "comparisons": [
+  {
+   "id": "AR86-01_DPS112-CNAV_GGA",
+   "blockHours": 12,
+   "blocks": 9,
+   "lines": 679100,
+   "second60": 0,
+   "backward": 0,
+   "blocksWithBothSeries": 9,
+   "left": 339505,
+   "right": 339569,
+   "pairs": 339500,
+   "unit": "metres",
+   "difference": {
+    "median": 13.2112,
+    "p95": 13.9588,
+    "max": 15.97
+   },
+   "pairsByWindowMs": {
+    "100": 335066,
+    "250": 339500,
+    "500": 339500,
+    "1000": 339500
+   },
+   "excluded": {
+    "GGA no fix": 26
+   },
+   "repeatReadings": {
+    "none": 9
+   },
+   "longestRepeatRun": 0,
+   "largestRepeatShare": 0.0,
+   "delayedCopyReadings": {
+    "sustained at 600 ms": 9
+   },
+   "uneditedBlocks": {},
+   "pairsWithSameFixTime": 339500,
+   "matchedByFixTime": {
+    "pairs": 339500,
+    "median": 13.2112,
+    "p95": 13.9588,
+    "max": 15.97
+   }
+  },
+  {
+   "id": "AR86-01_DPS112-CNAV_GGA-RMC",
+   "blockHours": 12,
+   "blocks": 9,
+   "lines": 679099,
+   "second60": 0,
+   "backward": 0,
+   "blocksWithBothSeries": 9,
+   "left": 339505,
+   "right": 339568,
+   "pairs": 339499,
+   "unit": "metres",
+   "difference": {
+    "median": 13.2112,
+    "p95": 13.9588,
+    "max": 15.97
+   },
+   "pairsByWindowMs": {
+    "100": 128410,
+    "250": 338308,
+    "500": 339499,
+    "1000": 339499
+   },
+   "excluded": {
+    "GGA no fix": 26
+   },
+   "repeatReadings": {
+    "different-formats": 9
+   },
+   "longestRepeatRun": 0,
+   "largestRepeatShare": 0.0,
+   "delayedCopyReadings": {
+    "sustained at 600 ms": 9
+   },
+   "uneditedBlocks": {},
+   "pairsWithSameFixTime": 339499,
+   "matchedByFixTime": {
+    "pairs": 339499,
+    "median": 13.2112,
+    "p95": 13.9588,
+    "max": 15.97
+   }
+  },
+  {
+   "id": "AR86-01_CNAV-CNAV_RMC-GGA",
+   "blockHours": 12,
+   "blocks": 9,
+   "lines": 679137,
+   "second60": 0,
+   "backward": 0,
+   "blocksWithBothSeries": 9,
+   "left": 339568,
+   "right": 339569,
+   "pairs": 339568,
+   "unit": "metres",
+   "difference": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   },
+   "pairsByWindowMs": {
+    "100": 6,
+    "250": 339568,
+    "500": 339568,
+    "1000": 339568
+   },
+   "excluded": {},
+   "repeatReadings": {
+    "different-formats": 9
+   },
+   "longestRepeatRun": 0,
+   "largestRepeatShare": 0.0,
+   "delayedCopyReadings": {
+    "sustained at 600 ms": 9
+   },
+   "uneditedBlocks": {},
+   "pairsWithSameFixTime": 339568,
+   "matchedByFixTime": {
+    "pairs": 339568,
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   }
+  },
+  {
+   "id": "AR86-02_DPS112-CNAV_GGA",
+   "blockHours": 12,
+   "blocks": 11,
+   "lines": 890554,
+   "second60": 22,
+   "backward": 5,
+   "blocksWithBothSeries": 11,
+   "left": 451014,
+   "right": 439415,
+   "pairs": 439266,
+   "unit": "metres",
+   "difference": {
+    "median": 12.7927,
+    "p95": 13.9419,
+    "max": 21.1648
+   },
+   "pairsByWindowMs": {
+    "100": 393472,
+    "250": 439220,
+    "500": 439266,
+    "1000": 439266
+   },
+   "excluded": {
+    "Missing or invalid ISO Z arrival": 22,
+    "GGA no fix": 98
+   },
+   "repeatReadings": {
+    "none": 11
+   },
+   "longestRepeatRun": 0,
+   "largestRepeatShare": 0.0,
+   "delayedCopyReadings": {
+    "sustained at 600 ms": 11
+   },
+   "uneditedBlocks": {
+    "Time runs backwards in file 1. Split the recording before comparing.": 2
+   },
+   "pairsWithSameFixTime": 439266,
+   "matchedByFixTime": {
+    "pairs": 439268,
+    "median": 12.7926,
+    "p95": 13.9419,
+    "max": 21.1648
+   }
+  },
+  {
+   "id": "AR86-02_DPS112-CNAV_GGA-RMC",
+   "blockHours": 12,
+   "blocks": 11,
+   "lines": 890554,
+   "second60": 17,
+   "backward": 3,
+   "blocksWithBothSeries": 11,
+   "left": 451014,
+   "right": 439422,
+   "pairs": 439274,
+   "unit": "metres",
+   "difference": {
+    "median": 12.7926,
+    "p95": 13.9419,
+    "max": 21.1648
+   },
+   "pairsByWindowMs": {
+    "100": 194112,
+    "250": 439150,
+    "500": 439274,
+    "1000": 439274
+   },
+   "excluded": {
+    "Missing or invalid ISO Z arrival": 17,
+    "GGA no fix": 98
+   },
+   "repeatReadings": {
+    "different-formats": 11
+   },
+   "longestRepeatRun": 0,
+   "largestRepeatShare": 0.0,
+   "delayedCopyReadings": {
+    "sustained at 600 ms": 11
+   },
+   "uneditedBlocks": {
+    "Time runs backwards in file 1. Split the recording before comparing.": 2
+   },
+   "pairsWithSameFixTime": 439274,
+   "matchedByFixTime": {
+    "pairs": 439275,
+    "median": 12.7926,
+    "p95": 13.9419,
+    "max": 21.1648
+   }
+  },
+  {
+   "id": "AR86-02_CNAV-CNAV_RMC-GGA",
+   "blockHours": 12,
+   "blocks": 11,
+   "lines": 878860,
+   "second60": 19,
+   "backward": 4,
+   "blocksWithBothSeries": 11,
+   "left": 439422,
+   "right": 439415,
+   "pairs": 439404,
+   "unit": "metres",
+   "difference": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   },
+   "pairsByWindowMs": {
+    "100": 9,
+    "250": 439404,
+    "500": 439404,
+    "1000": 439404
+   },
+   "excluded": {
+    "Missing or invalid ISO Z arrival": 19
+   },
+   "repeatReadings": {
+    "different-formats": 11
+   },
+   "longestRepeatRun": 0,
+   "largestRepeatShare": 0.0,
+   "delayedCopyReadings": {
+    "sustained at 600 ms": 11
+   },
+   "uneditedBlocks": {
+    "Time runs backwards in file 1. Split the recording before comparing.": 3
+   },
+   "pairsWithSameFixTime": 439404,
+   "matchedByFixTime": {
+    "pairs": 439407,
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   }
+  },
+  {
+   "id": "AT50-32_CNAV-CNAV_RMC-GGA",
+   "blockHours": 12,
+   "blocks": 25,
+   "lines": 2083388,
+   "second60": 0,
+   "backward": 0,
+   "blocksWithBothSeries": 25,
+   "left": 1041694,
+   "right": 1041693,
+   "pairs": 1041693,
+   "unit": "metres",
+   "difference": {
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   },
+   "pairsByWindowMs": {
+    "100": 6386,
+    "250": 1041693,
+    "500": 1041693,
+    "1000": 1041693
+   },
+   "excluded": {},
+   "repeatReadings": {
+    "different-formats": 25
+   },
+   "longestRepeatRun": 0,
+   "largestRepeatShare": 0.0,
+   "delayedCopyReadings": {
+    "sustained at 600 ms": 25
+   },
+   "uneditedBlocks": {},
+   "pairsWithSameFixTime": 1041693,
+   "matchedByFixTime": {
+    "pairs": 1041693,
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 0.0
+   }
+  },
+  {
+   "id": "TN420_GYRO1-GYRO2_HDT",
+   "blockHours": 12,
+   "blocks": 20,
+   "lines": 1542618,
+   "second60": 0,
+   "backward": 0,
+   "blocksWithBothSeries": 20,
+   "left": 771470,
+   "right": 771148,
+   "pairs": 742312,
+   "unit": "degrees",
+   "difference": {
+    "median": 0.09,
+    "p95": 0.19,
+    "max": 1.02
+   },
+   "pairsByWindowMs": {
+    "100": 152420,
+    "250": 386467,
+    "500": 742312,
+    "1000": 747349
+   },
+   "excluded": {},
+   "repeatReadings": {
+    "coincident": 20
+   },
+   "longestRepeatRun": 12,
+   "largestRepeatShare": 0.0159,
+   "delayedCopyReadings": {
+    "sustained at 600 ms": 20
+   },
+   "uneditedBlocks": {}
+  },
+  {
+   "id": "TN420_CNAV-POSMV_GGA",
+   "blockHours": 8,
+   "blocks": 29,
+   "lines": 2384446,
+   "second60": 0,
+   "backward": 0,
+   "blocksWithBothSeries": 29,
+   "left": 794689,
+   "right": 1589624,
+   "pairs": 782330,
+   "unit": "metres",
+   "difference": {
+    "median": 28.3255,
+    "p95": 28.6868,
+    "max": 33.0729
+   },
+   "pairsByWindowMs": {
+    "100": 245820,
+    "250": 781721,
+    "500": 782330,
+    "1000": 782330
+   },
+   "excluded": {
+    "GGA no fix": 132,
+    "Invalid or missing coordinates": 1,
+    "GGA fix missing or unsupported": 1
+   },
+   "repeatReadings": {
+    "none": 29
+   },
+   "longestRepeatRun": 0,
+   "largestRepeatShare": 0.0,
+   "delayedCopyReadings": {
+    "sustained at 600 ms": 29
+   },
+   "uneditedBlocks": {},
+   "pairsWithSameFixTime": 155787,
+   "matchedByFixTime": {
+    "pairs": 158935,
+    "median": 28.3403,
+    "p95": 28.5419,
+    "max": 30.5332
+   }
+  },
+  {
+   "id": "RR2401_GYRO-SEAPATH_HDT",
+   "blockHours": 2,
+   "blocks": 35,
+   "lines": 2446174,
+   "second60": 0,
+   "backward": 0,
+   "blocksWithBothSeries": 35,
+   "left": 1221724,
+   "right": 1224450,
+   "pairs": 1221334,
+   "unit": "degrees",
+   "difference": {
+    "median": 0.25,
+    "p95": 0.39,
+    "max": 0.69
+   },
+   "pairsByWindowMs": {
+    "100": 1221286,
+    "250": 1221334,
+    "500": 1221334,
+    "1000": 1221334
+   },
+   "excluded": {},
+   "repeatReadings": {
+    "coincident": 34,
+    "none": 1
+   },
+   "longestRepeatRun": 18,
+   "largestRepeatShare": 0.0715,
+   "delayedCopyReadings": {
+    "sustained at 600 ms": 35
+   },
+   "uneditedBlocks": {}
+  },
+  {
+   "id": "RR2401_AFT-FWD_GGA",
+   "blockHours": 12,
+   "blocks": 6,
+   "lines": 487857,
+   "second60": 0,
+   "backward": 0,
+   "blocksWithBothSeries": 6,
+   "left": 244887,
+   "right": 242968,
+   "pairs": 158456,
+   "unit": "metres",
+   "difference": {
+    "median": 28.9,
+    "p95": 31.9674,
+    "max": 39.3927
+   },
+   "pairsByWindowMs": {
+    "100": 14449,
+    "250": 69612,
+    "500": 158456,
+    "1000": 169864
+   },
+   "excluded": {},
+   "repeatReadings": {
+    "none": 6
+   },
+   "longestRepeatRun": 0,
+   "largestRepeatShare": 0.0,
+   "delayedCopyReadings": {
+    "sustained at 600 ms": 6
+   },
+   "uneditedBlocks": {},
+   "pairsWithSameFixTime": 132572,
+   "matchedByFixTime": {
+    "pairs": 242964,
+    "median": 29.1079,
+    "p95": 32.0571,
+    "max": 39.3927
+   }
+  },
+  {
+   "id": "RR2401_AFT-TRIMBLE_GGA",
+   "blockHours": 4,
+   "blocks": 18,
+   "lines": 1224439,
+   "second60": 0,
+   "backward": 0,
+   "blocksWithBothSeries": 18,
+   "left": 244887,
+   "right": 979552,
+   "pairs": 244867,
+   "unit": "metres",
+   "difference": {
+    "median": 27.9375,
+    "p95": 36.3985,
+    "max": 45.7822
+   },
+   "pairsByWindowMs": {
+    "100": 91684,
+    "250": 244863,
+    "500": 244867,
+    "1000": 244867
+   },
+   "excluded": {},
+   "repeatReadings": {
+    "none": 18
+   },
+   "longestRepeatRun": 0,
+   "largestRepeatShare": 0.0,
+   "delayedCopyReadings": {
+    "sustained at 600 ms": 18
+   },
+   "uneditedBlocks": {},
+   "pairsWithSameFixTime": 0,
+   "matchedByFixTime": {
+    "pairs": 244883,
+    "median": 25.4271,
+    "p95": 29.8758,
+    "max": 37.3833
+   }
+  },
+  {
+   "id": "RR2401_TRIMBLE-SEAPATH_GGA",
+   "blockHours": 3,
+   "blocks": 23,
+   "lines": 2204002,
+   "second60": 0,
+   "backward": 0,
+   "blocksWithBothSeries": 23,
+   "left": 979552,
+   "right": 1224450,
+   "pairs": 489778,
+   "unit": "metres",
+   "difference": {
+    "median": 7.1302,
+    "p95": 10.9911,
+    "max": 16.8149
+   },
+   "pairsByWindowMs": {
+    "100": 489752,
+    "250": 489778,
+    "500": 489778,
+    "1000": 489778
+   },
+   "excluded": {},
+   "repeatReadings": {
+    "none": 23
+   },
+   "longestRepeatRun": 0,
+   "largestRepeatShare": 0.0,
+   "delayedCopyReadings": {
+    "sustained at 600 ms": 23
+   },
+   "uneditedBlocks": {},
+   "pairsWithSameFixTime": 244862,
+   "matchedByFixTime": {
+    "pairs": 244884,
+    "median": 7.344,
+    "p95": 11.0063,
+    "max": 16.8149
+   }
+  },
+  {
+   "id": "SR2410_SEAPATH5-SEAPATH3_HDT",
+   "blockHours": 2,
+   "blocks": 55,
+   "lines": 3958341,
+   "second60": 0,
+   "backward": 0,
+   "blocksWithBothSeries": 55,
+   "left": 1979164,
+   "right": 1979177,
+   "pairs": 1979162,
+   "unit": "degrees",
+   "difference": {
+    "median": 0.03,
+    "p95": 0.09,
+    "max": 0.3
+   },
+   "pairsByWindowMs": {
+    "100": 1979162,
+    "250": 1979162,
+    "500": 1979162,
+    "1000": 1979162
+   },
+   "excluded": {},
+   "repeatReadings": {
+    "coincident": 55
+   },
+   "longestRepeatRun": 47,
+   "largestRepeatShare": 0.111,
+   "delayedCopyReadings": {
+    "sustained at 600 ms": 55
+   },
+   "uneditedBlocks": {}
+  },
+  {
+   "id": "SR2410_SEAPATH5-SEAPATH3_GGA",
+   "blockHours": 2,
+   "blocks": 55,
+   "lines": 3958342,
+   "second60": 0,
+   "backward": 0,
+   "blocksWithBothSeries": 55,
+   "left": 1979164,
+   "right": 1893938,
+   "pairs": 1893922,
+   "unit": "metres",
+   "difference": {
+    "median": 0.089,
+    "p95": 0.1282,
+    "max": 0.5786
+   },
+   "pairsByWindowMs": {
+    "100": 1893922,
+    "250": 1893922,
+    "500": 1893922,
+    "1000": 1893922
+   },
+   "excluded": {
+    "GGA fix missing or unsupported": 85240
+   },
+   "repeatReadings": {
+    "none": 55
+   },
+   "longestRepeatRun": 0,
+   "largestRepeatShare": 0.0,
+   "delayedCopyReadings": {
+    "sustained at 600 ms": 55
+   },
+   "uneditedBlocks": {},
+   "pairsWithSameFixTime": 1893922,
+   "matchedByFixTime": {
+    "pairs": 1893922,
+    "median": 0.089,
+    "p95": 0.1282,
+    "max": 0.5786
+   }
+  },
+  {
+   "id": "SR2410_HEMISPHERE-SEAPATH5_HDT",
+   "blockHours": 3,
+   "blocks": 37,
+   "lines": 2770824,
+   "second60": 0,
+   "backward": 0,
+   "blocksWithBothSeries": 37,
+   "left": 791656,
+   "right": 1979164,
+   "pairs": 791656,
+   "unit": "degrees",
+   "difference": {
+    "median": 1.5,
+    "p95": 4.26,
+    "max": 8.86
+   },
+   "pairsByWindowMs": {
+    "100": 791647,
+    "250": 791656,
+    "500": 791656,
+    "1000": 791656
+   },
+   "excluded": {},
+   "repeatReadings": {
+    "coincident": 37
+   },
+   "longestRepeatRun": 2,
+   "largestRepeatShare": 0.0005,
+   "delayedCopyReadings": {
+    "sustained at 600 ms": 37
+   },
+   "uneditedBlocks": {}
+  },
+  {
+   "id": "SR2410_HEMISPHERE-SEAPATH5_GGA",
+   "blockHours": 3,
+   "blocks": 37,
+   "lines": 2770824,
+   "second60": 0,
+   "backward": 0,
+   "blocksWithBothSeries": 37,
+   "left": 791659,
+   "right": 1979164,
+   "pairs": 791658,
+   "unit": "metres",
+   "difference": {
+    "median": 32.0712,
+    "p95": 34.48,
+    "max": 38.1004
+   },
+   "pairsByWindowMs": {
+    "100": 791580,
+    "250": 791658,
+    "500": 791658,
+    "1000": 791658
+   },
+   "excluded": {},
+   "repeatReadings": {
+    "none": 37
+   },
+   "longestRepeatRun": 0,
+   "largestRepeatShare": 0.0,
+   "delayedCopyReadings": {
+    "sustained at 600 ms": 37
+   },
+   "uneditedBlocks": {},
+   "pairsWithSameFixTime": 55363,
+   "matchedByFixTime": {
+    "pairs": 395827,
+    "median": 31.5109,
+    "p95": 33.7614,
+    "max": 36.9643
+   }
+  }
+ ]
+}
