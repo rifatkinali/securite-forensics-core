@@ -60,6 +60,9 @@ Give the person the HTML file. Use the JSON for your own work. [docs/REPORT.md](
 - `contacts`, `floods`, `cuts`, `scans`, `remote` and `doubles` are connections to look at. `silences` are devices that stopped answering.
 - Never call a result an attack, and never call it a fault. `new` can be a technician. `usual` and `none` do not rule out an intruder on the usual computer or a command that did not pass this place.
 - Do not say what a register does unless the person gives you the list of the yard or the maker. Ask for it.
+- Ask for the drawings of the network and the records of service work. Write them as a [list of the ship](docs/NETWORK.md#the-list-of-the-ship) and add `--ship=LIST.txt`. `--list` prints one to fill in. Never fill it in from the capture, and never guess an entry. `ship.senders` then holds `allowed`, `reads-only` or `unlisted` for each sender, and `outsideWork` counts the commands without noted work.
+- If there is also a log of the bridge or a voyage data recorder, prepare it and add `--log=X.log`. Look at `timeline.clock.kind` first. If it is `unknown`, give no order between the two recordings, and ask whether one computer recorded both (`--clock=same`) or how far the clocks differ (`--clock=+7`). `command` and `order` of a row are what was last recorded in the 30 s before. `found: null` means that it cannot be told.
+- Report the signs that fit a fault as fully as those that fit someone on the network. Do not count the marks.
 - Tell the person to keep the control device, the computers and their memory as they are until a specialist has copied them.
 
 ### Look closer

@@ -1,12 +1,16 @@
 // Read control commands (Modbus TCP), connections and silent devices from a network capture. See docs/NETWORK.md.
-// Usage: node tools/network.mjs --out=REPORT.html [--at=2026-03-14T22:16:00Z] CAPTURE...   (--json prints the data)
+// Usage: node tools/network.mjs --out=REPORT.html [--at=2026-03-14T22:16:00Z] [--ship=LIST.txt] CAPTURE...   (--json prints the data)
+// Add --log=PREPARED.log to put the changes of rudder, engine and alarms on the same time line. --list prints a list of the ship to fill in.
 import { createHash } from 'node:crypto';
-import { statSync, writeFileSync } from 'node:fs';
+import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { packets } from './capture.mjs';
 import { readMoment } from './events.mjs';
 import { renderNetwork } from './network-page.mjs';
+import { inspect } from './report.mjs';
 import { command, outside } from './shared.mjs';
+import { compareShip, readShip, shipTemplate } from './ship.mjs';
+import { combine, readClock } from './timeline.mjs';
 
 export const NETWORK = {
   before: 600, after: 300,       // seconds around the event. A short recording is divided in two halves before the event
@@ -17,6 +21,7 @@ export const NETWORK = {
   faster: 5, many: 10,           // a command counts as more frequent at five times its earlier rate and at least ten times
   few: 3,                        // a place with up to three earlier values is a switch, any other value is new. A value that always changes is only marked when it leaves its earlier range by the full width
   scan: 10, minute: 60,          // ten different ports or devices tried within a minute
+  busy: 10,                      // a switch that changes more often than this around the event is a pulse and not listed one by one
   flood: 50                      // fifty new addresses within a minute, not counting the first minute of the recording
 };
 const WRITES = new Set([5, 6, 15, 16, 21, 22, 23]), ASKS = new Set([1, 2, 3, 4, 7, 11, 12, 17, 20, 24, 43]);
@@ -49,7 +54,7 @@ function dissect(b, link) {
     protocol = b[i + 6]; src = name(i + 8); dst = name(i + 24); next = i + 40; end = next + b.readUInt16BE(i + 4);
   } else return null;
   const x = { src, dst };
-  if (protocol === 17 && b.length >= next + 8) return { ...x, udp: true, sp: b.readUInt16BE(next), dp: b.readUInt16BE(next + 2) };
+  if (protocol === 17 && b.length >= next + 8) return { ...x, udp: true, sp: b.readUInt16BE(next), dp: b.readUInt16BE(next + 2), data: b.subarray(next + 8, Math.min(end, b.length)) };
   if (protocol !== 6 || b.length < next + 20) return x;
   const start = next + (b[next + 12] >> 4) * 4;
   return { ...x, tcp: true, sp: b.readUInt16BE(next), dp: b.readUInt16BE(next + 2), seq: b.readUInt32BE(next + 4), flags: b[next + 13],
@@ -96,6 +101,15 @@ function stream(emit, note) {
   };
 }
 
+// Capture time minus the time that a time server sent (NTP, RFC 5905), in seconds. Null when the message does not tell the time.
+export function ntpDifference(data, ns) {
+  if (data.length < 48 || ![4, 5].includes(data[0] & 7) || data[0] >> 6 === 3 || !data[1] || data[1] > 15) return null;
+  const seconds = data.readUInt32BE(40), part = data.readUInt32BE(44);
+  if (!seconds) return null;
+  const unix = seconds - 2208988800 + (seconds < 2 ** 31 ? 2 ** 32 : 0);                 // the count starts again in 2036
+  return Number(ns - BigInt(unix) * 1000000000n) / 1e9 - part / 2 ** 32;
+}
+
 // What a request asks for. `value` is null when the message does not hold what its header promises.
 export function readRequest(p) {
   const code = p[0], u16 = i => (p.length >= i + 2 ? p.readUInt16BE(i) : null), words = (i, n) => (p.length === i + 2 * n ? Array.from({ length: n }, (_, k) => p.readUInt16BE(i + 2 * k)) : null);
@@ -140,10 +154,10 @@ function silencesOf(times, end) {
   return found;
 }
 
-export function inspectNetwork(paths, { at = null } = {}) {
+export function inspectNetwork(paths, { at = null, ship = null } = {}) {
   const files = paths.map(path => ({ path, name: basename(path), bytes: statSync(path).size, hash: createHash('sha256'), packets: 0, unread: 0 }));
   const note = { untimed: 0, pieces: 0, cut: 0, lost: 0, unread: 0, odd: 0 };
-  const hosts = new Map(), links = new Map(), streams = new Map(), groups = new Map(), values = new Map(), devices = new Map(), macs = new Map(), alive = [], cuts = [];
+  const hosts = new Map(), links = new Map(), streams = new Map(), groups = new Map(), values = new Map(), devices = new Map(), macs = new Map(), alive = [], cuts = [], timers = new Map();
   let start = null, end = null, count = 0, messages = 0;
   const tick = (list, t) => { if (!list.length || t - list.at(-1) >= 1) list.push(t); };
 
@@ -193,6 +207,7 @@ export function inspectNetwork(paths, { at = null } = {}) {
     const host = get(hosts, x.src, () => ({ first: place, seconds: [] }));
     host.last = place; tick(host.seconds, t);
     if (!x.tcp && !x.udp) continue;
+    if (x.udp && x.sp === 123) { const off = ntpDifference(x.data, p.ns); if (off !== null) get(timers, x.src, () => ({ first: place, all: [] })).all.push(off); }
     const syn = x.tcp && (x.flags & 0x12) === 2, reply = x.tcp && (x.flags & 0x12) === 0x12;
     const known = port => port === MODBUS || port in REMOTE || port in CONTROL;
     const forward = `${x.src} ${x.sp} ${x.dst} ${x.dp}`, back = `${x.dst} ${x.dp} ${x.src} ${x.sp}`;
@@ -256,6 +271,22 @@ export function inspectNetwork(paths, { at = null } = {}) {
   }
   commands.sort((a, b) => a.start - b.start);
 
+  // Every switch that was changed around the event. Values that always change, pulses and values that were already set are left out, unless the command is new here.
+  const switches = [];
+  for (const g of all) {
+    const marked = commands.some(c => c.signs.some(s => s !== 'range') && c.client === g.client && c.server === g.server && c.unit === g.unit && c.code === g.code && c.address === g.address && c.count === g.count);
+    const near = g.runs.filter(r => inside(r.first.t) && (marked || !(r.was && r.value && r.was.join(' ') === r.text))), steady = new Set(g.runs.map(r => r.text)).size > NETWORK.few || near.length > NETWORK.busy;
+    if (steady && !marked) continue;
+    for (const r of steady ? near.slice(0, 1) : near) switches.push({ client: g.client, server: g.server, unit: g.unit, code: g.code, table: g.table, address: g.address, count: g.count, mask: g.mask, ...r.first, was: r.was, value: r.value, done: r.done, refused: r.refused, sent: r.sent });
+  }
+  switches.sort((a, b) => a.t - b.t);
+  const places = [...new Map(all.filter(g => g.address !== null && g.table !== 'device' && g.table !== 'file').flatMap(g => Array.from({ length: Math.min(g.count ?? 1, 64) }, (_, k) => [`${g.server} ${g.table} ${g.address + k}`, { server: g.server, table: g.table, address: g.address + k }]))).values()]
+    .sort((a, b) => (a.server < b.server ? -1 : a.server > b.server ? 1 : a.table < b.table ? -1 : a.table > b.table ? 1 : a.address - b.address));
+  const clocks = [...timers].map(([address, x]) => { const s = [...x.all].sort((a, b) => a - b); return { address, count: s.length, offset: s[s.length >> 1], low: s[0], high: s.at(-1), first: x.first }; }).sort((a, b) => b.count - a.count);
+  const sent = new Map(senders.map(s => [s.address, all.filter(g => g.client === s.address).flatMap(g => g.times).sort((a, b) => a - b)]));
+  const listed = ship && { sha256: ship.sha256, computers: [...ship.computers].map(([address, x]) => ({ address, ...x })), devices: [...ship.devices].map(([address, x]) => ({ address, ...x })), places: [...ship.places].map(([key, name]) => ({ key, name })), works: ship.works,
+    senders: compareShip(ship, sent, from, to) };
+
   // Devices that stopped, together or alone. A pause of the whole capture is listed once.
   const pauses = silencesOf(alive, end.t), paused = s => pauses.some(p => Math.abs(p.from - s.from) <= NETWORK.together), single = [];
   for (const [address, d] of devices) for (const s of silencesOf(d.answers, end.t)) if (!paused(s)) single.push({ address, ...s, asked: d.asked.filter(t => t > s.from && t < (s.to ?? Infinity)).length });
@@ -297,13 +328,18 @@ export function inspectNetwork(paths, { at = null } = {}) {
   const reading = !messages ? 'no-control' : clock === null ? 'no-moment' : last.some(c => c.signs.some(s => s !== 'range')) ? 'new' : odd ? 'odd' : !last.length ? 'none' : !judged ? 'too-short' : 'usual';
   return { format: 'SECURITE-NETWORK/1', rules: NETWORK, files: files.map(f => ({ name: f.name, bytes: f.bytes, sha256: f.hash.digest('hex'), packets: f.packets, unread: f.unread })),
     start, end, packets: count, messages, moment: clock === null ? null : { at: String(at), t: clock, from, to, history }, reading,
-    senders, commands, devices: [...devices].map(([address, d]) => ({ address, units: [...d.units].sort((a, b) => a - b) })), pauses, silences, remote, scans, contacts, floods, cuts, doubles, others, notes: note };
+    ship: listed, clocks, senders, commands, switches, places, devices: [...devices].map(([address, d]) => ({ address, units: [...d.units].sort((a, b) => a - b) })), pauses, silences, remote, scans, contacts, floods, cuts, doubles, others, notes: note };
 }
 
-await command(import.meta.url, { out: true, json: false, at: true }, (paths, { out, json, at }) => {
-  if (!paths.length || !out === !json) throw Error('Usage: node tools/network.mjs --out=REPORT.html [--at=2026-03-14T22:16:00Z] CAPTURE...');
-  const target = json ? null : outside(out), data = inspectNetwork(paths, { at: at ? readMoment(at) : null });
-  if (json) return console.log(JSON.stringify(data, null, 1));
-  writeFileSync(target, renderNetwork(data), { flag: 'wx' });
-  console.log('Written: ' + target);
+await command(import.meta.url, { out: true, json: false, list: false, at: true, ship: true, log: true, clock: true }, (paths, { out, json, list, at, ship, log, clock }) => {
+  if (!paths.length || [out, json, list].filter(Boolean).length !== 1) throw Error('Usage: node tools/network.mjs --out=REPORT.html [--at=2026-03-14T22:16:00Z] [--ship=LIST.txt] [--log=PREPARED.log] CAPTURE...');
+  if (clock && !log) throw Error('--clock belongs to --log.');
+  const target = json || list ? null : outside(out), shift = clock ? readClock(clock) : null, data = inspectNetwork(paths, { at: at ? readMoment(at) : null, ship: ship ? readShip(readFileSync(ship, 'utf8')) : null });
+  const done = () => {
+    if (json || list) return process.stdout.write(list ? shipTemplate(data) : JSON.stringify(data, null, 1) + '\n');
+    writeFileSync(target, renderNetwork(data), { flag: 'wx' });
+    console.log('Written: ' + target);
+  };
+  if (!log) return done();
+  inspect([{ name: basename(log), bytes: readFileSync(log) }]).then(other => { if (!other.series.length) throw Error(`${basename(log)} holds no message that can be read. Prepare the log first, see docs/IMPORT.md.`); data.timeline = combine(data, other, shift); done(); }).catch(error => { console.error(error.message); process.exitCode = 1; });
 });

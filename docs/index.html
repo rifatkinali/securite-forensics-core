@@ -62,8 +62,15 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
   <form id="moment" class="bar">
     <label>Time of the event <input type="text" id="at" size="26" placeholder="2026-03-14 22:16:00"></label>
     <label><select id="offset" aria-label="Clock of this time"></select></label>
+    <label id="ahead" hidden>Capture clock ahead of the log, in seconds <input type="text" id="clock2" size="8" placeholder="if known"></label>
     <button>Show the minutes around it</button>
   </form>
+  <div id="ship" class="bar" hidden>
+    <span>List of the ship: <span id="shipname">none</span></span>
+    <input type="file" id="shipfile"><label class="button second" for="shipfile">Choose a filled list</label>
+    <button class="second" id="template">Save a list to fill in</button>
+    <button class="second" id="noship">Remove the list</button>
+  </div>
   <iframe id="view" title="Report" sandbox="allow-same-origin allow-modals"></iframe>
 </div>
 
@@ -71,7 +78,7 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
   <summary>Which files can it read?</summary>
   <ul>
     <li>Network captures of the bridge network: PCAP and PCAPNG</li>
-    <li>Network captures of the control network with Modbus TCP, the messages that switch engines, pumps and valves on some ships. They get <a href="https://github.com/rifatkinali/securite-forensics-core/blob/main/docs/NETWORK.md">their own report</a></li>
+    <li>Network captures of the control network with Modbus TCP, the messages that switch engines, pumps and valves on some ships. They get <a href="https://github.com/rifatkinali/securite-forensics-core/blob/main/docs/NETWORK.md">their own report</a>. Choose the log of the bridge at the same time to see both on one time line</li>
     <li>Text logs with a time in every line: <code>2024-02-11T00:00:00.100Z $HEHDT,…</code>, <code>02/11/2024,00:00:00.100,$HEHDT,…</code> or <code>NAV 2024/02/11 00:00:00.100 GYRO $HEHDT,…</code></li>
     <li>The export of a FURUNO voyage data recorder (VDR) that has the file <code>Track.txt</code> and files named <code>serial.1.000000001</code>. Choose the whole folder. Sound and pictures are not read. This layout was checked with a synthetic sample only</li>
     <li>Not other VDR files. Export them as text with the software of the manufacturer first</li>
@@ -97,10 +104,12 @@ const { inspectNetwork } = $get("tools/network.mjs");
 const { renderNetwork } = $get("tools/network-page.mjs");
 const { NEEDED, importVdr } = $get("tools/vdr.mjs");
 const { readMoment } = $get("tools/events.mjs");
+const { readShip, shipTemplate } = $get("tools/ship.mjs");
+const { combine, readClock } = $get("tools/timeline.mjs");
 const { inspect } = $get("tools/report.mjs");
 const { render } = $get("tools/report-page.mjs");
 const { syntheticAccident } = $get("examples/accident.mjs");
-const { syntheticNetwork } = $get("examples/control.mjs");
+const { SHIP, syntheticBridge, syntheticNetwork } = $get("examples/control.mjs");
 const { clear, readFileSync, remove, writeFileSync } = $get("web/shim.mjs");
 
 const CAPTURES = ['0a0d0d0a', 'a1b2c3d4', 'd4c3b2a1', 'a1b23c4d', '4d3cb2a1'];
@@ -124,68 +133,72 @@ function labelOf(name) {
   return !plain || /^(COM\d{1,5}|UDP|TCP)$/.test(plain) ? 'Device' + plain : plain;
 }
 
-let parts = [], source = null;
+let parts = [];
 const plainNote = s => s.replace('. They are in set-aside.tsv and not in the logs.', ' and left out.').replace(' were written separately. Use --join to compare them in one session.', ' are reported separately.')
   .replace(' Import each device under its own label.', ' Give each device its own name.');
 
-const plainError = s => s.replace(/^No (sentence|packet with a sentence) of the requested types: .*/, 'No position, heading, rudder, engine, alarm or control message was found in these files.')
+const plainError = s => s.replace(/^Write --clock=same .*/, 'Write the seconds that the capture is ahead of the log, such as 1.5 or -7, or “same” if one computer recorded both.')
+  .replace(/^No (sentence|packet with a sentence) of the requested types: .*/, 'No position, heading, rudder, engine, alarm or control message was found in these files.')
   .replace(/^(Limit of .*) No partial report\.$/, '$1 Divide the file into shorter ones.');
 
-// First step. Returns what the page must ask, or the list of reports.
+// First step. Returns what the page must ask, or the list of reports. A capture of the control network and a log of the bridge may come together.
 function start(files, options = {}) {
   clear();
-  parts = []; source = null;
+  parts = [];
   files = files.filter(f => !OURS.test(f.name));
   if (!files.length) throw Error('No recording was chosen.');
-  if (files.some(f => f.name === 'Track.txt')) {
-    files = files.filter(f => NEEDED.test(f.name));
-    if (new Set(files.map(f => f.name)).size < files.length) throw Error('Choose the folder of one recording only.');
-    for (const f of files) writeFileSync('/in/' + f.name, f.bytes);
-    source = importVdr({ output: '/out', folder: '/in' });
-    files.forEach(f => remove('/in/' + f.name));
-    parts = source.blocks.map(p => ({ name: p.name, prepared: true }));
-    return { parts: parts.map(p => p.name) };
-  }
+  const recorder = files.some(f => f.name === 'Track.txt');
+  if (recorder) files = files.filter(f => NEEDED.test(f.name) || recognise(f).kind === 'capture');
   const empty = files.filter(f => !f.bytes.length);
-  if (empty.length) throw Error(`${empty[0].name} is empty. Leave it out.`);
-  const known = files.map(f => ({ ...recognise(f), name: f.name }));
+  if (empty.length && !recorder) throw Error(`${empty[0].name} is empty. Leave it out.`);
+  const known = files.map(f => ({ ...(recorder && NEEDED.test(f.name) ? { kind: 'recorder' } : recognise(f)), name: f.name, file: f }));
   const unknown = known.find(k => k.kind === 'unknown');
   if (unknown) throw Error(`${unknown.name} was not recognised. It must be a network capture or a text log with a time in every line. Of voyage data recorders only the FURUNO export can be read, as a whole folder with the file Track.txt. Export others as text with the software of the manufacturer.`);
-  const kinds = new Set(known.map(k => k.kind));
-  if (kinds.size > 1) throw Error('Choose captures or logs, not both at once.');
-  const [kind] = kinds;
-  if (kind === 'prepared') {
-    parts = files.map(f => ({ name: f.name, files: [f] })).sort((a, b) => (a.name < b.name ? -1 : 1));
-    return { parts: parts.map(p => p.name) };
-  }
-  if (kind === 'logger' && !options.labels) return { ask: known.map(({ name, label }) => ({ name, label })), zone: known.some(k => k.zone) };
+  const captures = known.filter(k => k.kind === 'capture').map(k => k.file), logs = known.filter(k => k.kind !== 'capture'), kinds = new Set(logs.map(k => k.kind));
+  if (kinds.size > 1) throw Error('Choose prepared logs or logger files, not both at once.');
+  if (kinds.has('logger') && !options.labels) return { ask: logs.map(({ name, label }) => ({ name, label })), zone: logs.some(k => k.zone) };
 
-  // The tools read and write files, so give them folders in memory.
-  const buffers = files.map((f, i) => {
-    const folder = kind === 'capture' ? `/in/${i}` : `/in/${options.labels[i]}`, path = `${folder}/${f.name}`;
-    writeFileSync(path, f.bytes, { flag: 'wx' });
-    return path;
-  });
-  if (kind === 'capture') {
-    // Captures can hold navigation messages, control messages or both. Each gets its own report.
-    const data = inspectNetwork(buffers), control = data.messages || Object.keys(data.others).length;
-    try { source = importCaptures({ output: '/out', files: buffers, text: true, join: Boolean(options.join) }); }
-    catch (error) { if (!control || !/^No packet with a sentence/.test(error.message)) throw error; }
-    parts = [...(source?.parts ?? []).map(p => ({ name: p.name, prepared: true })), ...(control ? [{ name: 'Network commands', network: buffers, data }] : [])];
-    return { parts: parts.map(p => p.name), join: Boolean(source) && !options.join && source.interfaces.filter(i => i.kept).length > 1 };
+  const own = readLogs([...kinds][0], logs.map(k => k.file), options), { found, network, join } = readCaptures(captures, options, logs.length > 0);
+  parts = [...own, ...found, ...network];
+  if (!captures.length) return { parts: parts.map(p => p.name) };
+  return { parts: parts.map(p => p.name), join, ...(logs.length && network.length ? { open: parts.length - 1 } : {}) };
+}
+// The tools read and write files, so give them folders in memory.
+const store = (path, f) => { writeFileSync(path, f.bytes, { flag: 'wx' }); return path; };
+function readLogs(kind, files, options) {
+  if (!kind) return [];
+  if (kind === 'prepared') return files.map(f => ({ name: f.name, files: [f] })).sort((a, b) => (a.name < b.name ? -1 : 1));
+  let source;
+  if (kind === 'recorder') {
+    if (new Set(files.map(f => f.name)).size < files.length) throw Error('Choose the folder of one recording only.');
+    const paths = files.map(f => store('/in/logs/' + f.name, f));
+    source = importVdr({ output: '/out/logs', folder: '/in/logs' });
+    paths.forEach(remove);
+  } else {
+    const paths = files.map((f, i) => store(`/in/logs/${options.labels[i]}/${f.name}`, f));
+    source = importLogs({ output: '/out/logs', zone: options.zone ?? null, sources: [...new Set(options.labels)].map(label => ({ label, path: '/in/logs/' + label })) });
+    paths.forEach(remove);
   }
-  source = importLogs({ output: '/out', zone: options.zone ?? null, sources: [...new Set(options.labels)].map(label => ({ label, path: '/in/' + label })) });
-  buffers.forEach(remove);
-  parts = source.blocks.map(p => ({ name: p.name, prepared: true }));
-  return { parts: parts.map(p => p.name) };
+  return source.blocks.map(p => ({ name: p.name, prepared: '/out/logs/', source }));
+}
+// Captures can hold navigation messages, control messages or both. Each gets its own report.
+function readCaptures(files, options, mixed) {
+  if (!files.length) return { found: [], network: [], join: false };
+  const buffers = files.map((f, i) => store(`/in/${i}/${f.name}`, f)), data = inspectNetwork(buffers), control = data.messages || Object.keys(data.others).length;
+  let source = null;
+  try { source = importCaptures({ output: '/out/captures', files: buffers, text: true, join: Boolean(options.join) }); }
+  catch (error) { if (!control && !mixed || !/^No packet with a sentence/.test(error.message)) throw error; }
+  if (!source && !control) throw Error('No navigation or control message was found in the captures. Leave them out to see the report of the logs.');
+  return { found: (source?.parts ?? []).map(p => ({ name: p.name, prepared: '/out/captures/', source, capture: true })), network: control ? [{ name: 'Network commands', network: buffers, data }] : [],
+    join: Boolean(source) && !options.join && source.interfaces.filter(i => i.kept).length > 1 };
 }
 
 // Second step. The data of one report, with places in the files that were chosen.
 async function report(index, moment = null) {
-  const part = parts[index], options = { at: moment ? readMoment(moment) : null };
+  const part = parts[index], { source } = part, options = { at: moment ? readMoment(moment) : null };
   if (!part.prepared) return inspect(part.files, options);
-  const data = await inspect([{ name: part.name, bytes: new Uint8Array(readFileSync('/out/' + part.name)) }], options);
-  const rows = readFileSync('/out/' + part.name.replace(/\.log$/, '.index.tsv')).toString('latin1').split('\n');
+  const data = await inspect([{ name: part.name, bytes: new Uint8Array(readFileSync(part.prepared + part.name)) }], options);
+  const rows = readFileSync(part.prepared + part.name.replace(/\.log$/, '.index.tsv')).toString('latin1').split('\n');
   const packets = source.parts !== undefined;
   const place = ref => {
     if (!ref) return ref;
@@ -204,21 +217,26 @@ async function report(index, moment = null) {
   const others = new Map();
   for (const f of originals) for (const [h, n] of Object.entries(f.otherSentences ?? {})) others.set(h, (others.get(h) ?? 0) + n);
   data.others = [...others].sort((a, b) => b[1] - a[1]);
-  const own = parts.filter(p => !p.network).length;
-  data.notes = [...(own > 1 ? [`This report covers part ${index + 1} of ${own}. The remarks below cover the whole recording.`] : []), ...source.warnings.map(plainNote)];
+  const same = parts.filter(p => p.source === source), own = same.length;
+  data.notes = [...(own > 1 ? [`This report covers part ${same.indexOf(part) + 1} of ${own}. The remarks below cover the whole recording.`] : []), ...source.warnings.map(plainNote)];
   return data;
 }
 
-async function answer({ step, files, options, index, moment }) {
-  if (step === 'sample') return start([options?.network ? { name: 'synthetic-network.pcap', bytes: syntheticNetwork('stranger') } : syntheticAccident()]);
-  if (step === 'start') return start(files, options);
-  const part = parts[index];
-  if (part.network) {
-    const found = moment ? inspectNetwork(part.network, { at: readMoment(moment) }) : part.data;
-    return { page: renderNetwork(found), data: JSON.stringify(found, null, 1) };
+// The report of the control network. With a time of the event, the changes on the bridge at that time go on the same time line.
+async function networkReport(part, { moment, ship, clock }) {
+  const at = moment ? readMoment(moment) : null, data = at || ship ? inspectNetwork(part.network, { at, ship: ship ? readShip(ship) : null }) : part.data, given = clock ? readClock(clock) : null;
+  if (at) for (const [i, p] of parts.entries()) if (!p.network && !(data.timeline?.covered && data.timeline.clock.kind !== 'unknown')) {
+    const found = combine(data, await report(i), p.capture ? 'same' : given);
+    if (!data.timeline || found.covered) data.timeline = found;
   }
-  const data = await report(index, moment);
-  return { page: render(data), data: JSON.stringify(data, null, 1) };
+  return data;
+}
+async function answer({ step, files, options, index, moment, ship, clock }) {
+  if (step === 'sample') return options?.network ? { ...start([{ name: 'synthetic-network.pcap', bytes: syntheticNetwork('stranger') }, syntheticBridge('stranger')]), ship: SHIP } : start([syntheticAccident()]);
+  if (step === 'start') return start(files, options);
+  const part = parts[index], data = part.network ? await networkReport(part, { moment, ship, clock }) : await report(index, moment);
+  const both = part.network ? { network: true, template: shipTemplate(part.data), logs: parts.some(p => !p.network && !p.capture) } : {};
+  return { page: part.network ? renderNetwork(data) : render(data), data: JSON.stringify(data, null, 1), ...both };
 }
 if (typeof self !== 'undefined') self.onmessage = async ({ data }) => {
   try { self.postMessage({ id: data.id, result: await answer(data) }); }
@@ -771,14 +789,18 @@ Object.assign($out, { split, importLogs });
 $modules["tools/network.mjs"] = ($out, $get) => {
 const { Buffer } = $get("web/shim.mjs");
 // Read control commands (Modbus TCP), connections and silent devices from a network capture. See docs/NETWORK.md.
-// Usage: node tools/network.mjs --out=REPORT.html [--at=2026-03-14T22:16:00Z] CAPTURE...   (--json prints the data)
+// Usage: node tools/network.mjs --out=REPORT.html [--at=2026-03-14T22:16:00Z] [--ship=LIST.txt] CAPTURE...   (--json prints the data)
+// Add --log=PREPARED.log to put the changes of rudder, engine and alarms on the same time line. --list prints a list of the ship to fill in.
 const { createHash } = $get("web/shim.mjs");
-const { statSync, writeFileSync } = $get("web/shim.mjs");
+const { readFileSync, statSync, writeFileSync } = $get("web/shim.mjs");
 const { basename } = $get("web/shim.mjs");
 const { packets } = $get("tools/capture.mjs");
 const { readMoment } = $get("tools/events.mjs");
 const { renderNetwork } = $get("tools/network-page.mjs");
+const { inspect } = $get("tools/report.mjs");
 const { command, outside } = $get("tools/shared.mjs");
+const { compareShip, readShip, shipTemplate } = $get("tools/ship.mjs");
+const { combine, readClock } = $get("tools/timeline.mjs");
 
 const NETWORK = {
   before: 600, after: 300,       // seconds around the event. A short recording is divided in two halves before the event
@@ -789,6 +811,7 @@ const NETWORK = {
   faster: 5, many: 10,           // a command counts as more frequent at five times its earlier rate and at least ten times
   few: 3,                        // a place with up to three earlier values is a switch, any other value is new. A value that always changes is only marked when it leaves its earlier range by the full width
   scan: 10, minute: 60,          // ten different ports or devices tried within a minute
+  busy: 10,                      // a switch that changes more often than this around the event is a pulse and not listed one by one
   flood: 50                      // fifty new addresses within a minute, not counting the first minute of the recording
 };
 const WRITES = new Set([5, 6, 15, 16, 21, 22, 23]), ASKS = new Set([1, 2, 3, 4, 7, 11, 12, 17, 20, 24, 43]);
@@ -821,7 +844,7 @@ function dissect(b, link) {
     protocol = b[i + 6]; src = name(i + 8); dst = name(i + 24); next = i + 40; end = next + b.readUInt16BE(i + 4);
   } else return null;
   const x = { src, dst };
-  if (protocol === 17 && b.length >= next + 8) return { ...x, udp: true, sp: b.readUInt16BE(next), dp: b.readUInt16BE(next + 2) };
+  if (protocol === 17 && b.length >= next + 8) return { ...x, udp: true, sp: b.readUInt16BE(next), dp: b.readUInt16BE(next + 2), data: b.subarray(next + 8, Math.min(end, b.length)) };
   if (protocol !== 6 || b.length < next + 20) return x;
   const start = next + (b[next + 12] >> 4) * 4;
   return { ...x, tcp: true, sp: b.readUInt16BE(next), dp: b.readUInt16BE(next + 2), seq: b.readUInt32BE(next + 4), flags: b[next + 13],
@@ -868,6 +891,15 @@ function stream(emit, note) {
   };
 }
 
+// Capture time minus the time that a time server sent (NTP, RFC 5905), in seconds. Null when the message does not tell the time.
+function ntpDifference(data, ns) {
+  if (data.length < 48 || ![4, 5].includes(data[0] & 7) || data[0] >> 6 === 3 || !data[1] || data[1] > 15) return null;
+  const seconds = data.readUInt32BE(40), part = data.readUInt32BE(44);
+  if (!seconds) return null;
+  const unix = seconds - 2208988800 + (seconds < 2 ** 31 ? 2 ** 32 : 0);                 // the count starts again in 2036
+  return Number(ns - BigInt(unix) * 1000000000n) / 1e9 - part / 2 ** 32;
+}
+
 // What a request asks for. `value` is null when the message does not hold what its header promises.
 function readRequest(p) {
   const code = p[0], u16 = i => (p.length >= i + 2 ? p.readUInt16BE(i) : null), words = (i, n) => (p.length === i + 2 * n ? Array.from({ length: n }, (_, k) => p.readUInt16BE(i + 2 * k)) : null);
@@ -912,10 +944,10 @@ function silencesOf(times, end) {
   return found;
 }
 
-function inspectNetwork(paths, { at = null } = {}) {
+function inspectNetwork(paths, { at = null, ship = null } = {}) {
   const files = paths.map(path => ({ path, name: basename(path), bytes: statSync(path).size, hash: createHash('sha256'), packets: 0, unread: 0 }));
   const note = { untimed: 0, pieces: 0, cut: 0, lost: 0, unread: 0, odd: 0 };
-  const hosts = new Map(), links = new Map(), streams = new Map(), groups = new Map(), values = new Map(), devices = new Map(), macs = new Map(), alive = [], cuts = [];
+  const hosts = new Map(), links = new Map(), streams = new Map(), groups = new Map(), values = new Map(), devices = new Map(), macs = new Map(), alive = [], cuts = [], timers = new Map();
   let start = null, end = null, count = 0, messages = 0;
   const tick = (list, t) => { if (!list.length || t - list.at(-1) >= 1) list.push(t); };
 
@@ -965,6 +997,7 @@ function inspectNetwork(paths, { at = null } = {}) {
     const host = get(hosts, x.src, () => ({ first: place, seconds: [] }));
     host.last = place; tick(host.seconds, t);
     if (!x.tcp && !x.udp) continue;
+    if (x.udp && x.sp === 123) { const off = ntpDifference(x.data, p.ns); if (off !== null) get(timers, x.src, () => ({ first: place, all: [] })).all.push(off); }
     const syn = x.tcp && (x.flags & 0x12) === 2, reply = x.tcp && (x.flags & 0x12) === 0x12;
     const known = port => port === MODBUS || port in REMOTE || port in CONTROL;
     const forward = `${x.src} ${x.sp} ${x.dst} ${x.dp}`, back = `${x.dst} ${x.dp} ${x.src} ${x.sp}`;
@@ -1028,6 +1061,22 @@ function inspectNetwork(paths, { at = null } = {}) {
   }
   commands.sort((a, b) => a.start - b.start);
 
+  // Every switch that was changed around the event. Values that always change, pulses and values that were already set are left out, unless the command is new here.
+  const switches = [];
+  for (const g of all) {
+    const marked = commands.some(c => c.signs.some(s => s !== 'range') && c.client === g.client && c.server === g.server && c.unit === g.unit && c.code === g.code && c.address === g.address && c.count === g.count);
+    const near = g.runs.filter(r => inside(r.first.t) && (marked || !(r.was && r.value && r.was.join(' ') === r.text))), steady = new Set(g.runs.map(r => r.text)).size > NETWORK.few || near.length > NETWORK.busy;
+    if (steady && !marked) continue;
+    for (const r of steady ? near.slice(0, 1) : near) switches.push({ client: g.client, server: g.server, unit: g.unit, code: g.code, table: g.table, address: g.address, count: g.count, mask: g.mask, ...r.first, was: r.was, value: r.value, done: r.done, refused: r.refused, sent: r.sent });
+  }
+  switches.sort((a, b) => a.t - b.t);
+  const places = [...new Map(all.filter(g => g.address !== null && g.table !== 'device' && g.table !== 'file').flatMap(g => Array.from({ length: Math.min(g.count ?? 1, 64) }, (_, k) => [`${g.server} ${g.table} ${g.address + k}`, { server: g.server, table: g.table, address: g.address + k }]))).values()]
+    .sort((a, b) => (a.server < b.server ? -1 : a.server > b.server ? 1 : a.table < b.table ? -1 : a.table > b.table ? 1 : a.address - b.address));
+  const clocks = [...timers].map(([address, x]) => { const s = [...x.all].sort((a, b) => a - b); return { address, count: s.length, offset: s[s.length >> 1], low: s[0], high: s.at(-1), first: x.first }; }).sort((a, b) => b.count - a.count);
+  const sent = new Map(senders.map(s => [s.address, all.filter(g => g.client === s.address).flatMap(g => g.times).sort((a, b) => a - b)]));
+  const listed = ship && { sha256: ship.sha256, computers: [...ship.computers].map(([address, x]) => ({ address, ...x })), devices: [...ship.devices].map(([address, x]) => ({ address, ...x })), places: [...ship.places].map(([key, name]) => ({ key, name })), works: ship.works,
+    senders: compareShip(ship, sent, from, to) };
+
   // Devices that stopped, together or alone. A pause of the whole capture is listed once.
   const pauses = silencesOf(alive, end.t), paused = s => pauses.some(p => Math.abs(p.from - s.from) <= NETWORK.together), single = [];
   for (const [address, d] of devices) for (const s of silencesOf(d.answers, end.t)) if (!paused(s)) single.push({ address, ...s, asked: d.asked.filter(t => t > s.from && t < (s.to ?? Infinity)).length });
@@ -1069,22 +1118,28 @@ function inspectNetwork(paths, { at = null } = {}) {
   const reading = !messages ? 'no-control' : clock === null ? 'no-moment' : last.some(c => c.signs.some(s => s !== 'range')) ? 'new' : odd ? 'odd' : !last.length ? 'none' : !judged ? 'too-short' : 'usual';
   return { format: 'SECURITE-NETWORK/1', rules: NETWORK, files: files.map(f => ({ name: f.name, bytes: f.bytes, sha256: f.hash.digest('hex'), packets: f.packets, unread: f.unread })),
     start, end, packets: count, messages, moment: clock === null ? null : { at: String(at), t: clock, from, to, history }, reading,
-    senders, commands, devices: [...devices].map(([address, d]) => ({ address, units: [...d.units].sort((a, b) => a - b) })), pauses, silences, remote, scans, contacts, floods, cuts, doubles, others, notes: note };
+    ship: listed, clocks, senders, commands, switches, places, devices: [...devices].map(([address, d]) => ({ address, units: [...d.units].sort((a, b) => a - b) })), pauses, silences, remote, scans, contacts, floods, cuts, doubles, others, notes: note };
 }
 
-command('', { out: true, json: false, at: true }, (paths, { out, json, at }) => {
-  if (!paths.length || !out === !json) throw Error('Usage: node tools/network.mjs --out=REPORT.html [--at=2026-03-14T22:16:00Z] CAPTURE...');
-  const target = json ? null : outside(out), data = inspectNetwork(paths, { at: at ? readMoment(at) : null });
-  if (json) return console.log(JSON.stringify(data, null, 1));
-  writeFileSync(target, renderNetwork(data), { flag: 'wx' });
-  console.log('Written: ' + target);
+command('', { out: true, json: false, list: false, at: true, ship: true, log: true, clock: true }, (paths, { out, json, list, at, ship, log, clock }) => {
+  if (!paths.length || [out, json, list].filter(Boolean).length !== 1) throw Error('Usage: node tools/network.mjs --out=REPORT.html [--at=2026-03-14T22:16:00Z] [--ship=LIST.txt] [--log=PREPARED.log] CAPTURE...');
+  if (clock && !log) throw Error('--clock belongs to --log.');
+  const target = json || list ? null : outside(out), shift = clock ? readClock(clock) : null, data = inspectNetwork(paths, { at: at ? readMoment(at) : null, ship: ship ? readShip(readFileSync(ship, 'utf8')) : null });
+  const done = () => {
+    if (json || list) return process.stdout.write(list ? shipTemplate(data) : JSON.stringify(data, null, 1) + '\n');
+    writeFileSync(target, renderNetwork(data), { flag: 'wx' });
+    console.log('Written: ' + target);
+  };
+  if (!log) return done();
+  inspect([{ name: basename(log), bytes: readFileSync(log) }]).then(other => { if (!other.series.length) throw Error(`${basename(log)} holds no message that can be read. Prepare the log first, see docs/IMPORT.md.`); data.timeline = combine(data, other, shift); done(); }).catch(error => { console.error(error.message); process.exitCode = 1; });
 });
 
-Object.assign($out, { NETWORK, readRequest, inspectNetwork });
+Object.assign($out, { NETWORK, ntpDifference, readRequest, inspectNetwork });
 };
 $modules["tools/network-page.mjs"] = ($out, $get) => {
 // Turn the data of network.mjs into one page. It says what the network carried, not whether someone attacked.
 const { STYLE, escape } = $get("tools/report-page.mjs");
+const { signsOf } = $get("tools/timeline.mjs");
 
 const CODES = { 5: 'switch an output', 6: 'set a register', 15: 'switch outputs', 16: 'set registers', 21: 'write a file record', 22: 'change bits of a register', 23: 'read and set registers', 90: 'maker-specific command 90, used by some makers for programs and stop' };
 const SIGNS = { sender: 'sender gave no command before', target: 'first command to this place', value: 'value not sent before', rate: 'far more often than before', range: 'outside its earlier range' };
@@ -1094,6 +1149,14 @@ const LIMITS = ['It does not say whether the cause was an attack or a fault. A t
   'Of control messages only Modbus TCP is read. Encrypted traffic is counted as a connection and not opened.',
   'What a register does is known to the yard and the maker of the device. The numbers here are the addresses inside the message, which start at 0. Many lists start at 1.',
   'An address names a place in the network. It does not prove which computer or person sent the message.'];
+const FITS = ['Someone on the network', 'A fault or loss of power', 'The crew or work on board'];
+const FACTS = {
+  unlisted: x => `${x.who} gave commands and may not do so according to the list of the ship. No work is noted for this time`, 'noted-work': x => `${x.who} gave commands and may not do so according to the list, but work is noted for this time`,
+  'new-command': x => `${x.who} gave a command that is new in this recording`, 'command-before-change': x => `A command was seen shortly before this change: ${x.what}, ${x.time}`,
+  'order-before-change': x => `An order was recorded shortly before this change: ${x.what}, ${x.time}`, 'change-alone': x => `Neither an order nor a command was recorded before this change: ${x.what}, ${x.time}`,
+  alarm: x => `An alarm was recorded before the event: ${x.what}, ${x.time}`, silent: x => `${x.who} stopped answering at ${x.time}`, 'silent-together': x => `Several devices stopped answering together at ${x.time}: ${x.who}`,
+  flood: x => `Many new addresses appeared from ${x.time}`, scan: x => `${x.who} tried many devices or ports`, double: x => `Two network cards claimed the address ${x.who}`, cut: x => `A connection to a control device was cut at ${x.time}`
+};
 const NEXT = {
   new: ['Ask the maker of the device or the yard what the listed registers do.', 'Find out which computer had the listed address at that time, and who used it. Ask about service work and remote support.', 'Keep that computer, the control device and its memory as they are. Let a specialist copy them before anyone updates or restarts them.'],
   usual: ['Compare the time of the stop with the alarm list and the log of the power management.', 'Let the maker check the device and its supply. Keep it as it is until then.', 'If doubt remains, let a specialist check the computer that gives the usual commands. An intruder there would not show here.'],
@@ -1113,6 +1176,9 @@ function renderNetwork(d) {
   const some = (list, n, row) => [...list.slice(0, n).map(row)], more = (list, n) => (list.length > n ? `<p class="small">${number(list.length - n)} more in the data (--json).</p>` : '');
   const list = a => { const u = [...new Set(a)]; return escape(u.slice(0, 5).join(', ')) + (u.length > 5 ? ` and ${u.length - 5} more` : ''); };
 
+  const names = new Map([...(d.ship?.devices ?? []), ...(d.ship?.computers ?? [])].map(x => [x.address, x.name])), called = a => (names.has(a) ? `${escape(names.get(a))} (${escape(a)})` : escape(a)), meanings = new Map((d.ship?.places ?? []).map(p => [p.key, p.name]));
+  const meaning = c => (c.table === 'coil' || c.table === 'register') && c.address !== null ? Array.from({ length: Math.min(c.count ?? 1, 64) }, (_, k) => meanings.get(`${c.server} ${c.table} ${c.address + k}`)).filter(Boolean).slice(0, 3).map(escape).join(', ') : '';
+
   const states = (v, table) => v.map(x => (x === null ? '?' : table === 'coil' ? (x ? 'on' : 'off') : x)).slice(0, 8).join(' ') + (v.length > 8 ? ' …' : '');
   const where = c => `${c.unit > 0 && c.unit < 255 ? `unit ${c.unit}, ` : ''}${c.table === 'device' ? 'the device itself' : c.table === 'file' ? 'file record' : `${c.table === 'coil' ? 'output' : 'register'} ${c.address}${c.count > 1 ? ` to ${c.address + c.count - 1}` : ''}`}`;
   const what = c => (c.code === 8 ? (c.address === 1 ? 'restart the connection of the device' : 'make the device listen only') : CODES[c.code] ?? `maker-specific command ${c.code}`);
@@ -1123,7 +1189,7 @@ function renderNetwork(d) {
     return (was ? `${states(was, c.table)} → ` : '') + shown.join(' → ') + (c.kinds > 4 ? ` … ${number(c.kinds)} values in a row` : '');
   };
   const answered = c => (c.refused ? `${number(c.refused)} refused` : c.done >= c.sent ? 'accepted' : c.done ? `${number(c.done)} of ${number(c.sent)} accepted` : 'no answer');
-  const row = c => [time(c.start, true) + (c.times > 1 ? `<br><span class="small">until ${time(c.stop)}, ${number(c.times)} times</span>` : ''), `${escape(c.client)} →<br>${escape(c.server)}`, `${what(c)}<br><span class="small">${where(c)}</span>`, value(c), answered(c), c.signs.map(s => SIGNS[s]).join(', '), c.first ? place(c.first) : ''];
+  const row = c => [time(c.start, true) + (c.times > 1 ? `<br><span class="small">until ${time(c.stop)}, ${number(c.times)} times</span>` : ''), `${called(c.client)} →<br>${called(c.server)}`, `${what(c)}<br><span class="small">${where(c)}</span>${meaning(c) ? `<br>${meaning(c)}` : ''}`, value(c), answered(c), c.signs.map(s => SIGNS[s]).join(', '), c.first ? place(c.first) : ''];
   const widths = [15, 17, 20, 12, 8, 18, 10], heads = ['Time', 'From → to', 'Command', 'Value', 'Answer', 'New here', 'Place'];
 
   const before = m ? d.commands.filter(c => c.start <= m.t) : [], after = m ? d.commands.filter(c => c.start > m.t) : [], isNew = c => c.signs.some(s => s !== 'range'), odd = before.filter(isNew), plain = before.filter(c => !isNew(c)), away = plain.filter(c => c.signs.length);
@@ -1141,6 +1207,20 @@ function renderNetwork(d) {
     glance.push(`<b>In ${span} commands were seen that had not been given earlier in the recording:</b> ${plural(odd.length, 'kind')}, to ${list(odd.map(c => c.server))}. The last began ${long(m.t - Math.max(...odd.map(c => c.start)))} before the event.`);
     glance.push(fresh.length ? `${list(fresh.map(s => s.address))} gave ${fresh.length === 1 ? 'its' : 'their'} first command in this time.${fresh.some(s => s.arrived) ? ` ${list(fresh.filter(s => s.arrived).map(s => s.address))} had not appeared in the recording before.` : ''}` : 'They came from a computer that had also given commands before.');
   }
+  // The list of the ship. It counts also when the recording is too short for a comparison.
+  if (d.ship) {
+    const when = m ? `from ${time(m.from)} to ${time(m.to)}` : 'in the recording', open = d.ship.senders.filter(s => ['unlisted', 'reads-only'].includes(s.status));
+    for (const s of open.slice(0, 3)) glance.push(`<b>${called(s.address)} gave ${plural(s.commands, 'command')} ${when} and is ${s.status === 'unlisted' ? 'not on the list of the ship' : 'on the list of the ship as a computer that gives no commands'}.</b> ${s.outsideWork ? `No work is noted for ${s.outsideWork === s.commands ? 'this time' : `${number(s.outsideWork)} of them`}.` : `Work is noted for this time: ${escape(s.works.join(', '))}.`}`);
+    if (!open.length && d.ship.senders.length && d.ship.computers.length) glance.push(`All commands ${when} came from computers that may give commands according to the list of the ship.`);
+    if (!d.ship.computers.length) glance.push('The list of the ship names no computers, so the senders were not compared with it.');
+  }
+  const line = d.timeline, sinceText = x => (x.close ? 'at about the same time' : `${number(Math.round(x.seconds))} s before`);
+  const place2 = s => meaning(s) || `${where(s)} of ${called(s.server)}`, value2 = s => (s.value ? `${s.was ? `${states(s.was, s.table)} → ` : ''}${states(s.value, s.table)}` : 'unreadable');
+  const beforeIt = r => [r.command.found ? `command to ${place2(r.command.switch)}, ${value2(r.command.switch)}, by ${called(r.command.switch.client)}, ${sinceText(r.command)}` : r.command.found === false ? 'no command on the network' : r.command.why === 'clock' ? 'commands not compared, the clocks differ by an unknown time' : 'the capture does not cover this time',
+    r.order.found ? `${escape(r.order.what.toLowerCase())}, ${number(Math.round(r.order.seconds))} s before` : r.order.found === false ? 'no order recorded' : 'orders are not in the log'];
+  if (line && !line.covered) glance.push('The navigation log does not cover this time.');
+  if (line?.clock.kind === 'unknown') glance.push('The clocks of the capture and the navigation log could not be compared. The order between the two recordings is not known.');
+  if (line) for (const r of line.rows.filter(r => r.command && (!m || Math.abs(r.t - m.t) <= m.t - m.from)).sort((a, b) => (m ? Math.abs(a.t - m.t) - Math.abs(b.t - m.t) : a.t - b.t)).slice(0, 2)) glance.push(`${escape(r.what)} changed from ${time(r.t)}: ${escape(r.text)}. In the ${line.rules.answer} s before: ${beforeIt(r).join('; ')}.`);
   for (const f of floods.slice(0, 2)) glance.push(`${number(f.count)} new addresses appeared from ${time(f.first.t)} to ${time(f.last.t)}. A tool that floods a network with false addresses can do that, and so can a network that is joined to another one.`);
   const unknown = fresh2.filter(c => !d.senders.some(s => s.address === c.client && s.devices.includes(c.server))), later = m ? d.senders.filter(s => s.fresh && s.first.t > m.t && s.first.t <= m.to) : [];
   if (unknown.length) glance.push(`${list(unknown.map(c => c.client))} spoke to ${list(unknown.map(c => c.server))} for the first time in the recording, from ${time(unknown[0].first.t)}. No command was seen between them.`);
@@ -1160,6 +1240,18 @@ function renderNetwork(d) {
   if (remote.length) glance.push(`Remote access was used${m ? ' around the event' : ''}: ${escape([...new Set(remote.map(r => r.name))].join(', '))}.`);
 
   const parts = [];
+  if (line?.covered) {
+    const net = [...d.switches.map(s => ({ t: s.t, where: 'Network', what: `Command to ${place2(s)}: ${value2(s)}${s.refused ? ', refused' : s.done ? '' : ', no answer'}<br><span class="small">by ${called(s.client)}</span>`, before: '', place: place(s) })),
+      ...near.map(s => ({ t: s.from, where: 'Network', what: `${list(s.devices.map(x => x.address))} stopped answering`, before: '', place: '' })), ...floods.map(f => ({ t: f.first.t, where: 'Network', what: `${number(f.count)} new addresses`, before: '', place: place(f.first) })),
+      ...cuts.map(c => ({ t: c.t, where: 'Network', what: `Connection from ${called(c.client)} to ${called(c.server)} cut`, before: '', place: place(c) }))];
+    const rows = [...net, ...line.rows.map(r => ({ t: r.t, where: 'Ship', what: `${escape(r.what)}: ${escape(r.text)}`, before: r.command ? beforeIt(r).join('<br>') : '', place: `log ${r.place}` }))].sort((a, b) => a.t - b.t);
+    const how = { same: 'One computer recorded both, so the times are used as they are.', given: `The capture was taken as ${line.clock.shift} s ahead of the log, as entered. The order is uncertain by about ${line.clock.doubt} s.`, utc: `Both clocks were compared with UTC, the capture through the time server ${escape(line.clock.server ?? '')} and the log through its position messages. The log was moved by ${line.clock.shift.toFixed(1)} s. The order is uncertain by about ${line.clock.doubt} s.`,
+      unknown: `The clocks could not be compared (${line.clock.missing?.map(x => (x === 'capture' ? 'the capture holds no usable time server' : 'the log holds no steady UTC')).join(', ')}). Each line has the time of its own recording.` }[line.clock.kind];
+    parts.push(`<h2>On one time line</h2><p class="note">${how} One thing after the other is not cause and effect.</p>`, rows.length ? table(['Time', 'Recording', 'What', `In the ${line.rules.answer} s before`, 'Place'], some(rows, 60, r => [time(r.t, true), r.where, r.what, r.before, `<span class="small">${r.place}</span>`]), [], [12, 9, 37, 28, 14]) : '<p>No change was found.</p>', more(rows, 60));
+  }
+  const signs = d.ship || line || m ? signsOf(d) : [];
+  if (signs.length) parts.push('<h2>What each sign fits</h2><p class="note">● fits directly. ○ fits only together with something that these recordings do not show, such as a command that did not pass this place or work by hand. A mark does not mean that it happened. The marks are not counted or weighed, and a missing sign proves nothing.</p>',
+    table(['Sign', ...FITS], some(signs, 25, s => [FACTS[s.sign]({ who: s.who && list(s.who), what: s.what && escape(s.what), time: s.t && time(s.t) }), ...s.fits.map(f => ['', '○', '●'][f])]), [], [52, 16, 16, 16]), more(signs, 25));
   if (m && d.messages) {
     parts.push(`<h2>Commands before ${time(m.t)}</h2><p class="note">From ${time(m.from)}. ${m.history >= d.rules.known ? `“New here” compares them with the ${long(m.history)} of recording before.` : ''} The order in time does not show that one thing caused the other.</p>`);
     parts.push(before.length ? '' : '<p>None.</p>');
@@ -1167,7 +1259,7 @@ function renderNetwork(d) {
     if (plain.length) parts.push(`<p class="note">${odd.length ? 'Also given earlier in the recording:' : ''}</p>`, table(heads, some(plain, 12, row), [], widths), more(plain, 12));
     if (after.length) parts.push(`<h2>First seen after ${time(m.t)}</h2>`, table(heads, some(after, 10, row), [], widths), more(after, 10));
   }
-  if (d.senders.length) parts.push('<h2>Who gave commands in the whole recording</h2>', table(['Computer', 'First seen', 'First command', 'Commands', ...(m ? ['Before the event'] : []), 'To'], some(d.senders, 15, s => [escape(s.address), time(s.seen.t), `${time(s.first.t)} <span class="small">${place(s.first)}</span>`, number(s.commands), ...(m ? [number(s.before)] : []), list(s.devices)]), m ? [3, 4] : [3]), more(d.senders, 15));
+  if (d.senders.length) parts.push('<h2>Who gave commands in the whole recording</h2>', table(['Computer', 'First seen', 'First command', 'Commands', ...(m ? ['Before the event'] : []), 'To'], some(d.senders, 15, s => [called(s.address), time(s.seen.t), `${time(s.first.t)} <span class="small">${place(s.first)}</span>`, number(s.commands), ...(m ? [number(s.before)] : []), list(s.devices)]), m ? [3, 4] : [3]), more(d.senders, 15));
   if (near.length) parts.push('<h2>Devices that stopped</h2><p class="note">A device is listed after 10 s without a message, or after five of its usual intervals.</p>', table(['From', 'To', 'Devices', 'Questions without an answer'], some(near, 15, s => { const ends = s.devices.map(x => x.to); return [time(s.from), ends.includes(null) ? 'not again' : time(Math.max(...ends)), list(s.devices.map(x => x.address)), s.devices.every(x => x.asked === null) ? '' : number(s.devices.reduce((n, x) => n + (x.asked ?? 0), 0))]; }), [3]), more(near, 15));
   if (remote.length || scans.length || d.doubles.length || floods.length || cuts.length || fresh2.length) {
     parts.push('<h2>Connections to look at</h2><p class="note">All of these also have harmless reasons, such as remote support or an inventory of the network.</p>');
@@ -1186,10 +1278,10 @@ function renderNetwork(d) {
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${TITLE}</title><style>${STYLE}</style></head><body>
 <h1>${TITLE}</h1>
-${d.files.slice(0, 3).map((f, i) => `<p class="small">Recording${d.files.length > 1 ? ' ' + (i + 1) : ''}: <b>${escape(f.name)}</b>, ${number(f.bytes)} B, ${number(f.packets)} packets<br><span class="hash">SHA-256 ${f.sha256}</span></p>`).join('')}${more(d.files, 3)}
+${d.files.slice(0, 3).map((f, i) => `<p class="small">Recording${d.files.length > 1 ? ' ' + (i + 1) : ''}: <b>${escape(f.name)}</b>, ${number(f.bytes)} B, ${number(f.packets)} packets<br><span class="hash">SHA-256 ${f.sha256}</span></p>`).join('')}${more(d.files, 3)}${line ? line.files.slice(0, 3).map((f, i) => `<p class="small">Navigation log${line.files.length > 1 ? ' ' + (i + 1) : ''}: <b>${escape(f.name)}</b><br><span class="hash">SHA-256 ${f.sha256}</span></p>`).join('') + more(line.files, 3) : ''}${d.ship ? `<p class="small">List of the ship<br><span class="hash">SHA-256 ${d.ship.sha256}</span></p>` : ''}
 <div class="glance"><h2>At a glance</h2><ul>${glance.map(x => `<li>${x.replace(/^one /, 'One ')}</li>`).join('')}</ul></div>
 ${parts.join('\n')}
-<h2>What this page does not say</h2><ul class="limits">${LIMITS.map(x => `<li>${x}</li>`).join('')}</ul>
+<h2>What this page does not say</h2><ul class="limits">${[...LIMITS, ...(d.ship ? ['The list of the ship was used as given. This page does not check whether it is right or was changed after the event.'] : [])].map(x => `<li>${x}</li>`).join('')}</ul>
 <p class="small">SECURITE Forensics, research software. Keep the original recording unchanged. The digest identifies the file that was read.</p>
 </body></html>
 `;
@@ -1610,6 +1702,182 @@ function readMoment(text) {
 
 Object.assign($out, { CHANGES, readMessage, movements, readLog, findChanges, stateAt, readMoment });
 };
+$modules["tools/ship.mjs"] = ($out, $get) => {
+const { Buffer } = $get("web/shim.mjs");
+// Read the list of a ship: which computers may give commands, what the registers do and when work was done. See docs/NETWORK.md#the-list-of-the-ship.
+const { createHash } = $get("web/shim.mjs");
+const { readMoment } = $get("tools/events.mjs");
+
+const ADDRESS = /^(\d{1,3}(\.\d{1,3}){3}|[0-9a-f]{1,4}(:[0-9a-f]{1,4}){7})$/;
+const HELP = {
+  computer: 'computer, ADDRESS, commands or reads, NAME', device: 'device, ADDRESS, NAME', register: 'register, DEVICE ADDRESS, NUMBER, MEANING',
+  output: 'output, DEVICE ADDRESS, NUMBER, MEANING', work: 'work, BEGIN, END, ADDRESS or any, WHAT WAS DONE'
+};
+const FIELDS = { computer: 4, device: 3, register: 4, output: 4, work: 5 };
+
+// Fields of one line. A field in quotes may hold the separator, as spreadsheets write it.
+const divide = (line, mark) => {
+  const out = [];
+  for (let rest = line; rest !== null;) {
+    const quoted = /^\s*"((?:[^"]|"")*)"\s*(?=[,;]|$)/.exec(rest), end = quoted ? quoted[0].length : rest.indexOf(mark) < 0 ? rest.length : rest.indexOf(mark);
+    out.push((quoted ? quoted[1].replaceAll('""', '"') : rest.slice(0, end)).trim());
+    rest = end < rest.length ? rest.slice(end + 1) : null;
+  }
+  return out;
+};
+
+// One entry in each line. The last field may contain commas. Lines that start with # are remarks.
+function readShip(text) {
+  if (/^(PK\x03\x04|\xd0\xcf|\ufffd\ufffd\x11)/.test(text)) throw Error('The list of the ship is a spreadsheet or document. Save it as text or CSV first.');
+  const ship = { sha256: createHash('sha256').update(Buffer.from(text)).digest('hex'), computers: new Map(), devices: new Map(), places: new Map(), works: [] };
+  for (const [i, raw] of text.replace(/^\uFEFF/, '').split(/\r?\n/).entries()) {
+    const line = raw.replace(/[;,\s]+$/, '').trim();
+    if (!line || /^"?#/.test(line)) continue;
+    const fail = why => { throw Error(`Line ${i + 1} of the list of the ship: ${why}`); };
+    const mark = /^[^,;]*;/.test(line) ? ';' : ',', all = divide(line, mark), kind = all[0].toLowerCase();
+    if (!Object.hasOwn(FIELDS, kind)) fail(`it must start with ${Object.keys(FIELDS).join(', ')}.`);
+    const n = FIELDS[kind], f = [...all.slice(1, n - 1), all.slice(n - 1).join(mark + ' ')], name = f.at(-1);
+    if (all.length < n || f.some(x => !x)) fail(`write it as “${HELP[kind]}”.`);
+    const address = a => { a = a.toLowerCase(); if (!ADDRESS.test(a) || a.includes('.') && a.split('.').some(x => +x > 255)) fail(`“${a}” is not an address as the report prints it.`); return a; };
+    const once = (map, key, value) => { if (map.has(key)) fail('this entry is there twice.'); map.set(key, value); };
+    if (kind === 'computer') {
+      if (!/^(commands|reads)$/i.test(f[1])) fail('write “commands” if this computer may give commands, or “reads” if it only asks for values.');
+      once(ship.computers, address(f[0]), { name, commands: f[1].toLowerCase() === 'commands' });
+    } else if (kind === 'device') once(ship.devices, address(f[0]), { name });
+    else if (kind === 'work') {
+      const [from, to] = [0, 1].map(k => { try { return Number(readMoment(f[k].replace(/ (?=(Z|[+-]\d\d:\d\d)$)/, ''))) / 1e9; } catch (e) { return fail(e.message); } });
+      if (to < from) fail('the work ends before it begins.');
+      ship.works.push({ from, to, address: /^any$/i.test(f[2]) ? null : address(f[2]), what: name });
+    } else {
+      if (!/^\d{1,5}$/.test(f[1]) || +f[1] > 65535) fail('the number of a register is 0 to 65535.');
+      once(ship.places, `${address(f[0])} ${kind === 'output' ? 'coil' : 'register'} ${+f[1]}`, name);
+    }
+  }
+  if (!ship.computers.size && !ship.devices.size && !ship.places.size && !ship.works.length) throw Error('The list of the ship is empty.');
+  return ship;
+}
+
+// Compare everyone who gave a command with the list. `sent` holds the seconds of the commands by sender.
+function compareShip(ship, sent, from, to) {
+  return [...sent].map(([address, times]) => {
+    const entry = ship.computers.get(address), near = times.filter(t => t >= from && t <= to), works = ship.works.filter(w => (w.address === null || w.address === address) && near.some(t => t >= w.from && t <= w.to));
+    const open = near.filter(t => !works.some(w => t >= w.from && t <= w.to));
+    return { address, name: entry?.name ?? ship.devices.get(address)?.name ?? null, status: !ship.computers.size ? 'no-list' : !entry ? 'unlisted' : entry.commands ? 'allowed' : 'reads-only', commands: near.length, first: near[0] ?? null, works: works.map(w => w.what), outsideWork: open.length };
+  }).filter(x => x.commands);
+}
+
+// A list to fill in, with the addresses and places that the capture holds.
+function shipTemplate(d) {
+  const givers = new Set(d.senders.map(s => s.address)), devices = d.devices.map(x => x.address), computers = [...new Set([...givers, ...d.contacts.map(c => c.client)])];
+  const places = [...new Set(d.places.map(p => `${p.table === 'coil' ? 'output' : 'register'}, ${p.server}, ${p.address}`))];
+  return `# List of the ship. Fill it in from the drawings and records of the ship, not from the capture.
+# The addresses below were found in the capture. That does not mean that they belong there. Remove a computer that nobody knows.
+# Replace every “?”. Lines that start with # are not read.
+
+# Computers. Write “commands” if the computer may give commands, or “reads” if it only asks for values.
+${computers.map(a => `# computer, ${a}, ?, ?`).join('\n')}
+
+# Control devices
+${devices.map(a => `# device, ${a}, ?`).join('\n')}
+
+# What the registers and outputs do. The list of the yard or the maker tells it. The numbers start at 0, many lists start at 1.
+${places.slice(0, 200).map(p => `# ${p}, ?`).join('\n')}
+
+# Work on the control system, with the offset of the clock. Write “any” instead of an address if the computer is not known.
+# work, 2026-03-14 09:00+03:00, 2026-03-14 12:30+03:00, any, Service visit of the maker
+`;
+}
+
+Object.assign($out, { readShip, compareShip, shipTemplate });
+};
+$modules["tools/timeline.mjs"] = ($out, $get) => {
+// Put the changes from a navigation log on the time line of a network capture, and list what each sign fits. See docs/NETWORK.md#one-time-line.
+const { describe } = $get("tools/report-page.mjs");
+
+const TIMELINE = {
+  answer: 30,        // seconds before a change in which an order or a command is looked for
+  step: 2.5,         // seconds, messages of navigation devices come once in one or two seconds
+  clock: 2,          // seconds of doubt when both clocks were compared with UTC
+  given: 1,          // seconds of doubt when the person gave the difference
+  servers: 3, steady: 1 // a time server counts from three answers whose differences stay within one second
+};
+const ORDERS = { rudder: ['rudder-order'], rpm: ['telegraph-order', 'sub-order', 'lever'], pitch: ['telegraph-order', 'sub-order', 'lever'], thruster: ['thruster-order'] };
+
+// `same`, or the seconds that the capture is ahead of the navigation log.
+function readClock(text) {
+  if (text === 'same') return 'same';
+  if (!/^[+-]?\d{1,9}(\.\d+)?$/.test(text)) throw Error('Write --clock=same if one computer recorded both, or the seconds that the capture is ahead of the log, such as --clock=+1.5.');
+  return Number(text);
+}
+
+// Capture time minus log time in seconds, and how sure that is.
+function compareClocks(d, nav, given) {
+  if (given === 'same') return { kind: 'same', shift: 0, doubt: 0 };
+  if (typeof given === 'number') return { kind: 'given', shift: given, doubt: TIMELINE.given };
+  const good = d.clocks.filter(c => c.count >= TIMELINE.servers && c.high - c.low <= TIMELINE.steady), missing = [];
+  if (!good.length || Math.max(...good.map(c => c.offset)) - Math.min(...good.map(c => c.offset)) > TIMELINE.steady) missing.push('capture');
+  if (nav.time.reading === 'none' || nav.time.reading === 'mixed' || nav.time.varies) missing.push('log');
+  return missing.length ? { kind: 'unknown', shift: 0, doubt: null, missing } : { kind: 'utc', shift: good[0].offset - nav.time.offset, doubt: TIMELINE.clock, server: good[0].address };
+}
+
+function combine(d, nav, given = null) {
+  const clock = compareClocks(d, nav, given), at = ns => Number(BigInt(ns)) / 1e9 + clock.shift, { from, to } = d.moment ?? { from: d.start.t, to: d.end.t };
+  const cover = { from: at(nav.start), to: at(nav.end) }, quantities = new Map(nav.changes.quantities.map(q => [q.id, q]));
+  const words = describe(nav, { number: (x, n = 0) => x.toLocaleString('en-GB', { minimumFractionDigits: n, maximumFractionDigits: n }), duration: s => `${Math.round(s)} s`, clock: () => '', oneDay: true,
+    ref: r => [nav.files.length > 1 && `file ${r.file}`, r.packet ? `packet ${r.packet}` : `line ${r.line}`].filter(Boolean).join(' '), name: id => nav.series.find(s => s.id === id).header });
+  const state = c => !c.from || !('low' in quantities.get(c.id) || c.what === 'heading' || c.what === 'course');
+  const all = nav.changes.list.map(c => ({ c, begin: at(state(c) ? c.to.ns : c.from.ns), end: at(c.to.ns) }));
+
+  const rows = all.filter(x => x.end >= from && x.begin <= to).map(({ c, begin, end }) => {
+    const { what, text, place } = words.change(c), row = { t: begin, end, kind: c.what, what, text, place, order: null, command: null };
+    if (!ORDERS[c.what]) return row;
+    const until = Math.min(end, begin + TIMELINE.step), orders = [...quantities.values()].filter(q => ORDERS[c.what].includes(q.what));
+    const order = all.filter(x => ORDERS[c.what].includes(x.c.what) && x.begin >= begin - TIMELINE.answer && x.begin <= until).at(-1);
+    row.order = !orders.length ? { found: null } : order ? { found: true, seconds: Math.max(0, begin - order.begin), what: words.thing(quantities.get(order.c.id)) } : { found: false };
+    if (clock.kind === 'unknown') row.command = { found: null, why: 'clock' };
+    else {
+      const near = d.switches.filter(s => !s.refused && s.t >= begin - TIMELINE.answer - clock.doubt && s.t <= until + clock.doubt).at(-1);
+      row.command = near ? { found: true, seconds: Math.max(0, begin - near.t), close: begin - near.t <= Math.max(TIMELINE.step, clock.doubt), switch: near }
+        : begin - TIMELINE.answer < d.start.t || begin > d.end.t ? { found: null, why: 'capture' } : { found: false };
+    }
+    return row;
+  }).sort((a, b) => a.t - b.t);
+  return { rules: TIMELINE, clock, cover, covered: cover.to >= from && cover.from <= to, files: nav.files, rows };
+}
+
+// What each sign fits: 2 = directly, 1 = only together with something that these recordings do not show, 0 = not. Set before any recording of an event was seen.
+// The order is someone on the network, a fault or loss of power, the crew or work on board.
+const SIGNS = {
+  unlisted: [2, 0, 2], 'noted-work': [1, 0, 2], 'new-command': [2, 0, 2], 'command-before-change': [2, 1, 2], 'order-before-change': [1, 1, 2], 'change-alone': [1, 2, 1], alarm: [1, 2, 1],
+  silent: [1, 2, 1], 'silent-together': [1, 2, 1], flood: [2, 1, 2], scan: [2, 0, 2], double: [2, 2, 2], cut: [2, 2, 2]
+};
+function signsOf(d) {
+  const out = [], m = d.moment, put = (sign, data = {}) => out.push({ sign, fits: SIGNS[sign], ...data }), inside = p => !m || p.t >= m.from && p.t <= m.to;
+  const early = m ? d.commands.filter(c => c.start <= m.t) : [], unusual = early.filter(c => c.signs.some(s => s !== 'range'));
+  const strange = d.ship?.senders.filter(s => s.status === 'unlisted' || s.status === 'reads-only') ?? [], open = strange.filter(s => s.outsideWork), noted = strange.filter(s => !s.outsideWork);
+  if (open.length) put('unlisted', { who: open.map(s => s.address) });
+  if (noted.length) put('noted-work', { who: noted.map(s => s.address) });
+  const known = unusual.filter(c => !strange.some(s => s.address === c.client));
+  if (known.length) put('new-command', { who: [...new Set(known.map(c => c.client))] });
+  const moved = (d.timeline?.rows ?? []).filter(r => r.command);
+  for (const r of moved) {
+    if (r.command.found) put('command-before-change', { what: r.what, t: r.t });
+    if (r.order.found) put('order-before-change', { what: r.what, t: r.t });
+    if (r.command.found === false && r.order.found === false) put('change-alone', { what: r.what, t: r.t });
+  }
+  const alarm = (d.timeline?.rows ?? []).find(r => (r.kind === 'alarm' || r.kind === 'alert') && (!m || r.t <= m.t));
+  if (alarm) put('alarm', { what: alarm.what, t: alarm.t });
+  const floods = d.floods.filter(f => !m || f.last.t >= m.from && f.first.t <= m.to), scans = d.scans.filter(s => !m || s.last.t >= m.from && s.first.t <= m.to), doubles = d.doubles.filter(x => inside(x.macs[1].first));
+  for (const s of d.silences) if (inside({ t: s.from })) put(s.devices.length > 1 ? 'silent-together' : 'silent', { who: s.devices.map(x => x.address), t: s.from });
+  if (floods.length) put('flood', { t: floods[0].first.t });
+  if (scans.length) put('scan', { who: scans.map(s => s.client) });
+  if (doubles.length) put('double', { who: doubles.map(x => x.address) });
+  if (d.cuts.some(inside)) put('cut', { t: d.cuts.find(inside).t });
+  return out;
+}
+
+Object.assign($out, { TIMELINE, readClock, combine, SIGNS, signsOf });
+};
 $modules["tools/report.mjs"] = ($out, $get) => {
 // Write a one-page report of what a recording holds. See docs/REPORT.md.
 // Usage: node tools/report.mjs --out=REPORT.html FILE...   or   node tools/report.mjs --json FILE...
@@ -1804,6 +2072,33 @@ th,td{padding:4px 10px 4px 0;border-bottom:1px solid #e4e4e4;vertical-align:midd
 tr{break-inside:avoid}h2{break-after:avoid}svg{display:block}.wide{overflow-x:auto}.path{overflow-wrap:anywhere}
 @media print{body{padding:0;max-width:none;font-size:10px;line-height:1.35}h1{font-size:18px}h2{font-size:12px;margin:9px 0 2px}.glance{margin-top:8px}.glance li{font-size:11px;margin:1px 0}.note,.small,th{font-size:9px}.hash{font-size:9px}table{margin-top:2px}th,td{padding-top:1px;padding-bottom:1px}.limits{margin:2px 0}}`;
 
+// Names and values of what changed, in the words of the page.
+function describe(data, { number, duration, clock, ref, oneDay, name }) {
+  const quantities = new Map(data.changes.quantities.map(q => [q.id, q]));
+  const thing = q => (q.series ? `${t.things[q.what]}, ${name(q.series)}` : [t.things[q.what], ['telegraph-order', 'telegraph-answer', 'sub-order', 'sub-answer', 'lever'].includes(q.what) ? q.part && `${t.engineNo} ${q.part}` : ['alarm', 'alert'].includes(q.what) ? q.part : q.part].filter(Boolean).join(' '));
+  const value = (q, p) => {
+    const v = p.v;
+    if (q.what === 'alarm' || q.what === 'alert') return t[q.what][v];
+    if (q.what === 'steering' || q.what === 'override') return t[q.what][v];
+    if (q.what.endsWith('limit')) return t.limit[v];
+    if (/^(telegraph|sub)/.test(q.what)) return t.telegraph[v];
+    if (q.what === 'heading' || q.what === 'course') return `${number(v, 1)}°`;
+    if (q.what.startsWith('rudder')) return `${number(Math.abs(v), 1)}°${Math.abs(v) < 0.05 ? '' : ' ' + t.side[+(v > 0)]}`;
+    return `${v < 0 ? '−' : ''}${number(Math.abs(v), 1)}${q.unit}`;
+  };
+  const label = p => (p.text ? `“${p.text}”${t.priorities[p.priority] ? `, ${t.priorities[p.priority]}` : ''}: ` : '');
+  const change = c => {
+    const q = quantities.get(c.id), notes = [], a = c.answer;
+    if (c.gap) notes.push(t.whenGap(duration(c.gap)));
+    if (a) notes.push(a.seconds === null ? t.notAnswered(`${data.changes.rules.answer} s`, c.what === 'rudder-order' ? t.rudderWord : t.answerWord) : t.answered(`${number(a.seconds, 1)} s`, c.what === 'rudder-order' ? t.rudderWord : t.answerWord));
+    const one = !c.from || !('low' in q || q.what === 'heading' || q.what === 'course');
+    return { ns: one ? c.to.ns : c.from.ns, time: one ? clock(c.to.ns) : `${clock(c.from.ns)} → ${clock(c.to.ns).slice(oneDay ? 0 : 11)}`, what: thing(q),
+      text: `${label(c.to)}${c.from ? `${value(q, c.from)} → ${value(q, c.to)}` : `${value(q, c.to)}, ${t.firstSeen}`}${notes.length ? `. ${notes.join('. ')}` : ''}`,
+      place: [c.from, c.to].filter(Boolean).map(p => ref(p.ref)).join(' → ') };
+  };
+  return { thing, value, label, change };
+}
+
 function render(data) {
   const start = BigInt(data.start), span = Math.max(Number(BigInt(data.end) - start), 1);
   const number = (x, digits = 0) => x.toLocaleString('en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -1831,29 +2126,8 @@ function render(data) {
       `<rect x="${(i * step + 0.5).toFixed(1)}" y="${(25 - v / top * 24).toFixed(1)}" width="${(step - 1).toFixed(1)}" height="${Math.max(v / top * 24, 0.5).toFixed(1)}" fill="#257de0"/>`).join('')}</svg>`;
   };
 
-  // Names and values of what changed.
+  const { thing, value, label, change } = describe(data, { number, duration, clock, ref, oneDay, name });
   const quantities = new Map(data.changes.quantities.map(q => [q.id, q]));
-  const thing = q => (q.series ? `${t.things[q.what]}, ${name(q.series)}` : [t.things[q.what], ['telegraph-order', 'telegraph-answer', 'sub-order', 'sub-answer', 'lever'].includes(q.what) ? q.part && `${t.engineNo} ${q.part}` : ['alarm', 'alert'].includes(q.what) ? q.part : q.part].filter(Boolean).join(' '));
-  const value = (q, p) => {
-    const v = p.v;
-    if (q.what === 'alarm' || q.what === 'alert') return t[q.what][v];
-    if (q.what === 'steering' || q.what === 'override') return t[q.what][v];
-    if (q.what.endsWith('limit')) return t.limit[v];
-    if (/^(telegraph|sub)/.test(q.what)) return t.telegraph[v];
-    if (q.what === 'heading' || q.what === 'course') return `${number(v, 1)}°`;
-    if (q.what.startsWith('rudder')) return `${number(Math.abs(v), 1)}°${Math.abs(v) < 0.05 ? '' : ' ' + t.side[+(v > 0)]}`;
-    return `${v < 0 ? '−' : ''}${number(Math.abs(v), 1)}${q.unit}`;
-  };
-  const label = p => (p.text ? `“${p.text}”${t.priorities[p.priority] ? `, ${t.priorities[p.priority]}` : ''}: ` : '');
-  const change = c => {
-    const q = quantities.get(c.id), notes = [], a = c.answer;
-    if (c.gap) notes.push(t.whenGap(duration(c.gap)));
-    if (a) notes.push(a.seconds === null ? t.notAnswered(`${data.changes.rules.answer} s`, c.what === 'rudder-order' ? t.rudderWord : t.answerWord) : t.answered(`${number(a.seconds, 1)} s`, c.what === 'rudder-order' ? t.rudderWord : t.answerWord));
-    const one = !c.from || !('low' in q || q.what === 'heading' || q.what === 'course');
-    return { ns: one ? c.to.ns : c.from.ns, time: one ? clock(c.to.ns) : `${clock(c.from.ns)} → ${clock(c.to.ns).slice(oneDay ? 0 : 11)}`, what: thing(q),
-      text: `${label(c.to)}${c.from ? `${value(q, c.from)} → ${value(q, c.to)}` : `${value(q, c.to)}, ${t.firstSeen}`}${notes.length ? `. ${notes.join('. ')}` : ''}`,
-      place: [c.from, c.to].filter(Boolean).map(p => ref(p.ref)).join(' → ') };
-  };
   const timeline = (from, to) => [
     ...data.changes.list.filter(c => BigInt(c.to.ns) >= from && BigInt(c.from?.ns ?? c.to.ns) <= to && (BigInt(c.to.ns) <= to || BigInt(c.from.ns) >= from)).map(change),
     ...data.silences.flatMap(g => [[g.from, g.before, t.silent], [g.to, g.after, t.back]].filter(([ns, , w]) => BigInt(ns) >= from && BigInt(ns) <= to && ns !== data.start && ns !== data.end)
@@ -1945,7 +2219,7 @@ ${data.notes?.length ? `<h2>${t.notes}</h2><p>${data.notes.map(escape).join('<br
 `;
 }
 
-Object.assign($out, { escape, STYLE, render });
+Object.assign($out, { escape, STYLE, describe, render });
 };
 $modules["examples/accident.mjs"] = ($out, $get) => {
 // Forty synthetic minutes with a grounding. Not a real ship. The ship steers a track, the watch changes to manual steering and
@@ -1986,6 +2260,8 @@ $modules["examples/control.mjs"] = ($out, $get) => {
 const { Buffer } = $get("web/shim.mjs");
 // Build synthetic network captures with Modbus TCP. In each of the three stories the propulsion stops at 04:30:00. Nothing is transmitted.
 const STOP = Date.UTC(2026, 0, 1, 4, 30) / 1000, BEGIN = STOP - 1800;
+// Seconds that the clocks of the two recorders are ahead of UTC.
+const AHEAD = { capture: 3.2, log: -4 };
 const u16 = (...v) => Buffer.from(v.flatMap(x => [x >> 8 & 255, x & 255]));
 
 // Packets of Ethernet, IPv4 and TCP in a classic capture file with nanoseconds.
@@ -1998,6 +2274,15 @@ function network() {
     b.writeUInt16BE(sp, 34); b.writeUInt16BE(dp, 36); b.writeUInt32BE(seq >>> 0, 38); b[46] = 0x50; b[47] = flags; b.set(data, 54);
     rows.push({ t, n: order.n++, b });
   };
+  const udp = (t, src, dst, sp, dp, data) => {
+    const address = a => a.split('.').map(Number), b = Buffer.alloc(42 + data.length);
+    b.set([2, 0, ...address(dst)], 0); b.set([2, 0, ...address(src)], 6); b.writeUInt16BE(0x800, 12);
+    b[14] = 0x45; b.writeUInt16BE(28 + data.length, 16); b[23] = 17; b.set(address(src), 26); b.set(address(dst), 30);
+    b.writeUInt16BE(sp, 34); b.writeUInt16BE(dp, 36); b.writeUInt16BE(8 + data.length, 38); b.set(data, 42);
+    rows.push({ t, n: order.n++, b });
+  };
+  // The answer of a time server. The capture computer is `ahead` seconds ahead of it.
+  const ntp = (t, server, client, ahead) => { const b = Buffer.alloc(48), utc = t - ahead; b[0] = 0x24; b[1] = 1; b.writeUInt32BE(Math.floor(utc) + 2208988800, 40); b.writeUInt32BE(Math.floor(utc % 1 * 2 ** 32), 44); udp(t, server, client, 123, 123, b); };
   const connect = (t, client, server, port = 502, answered = true) => {
     const sp = 40000 + (ports.get(client) ?? 0); ports.set(client, sp - 40000 + 1);
     const c = { client, server, sp, port, out: 1000, back: 5000, id: 0 };
@@ -2023,7 +2308,7 @@ function network() {
       return [h, b];
     })]);
   };
-  return { add, connect, send, answer, modbus, read, write, bytes };
+  return { add, udp, ntp, connect, send, answer, modbus, read, write, bytes };
 }
 
 // 'stranger': an unknown computer sends the stop. 'console': the usual computer sends it. 'fault': three devices fall silent without a command.
@@ -2033,8 +2318,9 @@ function syntheticNetwork(kind) {
     const t = BEGIN + s + i * 0.05, stopped = t >= STOP + 0.2 && !i && kind !== 'fault';
     n.read(t, c, 0, [i + 1, stopped ? 0 : 1, 700 + s * 7 % 5, 45, 0], !dead(t));
     if (s % 30 === 0) n.write(t + 0.02, c, 5, 60 + s / 30 % 3, !dead(t));
+    if (kind === 'console' && t === STOP) n.write(STOP + 0.15, c, 1, 0);
+    if (s % 64 === 0 && !i) n.ntp(t + 0.03, '10.10.0.250', '10.10.0.2', AHEAD.capture);
   });
-  if (kind === 'console') n.write(STOP + 0.15, links[0], 1, 0);
   if (kind === 'stranger') {
     const laptop = '10.10.0.77';
     for (let k = 0; k < 12; k++) n.connect(STOP - 110 + k, laptop, '10.10.0.' + (k + 5), 502, [6, 7, 8].includes(k));
@@ -2043,7 +2329,31 @@ function syntheticNetwork(kind) {
   return n.bytes();
 }
 
-Object.assign($out, { STOP, network, syntheticNetwork });
+// The navigation log of the same forty minutes, written by another recorder. The shaft slows down one second after the stop.
+function syntheticBridge(kind) {
+  const msg = s => '$' + s + '*' + [...s].reduce((a, x) => a ^ x.charCodeAt(0), 0).toString(16).toUpperCase().padStart(2, '0'), lines = [], stop = STOP - AHEAD.capture;
+  const send = (utc, label, body) => lines.push(`${new Date(Math.round((utc + AHEAD.log) * 1000)).toISOString()} ${label}: ${msg(body)}`), day = t => new Date(t * 1000).toISOString();
+  for (let s = 0; s < 2400; s++) {
+    const t = Math.floor(BEGIN - AHEAD.capture) + s, run = t < stop + 1 ? 92 : Math.max(0, 92 - (t - stop - 1) * 4), speed = t < stop + 1 ? 12.4 : Math.max(3, 12.4 - (t - stop - 1) * 0.03);
+    send(t + 0.2, 'GPS', `GPRMC,${day(t).slice(11, 19).replaceAll(':', '')}.00,A,3800.0000,N,02000.0000,E,${speed.toFixed(1)},48.0,010126,,,A`);
+    send(t + 0.3, 'GYRO', `HEHDT,${(48 + 0.1 * (s % 3)).toFixed(1)},T`);
+    send(t + 0.6, 'ENGINE', `ERRPM,S,1,${run.toFixed(1)},100.0,A`);
+    if (s % 10 === 0) send(t + 0.7, 'ENGINE', `RCETL,${day(t).slice(11, 19).replaceAll(':', '')}.00,O,05,30,B,1`);
+    if (kind === 'fault' && t === Math.floor(stop) - 40) send(t + 0.8, 'POWER', `ERALR,${day(t).slice(11, 19).replaceAll(':', '')}.00,014,A,V,LOW VOLTAGE MAIN SWITCHBOARD`);
+  }
+  return { name: 'synthetic-bridge.txt', bytes: new TextEncoder().encode(lines.join('\n')) };
+}
+
+const SHIP = `computer, 10.10.0.2, commands, Engine control room
+device, 10.10.0.11, Propulsion control
+device, 10.10.0.12, Cooling pumps
+device, 10.10.0.13, Fuel supply
+register, 10.10.0.11, 1, Propulsion on or off (1 = on, 0 = off)
+register, 10.10.0.11, 5, Speed setting
+work, 2025-12-30 09:00+00:00, 2025-12-30 12:00+00:00, any, Service visit
+`;
+
+Object.assign($out, { STOP, AHEAD, network, syntheticNetwork, syntheticBridge, SHIP });
 };
 $modules["web/shim.mjs"] = ($out, $get) => {
 // The few Node.js functions that the tools use, on files in memory. The page has no access to a real file system.
@@ -4762,7 +5072,7 @@ const $ = id => document.getElementById(id), LIMIT = 512 * 1024 * 1024;
 const worker = new Worker(URL.createObjectURL(new Blob([$('engine').textContent], { type: 'text/javascript' })));
 const NEEDED = /^(?:Track(?:Info)?\.txt|VdrCheck(?:List|File)\.dat|(?:serial|configure)\.\d+\.\d+)$/;               // the only files of a voyage data recorder that are read
 const waiting = new Map();
-let count = 0, chosen = [], options = {}, names = [], shown = null, turn = 0;
+let count = 0, chosen = [], options = {}, names = [], shown = null, turn = 0, ship = null;
 worker.onmessage = ({ data }) => {
   const { yes, no } = waiting.get(data.id);
   waiting.delete(data.id);
@@ -4799,12 +5109,17 @@ async function next(result, current, moment = null) {
   $('part').replaceChildren(...names.map((name, i) => new Option(`${i + 1} of ${names.length}: ${name.replace(/\.log$/, '')}`, i)));
   $('choose').hidden = names.length < 2;
   $('join').hidden = !result.join;
-  await open(0, current, moment || null);
+  if (result.open) $('part').value = result.open;
+  await open(result.open ?? 0, current, moment || null);
 }
 async function open(index, current, moment = null) {
-  const result = await call({ step: 'report', index, moment });
+  const result = await call({ step: 'report', index, moment, ship: ship?.text, clock: $('clock2').value.trim() });
   if (!current()) return;
   shown = { ...result, name: names[index].replace(/\.[^.]*$/, '') };
+  $('ship').hidden = !result.network;
+  $('ahead').hidden = !result.logs;
+  $('shipname').textContent = ship?.name ?? 'none';
+  $('noship').hidden = !ship;
   $('view').srcdoc = result.page;
   show('result');
 }
@@ -4816,8 +5131,9 @@ const begin = extra => run(async current => {
 });
 function take(list) {
   if (!list.length) return;
-  chosen = list.some(f => f.name === 'Track.txt') ? list.filter(f => NEEDED.test(f.name)) : list.filter(f => !f.name.startsWith('.'));
+  chosen = list.some(f => f.name === 'Track.txt') ? list.filter(f => NEEDED.test(f.name) || /\.p?cap(ng)?\d*$/i.test(f.name)) : list.filter(f => !f.name.startsWith('.'));
   options = {};
+  ship = null; $('clock2').value = '';
   begin({});
 }
 // All files below a dropped folder.
@@ -4839,21 +5155,31 @@ for (const type of ['dragover', 'dragleave', 'drop']) addEventListener(type, eve
 });
 for (const [id, at] of [['sample', ''], ['network', '2026-01-01 04:30:05']]) $(id).onclick = () => run(async current => {
   const result = await call({ step: 'sample', options: { network: id === 'network' } });
-  if (current()) { $('at').value = at; $('offset').value = '+00:00'; await next(result, current, at && at.replace(' ', 'T') + '+00:00'); }
+  if (current()) { ship = result.ship ? { name: 'synthetic example', text: result.ship } : null; $('clock2').value = ''; $('at').value = at; $('offset').value = '+00:00'; await next(result, current, at && at.replace(' ', 'T') + '+00:00'); }
 });
 $('ask').onsubmit = event => {
   event.preventDefault();
   begin({ labels: [...$('names').querySelectorAll('input')].map(i => i.value), zone: $('clock').hidden ? null : $('zone').value });
 };
 // The time is recorder time. A wrong entry keeps the report on the page.
-$('moment').onsubmit = event => {
-  event.preventDefault();
+let good = true;
+const again = () => run(async current => {
+  good = false;
   const text = $('at').value.trim();
-  run(async current => {
-    try { await open(+$('part').value, current, text && text.replace(' ', 'T') + $('offset').value); }
-    catch (error) { if (current()) { $('error').textContent = error.message; show('error', 'result'); } }
-  });
+  try { await open(+$('part').value, current, text && text.replace(' ', 'T') + $('offset').value); good = true; }
+  catch (error) { if (current()) { $('error').textContent = error.message; show('error', 'result'); } }
+});
+$('moment').onsubmit = event => { event.preventDefault(); again(); };
+$('shipfile').onchange = async event => {
+  const [file] = event.target.files;
+  event.target.value = '';
+  if (!file) return;
+  const old = ship, mine = ship = { name: file.name, text: await file.text() };
+  await again();
+  if (!good && ship === mine) ship = old;                                // a list that cannot be read changes nothing
 };
+$('noship').onclick = () => { ship = null; again(); };
+$('template').onclick = () => save(shown.template, 'text/plain', '-list.txt');
 $('part').onchange = event => run(current => open(+event.target.value, current));
 $('join').onclick = () => begin({ join: true });
 $('view').onload = () => { const d = $('view').contentDocument; $('view').style.height = '0'; if (d?.body) $('view').style.height = d.documentElement.scrollHeight + 4 + 'px'; };
