@@ -5,7 +5,7 @@
 SECURITE Forensics traces navigation measurements back to the recorded lines or packets that carried them. Use the JavaScript scientific core to compare two series, inspect declared signal paths and test how timing assumptions change an interpretation.
 
 **Version 0.9.23-lab · API contract 2.0.0 · [Apache License 2.0](LICENSE)**  
-This is research software. This version has been checked with synthetic records and with [published recordings](docs/FIELD_CHECKS.md) from five research vessels. Its calculations matched a separate program on 12.5 million pairs. That is not a measure of how well it finds faults or attacks.
+This is research software. This version has been checked with synthetic records and with [published recordings](docs/FIELD_CHECKS.md) from five research vessels and with a short log of a merchant ship. Its calculations matched a separate program on 12.5 million pairs. That is not a measure of how well it finds faults or attacks.
 
 [Examples](examples/README.md) · [Methods](docs/METHODS.md) · [Glossary](docs/GLOSSARY.md) · [Limitations](docs/LIMITATIONS.md) · [API contract](core/contracts/README.md) · [Reproduction](docs/REPRODUCTION.md)
 

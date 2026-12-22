@@ -1,6 +1,6 @@
 # Checks on ship recordings
 
-The unmodified core was run on published recordings from five research vessels on six cruises and on AIS traffic received at a river station. A separate Python program repeated each calculation from the original files. The two agreed on every pair and every AIS position report. Two later checks cover receivers during real jamming and spoofing tests on land and the clock offsets on the ships. A third adds known errors to the ship recordings and counts which ones the exported figures show.
+The unmodified core was run on published recordings from five research vessels on six cruises and on AIS traffic received at a river station. A separate Python program repeated each calculation from the original files. The two agreed on every pair and every AIS position report. Of four later checks, two cover receivers during real jamming and spoofing tests on land and the clock offsets on the ships. A third adds known errors to the ship recordings and counts which ones the exported figures show. A fourth traces the headings and positions in a short log of a merchant ship.
 
 This shows that the core reads these recordings and computes what the [methods](METHODS.md) describe. It does not show which sensor was right. The ship recordings contain no known attack or fault label, so detection rates cannot be derived from them as they are.
 
@@ -144,6 +144,30 @@ These sizes apply to these sensors on these voyages. They are not error rates fo
 
 A separate program read 396 logs again: one window per pair, untouched and with every error. Each added error had the stated size, and the core figures equalled a separate calculation. The remaining windows were not read again.
 
+## A merchant ship
+
+MV Areopagus is a 200 m bulk carrier in service. Seoul National University hosts the project that records her data, and the Lloyd's Register Foundation sponsors it. A [public sample](https://github.com/JunghyunKimKR/realship-data) of 15 November 2025 holds 275 seconds of sentences from the open North Pacific, for research and development only. The full recordings need an application and were not used.
+
+The core read all 25,605 lines without a checksum error. A separate calculation gave the same pairs, sentence bytes, time differences and distances.
+
+| Series | Pairs | Median | 95th percentile | Maximum | Repeat reading |
+|---|---|---|---|---|---|
+| Gyro HDT, INS THS | 275 | 0° | 0.4° | 0.5° | `different-formats` |
+| Gyro HDT, ECDIS THS | 275 | 0° | 0.4° | 0.5° | `different-formats` |
+| INS THS, ECDIS THS | 355 | 0° | 0.1° | 0.4° | `partial` |
+| GPS GGA, INS GGA | 232 | 5.91 m | 6.44 m | 6.44 m | `none` |
+| GPS RMC, INS RMC | 229 | 5.91 m | 6.44 m | 6.44 m | `none` |
+
+The device names follow the talker codes HE, IN, EI and GP. The second question was whether these devices confirm each other.
+
+- **The three headings most likely come from one gyro.** All 916 INS headings and all 546 ECDIS headings with a gyro sentence in the 2 s before repeat a value from that time. With gyro values that are 10 to 60 s older the share is 3% to 7%. As a control, one gyro of TN420 was traced to the other in 2,890 blocks of the same length. The median share was 33% and the highest 79%. The two gyros of TN420 also differ by a small angle, which lowers their share.
+- **The INS positions most likely come from the two GPS receivers.** Each of the 549 INS positions arrives within 50 ms of a GPS sentence with the same fix time, altitude and HDOP.
+- **The INS hides the distance between the receivers.** For the same fix time the two GPS positions are 9.27 m apart at the median. The two INS positions are 0.48 m apart. The INS probably moves each position to a common point of the ship.
+- **The repeat search found one of the three heading links.** It read `partial` for INS and ECDIS, with 75 matching changes in a row. It could not test the gyro against the others, because they send another sentence type.
+- **Both GPS receivers use the talker GP.** The log does not name the input, so the core holds them as one series. 317 of 549 GPS GGA sentences found no unique partner.
+
+Agreement between these displays is therefore not three separate confirmations. The wiring of the ship is not published, so the shared source is an inference from the values. The tracing rules came from a first look at this log. The comparison with older values and separate gyros was fixed before it was run. The sample is too short, and the course too steady, to measure error rates. The [result file](../validation/merchant-results.json) holds totals only.
+
 ## What the recordings showed
 
 - **Logger clock.** On AR86-02 a few lines carry an hour field that is one hour behind, and some carry second 60. The core refuses a block when time runs backwards. It excludes lines with second 60 and counts them.
@@ -158,8 +182,8 @@ A separate program read 396 logs again: one window per pair, untouched and with 
 - Only the two compared sentence types were kept in each session.
 - The acceptance rules for the ship comparisons were fixed before the first run. The AIS script was adjusted twice after its first runs: once for the message that ends early and once for a file with a different time prefix.
 - The rules for the jamming and clock checks were also written down before those runs. The limit from the early blocks was added afterwards.
-- Packet captures, wiring maps, TU1 steering and AIS comparison were not tested on real recordings. The public captures found for this purpose came from simulators. No recording from a voyage data recorder was available.
-- Five research vessels do not represent other ships, sensors or recorders. The figures are not error rates.
+- Wiring maps, TU1 steering and AIS comparison were not tested on real recordings. Packet captures were tested on the [networks of small craft](IMPORT.md#how-the-capture-import-was-checked) only. No recording from a voyage data recorder was available.
+- Five research vessels and 275 seconds from one merchant ship do not represent other ships, sensors or recorders. The figures are not error rates.
 
 ## Run it again
 
@@ -175,6 +199,7 @@ python3 -B ais.py ../../vessels-monitoring
 python3 -B clock.py ../../field-work
 python3 -B faults.py ../../field-work
 python3 -B attack.py ../../field-work
+python3 -B merchant.py ../../field-work
 ~~~
 
-`check.py` and `ais.py` write `results.json`. `clock.py`, `faults.py` and `attack.py` write their own result files. `faults.py` runs `faults.mjs` on four pairs at a time and took about 5 minutes on four cores. `attack.py` downloads its table and does not need the ship recordings. Every check stops at the first difference. The run used Node.js 22.24.0, Python 3.13.18 and numpy 2.5.3 on Linux. Continuous integration does not repeat it because of the download size.
+`check.py` and `ais.py` write `results.json`. `clock.py`, `faults.py`, `attack.py` and `merchant.py` write their own result files. `faults.py` runs `faults.mjs` on four pairs at a time and took about 5 minutes on four cores. `attack.py` downloads its table and does not need the ship recordings. `merchant.py` takes 0.3 MB out of the published sample and needs the TN420 gyro files. Every check stops at the first difference. The run used Node.js 22.24.0, Python 3.13.18 and numpy 2.5.3 on Linux. Continuous integration does not repeat it because of the download size.
