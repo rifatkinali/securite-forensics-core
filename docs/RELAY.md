@@ -13,7 +13,7 @@ Give it one log or the captures of one session, as for `analyzeSession`. It test
 ## The rule
 
 1. The follower may not have more decimals than the source. Trailing zeros do not count, so `113.60` has one decimal if every value of the series ends in zero. A finer source is rounded to the follower.
-2. Only value changes of the follower count. Each is compared with the last two source values, not older than 2 s, at lags from -1 to 5 s in steps of 50 ms. The best lag is kept.
+2. Only value changes of the follower count. Each is compared with the last two source values, not older than 2 s, at lags from -1 to 5 s in steps of 50 ms. The best lag is kept. If several lags fit equally well, the one closest to zero is printed, so it is not the delay of the device.
 3. The same test is run with source values that are 10 to 60 s older. This shows how often a match happens on this course by itself.
 
 | Reading | Rule |

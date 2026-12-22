@@ -2,7 +2,13 @@
 
 **Offline analysis of recorded marine navigation data**
 
-SECURITE Forensics traces navigation measurements back to the recorded lines or packets that carried them. Use the JavaScript scientific core to compare two series, inspect declared signal paths and test how timing assumptions change an interpretation.
+Several devices on a ship's bridge show the heading and the position. When two of them agree, it looks like a confirmation. It may not be one, because a device can simply pass on what it received from the other.
+
+SECURITE Forensics reads the recordings of such devices after the event. It helps an investigator to find values that one device only repeats from another, and leads every result back to the recorded line or packet. It is meant for research, teaching and technical investigation. It supports an expert and gives no verdict by itself.
+
+![Two charts of synthetic headings. Every INS value lies on the line of gyro 1. The values of gyro 2 scatter around it.](docs/figures/relay.svg)
+
+*To the eye both devices follow gyro 1. Only gyro 2 is a second measurement. Run `node examples/relay.mjs` to repeat this with synthetic records. On short records with coarse values, separate instruments can also look like copies. The [error rates](docs/RELAY.md#how-it-was-checked) are measured on ship recordings.*
 
 **Version 0.9.23-lab · API contract 2.0.0 · [Apache License 2.0](LICENSE)**  
 This is research software. This version has been checked with synthetic records and with [published recordings](docs/FIELD_CHECKS.md) from five research vessels and with a short log of a merchant ship. Its calculations matched a separate program on 12.5 million pairs. That is not a measure of how well it finds faults or attacks.
@@ -35,6 +41,7 @@ To use your own logger files or network captures, [prepare them](docs/IMPORT.md)
 |---|---|---|
 | Which arrivals can be paired? | `node examples/compare.mjs` | Counts at two windows and the device declaration |
 | Does one feed repeat the other with a delay? | `node examples/repeats.mjs` | Lag, matching value changes and the paired count that misses them |
+| Does an INS only repeat the gyro in another sentence type? | `node examples/relay.mjs` | Matching value changes of a copy and of a separate gyro |
 | Where do recorded positions diverge? | `node examples/packets.mjs` | Packet references and distances before and after a synthetic offset |
 | Can a single offset explain two clocks? | `node examples/anchors.mjs` | Compatibility under three uncertainty assumptions |
 | Can we order two threshold crossings? | `node examples/timing.mjs` | The boundary where order becomes unresolved |
@@ -57,6 +64,10 @@ The [core snapshot](core/README.md) has its own manifest. Run commands in its RE
 ## Scope and responsible use
 
 This is a research library for existing recordings. It provides no live navigation service or automatic incident verdict. Use synthetic data for shared examples. Keep all recordings, wiring plans, reports and identifying details outside this tree. The [field checks](docs/FIELD_CHECKS.md) cite published recordings and store totals only. Read the [interpretation limits](docs/LIMITATIONS.md) before drawing conclusions and the [review guide](CONTRIBUTING.md) before preparing changes.
+
+## Questions and citation
+
+Open a [GitHub issue](https://github.com/rifatkinali/securite-forensics-core/issues) for a question or a problem report. Issues are public. Never attach real recordings, ship names or wiring plans, and show the problem with synthetic data. To cite the software, use [CITATION.cff](CITATION.cff) or the "Cite this repository" button on GitHub.
 
 ## Licence
 

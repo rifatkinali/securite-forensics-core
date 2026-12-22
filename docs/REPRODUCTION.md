@@ -18,6 +18,7 @@ node core/tests/criteria.mjs
 python3 -IB core/tools/generate.py
 node examples/compare.mjs
 node examples/repeats.mjs
+node examples/relay.mjs
 node examples/packets.mjs
 node examples/anchors.mjs
 node examples/timing.mjs
