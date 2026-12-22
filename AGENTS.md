@@ -1,0 +1,73 @@
+# Guide for AI assistants
+
+This file is for an AI assistant that works with this repository. There are two different tasks. Someone may ask you to **examine a recording**, for example a shipowner after an accident. Or someone may ask you to **change the repository**. The second is at the end.
+
+## Examine a recording
+
+The person is often not a programmer. Do the technical steps yourself, answer in their language and in plain words.
+
+### Before you start
+
+- The recording can be evidence. Never change, move, rename or delete it. Read it where it is, or copy it.
+- Write all results to a new folder outside this repository. The tools refuse other places and never overwrite a file.
+- Your own service may send what you read to another company. Before you open the recording, tell the person once and suggest that they ask their lawyer or insurer if unsure. The page [docs/index.html](docs/index.html) gives them the same report without sending anything. If you cannot wait for a reply, put this notice at the top of your answer. Never write that nothing was sent.
+- You need Node.js 22 or later. There is nothing to install and no network is needed.
+
+### Choose the command
+
+Look at the file names and the first lines, not at the whole file.
+
+| The recording | First step |
+|---|---|
+| Text, `2024-02-11T00:00:00.100Z GYRO1: $HEHDT,...` with a label in every line | None, go to the report |
+| Text with `2024-02-11T00:00:00.100Z $...`, `02/11/2024,00:00:00.100,$...` or `NAV 2024/02/11 00:00:00.100 GYRO $...` | `node tools/import.mjs OUT --zone=+00:00 GPS1=PATH GYRO1=PATH` |
+| Network capture, PCAP or PCAPNG | `node tools/capture.mjs OUT --text FILE...` |
+| Folder with `Track.txt` and `serial.1.000000001` | `node tools/vdr.mjs OUT FOLDER` |
+| Anything else | Say that it is not supported. Do not guess a format. Ask for a text export from the software of the manufacturer |
+
+- `--zone` is the offset of the logger clock from UTC. Leave it out if the lines end in `Z`. Otherwise ask the person. If they do not know, use `+00:00`, say so, and look at the clock section of the report. It shows a wrong zone.
+- Give each device its own label. Files of the same device are given as one folder.
+- Read every line that starts with `Check:`. Tell the person those that matter.
+
+Then write the report for each log in `OUT`:
+
+~~~sh
+node tools/report.mjs --out=../result/report.html OUT/2024-02-11T0000.log
+node tools/report.mjs --json OUT/2024-02-11T0000.log > ../result/report.json
+~~~
+
+Give the person the HTML file. Use the JSON for your own work. [docs/REPORT.md](docs/REPORT.md) explains every part.
+
+### Read the JSON
+
+- Times such as `start`, `from` and `ns` are **nanoseconds since 1970 as text**. Convert them with a program, never in your head: `new Date(Number(BigInt(x) / 1000000n)).toISOString()`.
+- `series` lists the senders with an `id`. All other parts use this `id`.
+- `silences` are interruptions. `pairs` are comparisons, with the largest difference and its place in `at`. `bins` divides the whole recording into 60 equal parts and holds the largest difference in each, so it shows when a difference began.
+- `time` is the check of the recorder clock. `offset` is recorder minus UTC in seconds. If `varies` is true, one number is not enough. Then use `start` and `end` of each sender and the list `jumps`.
+- `groups` are headings that are most likely one measurement and its repeats.
+- `rejected` counts messages without a usable value and gives only the first place of each kind.
+
+### Look closer
+
+- To see when something began, search the log around the time from `bins`. Do not stop at the largest value.
+- A line number in the report belongs to the prepared log. Line N of `X.log` is row N + 1 of `X.index.tsv`, because the first row is a heading. It gives the number of the source file in `import.json`, the line and the byte there. Give the person the original place.
+- The tools compare positions (GGA, RMC) and headings (HDT, THS) only. You may read other messages, such as rudder, engine or AIS, in the original files with your own program. Say then that this is your reading and not a result of the tools.
+
+### Rules for the answer
+
+1. **Every statement about the recording has a time and a place** (file and line or packet). If you cannot give one, do not make the statement.
+2. **Keep three things apart:** what is recorded, what it may mean, and what is not known.
+3. **Name no cause and no fault.** The recording cannot show that someone attacked, jammed or manipulated a system, or who is to blame. If asked, say so and name what could answer it, such as service reports, other recordings and interviews.
+4. **Agreement is not confirmation.** Devices in one group in `groups` count as one.
+5. **“Not found” is not proof** that two devices measured separately. Repeat the warning about short recordings when `weak` is true.
+6. **State the clock error** when you give times for a comparison with another recording. Say whether your times are recorder time or corrected. Correct as: UTC = recorder time − difference. Use the difference that holds at that moment, before or after a jump. The difference contains the delay of the message, often up to a second, so do not promise more accuracy than that.
+7. **An interruption is not a failure.** The device, the cable, the recorder or a lost satellite fix can cause it. Look in `rejected` and in the lines whether messages stopped or came without a valid value.
+8. **Say what was not looked at:** message types without analysis, lines set aside, and parts of the recording you did not open.
+9. Add that this is research software and that a qualified person must check the result before it is used in a claim or in court.
+
+## Change the repository
+
+- Read [CONTRIBUTING.md](CONTRIBUTING.md). Never edit files under `core/`. It is a frozen snapshot, and `node core/tools/integrity.mjs` must pass.
+- Run the commands in [docs/REPRODUCTION.md](docs/REPRODUCTION.md). After a change to the core, the tools or `web/`, rebuild the page with `node web/build.mjs > docs/index.html`.
+- Use synthetic data only. Never add a real recording, a ship's name or a result with identifying details.
+- Text in this repository is English and plain. Report failed or skipped checks as they are.

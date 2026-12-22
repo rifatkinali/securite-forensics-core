@@ -4,7 +4,8 @@ export const CLOCK = {
   offset: 2,              // seconds, a larger typical difference is reported
   jump: 1, wholeJump: 1.9, // seconds between the minute before and after. The larger limit is for recorders that note whole seconds
   bin: 10, side: 6,       // the minute is six medians of 10 s each
-  together: 60, alike: 0.5 // seconds, jumps of several senders that count as one
+  together: 60, alike: 0.5, // seconds, jumps of several senders that count as one
+  slice: 600              // seconds, senders are compared with each other in parts of this length
 };
 const DAY = 86400000, WEEKS = 1024 * 7 * DAY;                     // GPS receivers count weeks modulo 1024
 const middle = list => { const s = list.slice().sort((a, b) => a - b), n = s.length >> 1; return s.length % 2 ? s[n] : (s[n - 1] + s[n]) / 2; };
@@ -50,7 +51,7 @@ export function findJumps(samples, limit) {
 
 // `groups` are the series of the core.
 export function clockCheck(groups) {
-  const senders = [], few = [];
+  const senders = [], few = [], slices = new Map();
   for (const { meta, data } of groups) {
     if (meta.kind !== 'position') continue;
     const samples = [], weeks = new Map();
@@ -60,6 +61,9 @@ export function clockCheck(groups) {
       weeks.set(d.weeks, (weeks.get(d.weeks) ?? 0) + 1);
     }
     if (samples.length < CLOCK.minimum) { few.push(meta.id); continue; }
+    const own = new Map();
+    for (const s of samples) { const k = s.t / BigInt(CLOCK.slice * 1e9); if (!own.has(k)) own.set(k, []); own.get(k).push(s.seconds); }
+    for (const [k, v] of own) slices.set(k, [...(slices.get(k) ?? []), middle(v)]);
     const sorted = samples.map(s => s.seconds).sort((a, b) => a - b), at = p => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
     const whole = samples.every(s => s.t % 1000000000n === 0n);
     const place = s => ({ ns: String(s.t), ref: s.ref });
@@ -82,8 +86,11 @@ export function clockCheck(groups) {
   }
   jumps.sort((a, b) => (BigInt(a.ns) < BigInt(b.ns) ? -1 : 1));
 
-  const typical = senders.map(s => s.typical), low = Math.min(...typical), high = Math.max(...typical);
+  // Senders disagree if they usually differ at the same time. A clock that was set does not make them disagree.
+  const spreads = [...slices.values()].filter(v => v.length > 1).map(v => Math.max(...v) - Math.min(...v)), spread = spreads.length ? middle(spreads) : 0;
+  const values = senders.flatMap(s => [s.typical, s.start, s.end]), low = Math.min(...values), high = Math.max(...values);
+  const varies = jumps.length > 0 || senders.some(s => Math.max(s.typical, s.start, s.end) - Math.min(s.typical, s.start, s.end) > CLOCK.jump);
   const offset = senders.reduce((a, s) => (Math.abs(s.typical) > Math.abs(a) ? s.typical : a), 0), half = Math.round(offset / 1800);
-  return { rules: CLOCK, reading: Math.abs(offset) <= CLOCK.offset ? 'agrees' : high - low > CLOCK.offset ? 'mixed' : 'differs', offset,
+  return { rules: CLOCK, reading: Math.max(-low, high) <= CLOCK.offset ? 'agrees' : spread > CLOCK.offset ? 'mixed' : 'differs', offset, range: [low, high], varies,
     zone: half && Math.abs(offset - half * 1800) <= 120 ? half / 2 : null, senders, few, jumps };
 }
