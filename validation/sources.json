@@ -7,6 +7,31 @@
   "licence": "CC BY 4.0",
   "credit": "CaribeWave, Vernon AIS station"
  },
+ "jammertest": {
+  "licence": "Table CC BY 4.0. The schedule is downloaded, not stored here.",
+  "credit": "Mekrache, Evang, Gomola and Cicic, SimulaMet",
+  "excludedTests": [
+   "1.1.21"
+  ],
+  "files": {
+   "gps.csv": {
+    "url": "https://huggingface.co/datasets/SimulaMet/gnss-nmea-jammertest25/resolve/5d85e0416cb661c27dd931ea84f094a8dcb6b6f4/gps.csv",
+    "sha256": "f9222c7265ad4ce67257c779efb14bfd19c6f49d958c48d955bdc36c54e5e612"
+   },
+   "2025-09-15.json": {
+    "url": "https://raw.githubusercontent.com/simula/icl-gnss26/c08c4cf31e68001dc5ba16aa3cf6a2c19bbf41bc/data/schedule/2025-09-15.json",
+    "sha256": "d62598aefab8dd180aef5ccce02b92db9ccc31810e7e36a71922ed63b2453139"
+   },
+   "2025-09-17.json": {
+    "url": "https://raw.githubusercontent.com/simula/icl-gnss26/c08c4cf31e68001dc5ba16aa3cf6a2c19bbf41bc/data/schedule/2025-09-17.json",
+    "sha256": "89dba41a2c8318de627ffb69355ce96b817cd519b1b388882f96ef377505037c"
+   },
+   "2025-09-18.json": {
+    "url": "https://raw.githubusercontent.com/simula/icl-gnss26/c08c4cf31e68001dc5ba16aa3cf6a2c19bbf41bc/data/schedule/2025-09-18.json",
+    "sha256": "701b57d118ff5138dcbe7291a62c0ac515878a4f1e56fe487c49f36b84db11c2"
+   }
+  }
+ },
  "filesets": [
   {
    "id": 164144,

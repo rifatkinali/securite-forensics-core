@@ -1,0 +1,2092 @@
+{
+ "skipped": {
+  "AR86-01 DPS112": {
+   "otherDay": 0,
+   "repeatedFix": 0,
+   "notIncreasing": 0
+  },
+  "AR86-01 CNAV": {
+   "otherDay": 0,
+   "repeatedFix": 0,
+   "notIncreasing": 0
+  },
+  "AR86-02 DPS112": {
+   "otherDay": 2,
+   "repeatedFix": 0,
+   "notIncreasing": 0
+  },
+  "AR86-02 CNAV": {
+   "otherDay": 3,
+   "repeatedFix": 0,
+   "notIncreasing": 0
+  },
+  "AT50-32 CNAV": {
+   "otherDay": 0,
+   "repeatedFix": 0,
+   "notIncreasing": 0
+  },
+  "TN420 CNAV": {
+   "otherDay": 18,
+   "repeatedFix": 0,
+   "notIncreasing": 0
+  },
+  "TN420 POSMV": {
+   "otherDay": 24,
+   "repeatedFix": 0,
+   "notIncreasing": 0
+  },
+  "RR2401 AFT": {
+   "otherDay": 3,
+   "repeatedFix": 0,
+   "notIncreasing": 0
+  },
+  "RR2401 FWD": {
+   "otherDay": 3,
+   "repeatedFix": 0,
+   "notIncreasing": 0
+  },
+  "RR2401 TRIMBLE": {
+   "otherDay": 0,
+   "repeatedFix": 489776,
+   "notIncreasing": 0
+  },
+  "RR2401 SEAPATH": {
+   "otherDay": 0,
+   "repeatedFix": 0,
+   "notIncreasing": 0
+  },
+  "SR2410 SEAPATH5": {
+   "otherDay": 0,
+   "repeatedFix": 0,
+   "notIncreasing": 0
+  },
+  "SR2410 SEAPATH3": {
+   "otherDay": 0,
+   "repeatedFix": 0,
+   "notIncreasing": 0
+  },
+  "SR2410 HEMISPHERE": {
+   "otherDay": 0,
+   "repeatedFix": 0,
+   "notIncreasing": 0
+  }
+ },
+ "sessions": [
+  {
+   "cruise": "AR86-01",
+   "feed": "DPS112",
+   "day": "2025-01-09",
+   "fixes": 34480,
+   "events": 1000,
+   "offsetMs": [
+    410,
+    449,
+    684
+   ],
+   "smallestBoundMs": 137,
+   "states": {
+    "100": "inconsistent",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    400,
+    448,
+    684
+   ]
+  },
+  {
+   "cruise": "AR86-01",
+   "feed": "DPS112",
+   "day": "2025-01-10",
+   "fixes": 86322,
+   "events": 1000,
+   "offsetMs": [
+    403,
+    449,
+    667
+   ],
+   "smallestBoundMs": 132,
+   "states": {
+    "100": "inconsistent",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    383,
+    448,
+    691
+   ]
+  },
+  {
+   "cruise": "AR86-01",
+   "feed": "DPS112",
+   "day": "2025-01-11",
+   "fixes": 86400,
+   "events": 1000,
+   "offsetMs": [
+    396,
+    450,
+    545
+   ],
+   "smallestBoundMs": 75,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    392,
+    450,
+    601
+   ]
+  },
+  {
+   "cruise": "AR86-01",
+   "feed": "DPS112",
+   "day": "2025-01-12",
+   "fixes": 86400,
+   "events": 1000,
+   "offsetMs": [
+    449,
+    518,
+    616
+   ],
+   "smallestBoundMs": 84,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    442,
+    518,
+    656
+   ]
+  },
+  {
+   "cruise": "AR86-01",
+   "feed": "DPS112",
+   "day": "2025-01-13",
+   "fixes": 45903,
+   "events": 1000,
+   "offsetMs": [
+    545,
+    590,
+    722
+   ],
+   "smallestBoundMs": 89,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    538,
+    590,
+    758
+   ]
+  },
+  {
+   "cruise": "AR86-01",
+   "feed": "CNAV",
+   "day": "2025-01-09",
+   "fixes": 34478,
+   "events": 1000,
+   "offsetMs": [
+    391,
+    462,
+    557
+   ],
+   "smallestBoundMs": 83,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    387,
+    463,
+    592
+   ]
+  },
+  {
+   "cruise": "AR86-01",
+   "feed": "CNAV",
+   "day": "2025-01-10",
+   "fixes": 86388,
+   "events": 1000,
+   "offsetMs": [
+    404,
+    467,
+    573
+   ],
+   "smallestBoundMs": 85,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    392,
+    468,
+    631
+   ]
+  },
+  {
+   "cruise": "AR86-01",
+   "feed": "CNAV",
+   "day": "2025-01-11",
+   "fixes": 86400,
+   "events": 1000,
+   "offsetMs": [
+    402,
+    470,
+    568
+   ],
+   "smallestBoundMs": 83,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    393,
+    471,
+    594
+   ]
+  },
+  {
+   "cruise": "AR86-01",
+   "feed": "CNAV",
+   "day": "2025-01-12",
+   "fixes": 86400,
+   "events": 1000,
+   "offsetMs": [
+    454,
+    544,
+    668
+   ],
+   "smallestBoundMs": 107,
+   "states": {
+    "100": "inconsistent",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    430,
+    545,
+    696
+   ]
+  },
+  {
+   "cruise": "AR86-01",
+   "feed": "CNAV",
+   "day": "2025-01-13",
+   "fixes": 45903,
+   "events": 1000,
+   "offsetMs": [
+    538,
+    617,
+    701
+   ],
+   "smallestBoundMs": 82,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    528,
+    616,
+    737
+   ]
+  },
+  {
+   "cruise": "AR86-02",
+   "feed": "DPS112",
+   "day": "2025-01-15",
+   "fixes": 31241,
+   "events": 1000,
+   "offsetMs": [
+    785,
+    818,
+    977
+   ],
+   "smallestBoundMs": 96,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    776,
+    818,
+    1021
+   ]
+  },
+  {
+   "cruise": "AR86-02",
+   "feed": "DPS112",
+   "day": "2025-01-16",
+   "fixes": 86265,
+   "events": 1000,
+   "offsetMs": [
+    692,
+    755,
+    979
+   ],
+   "smallestBoundMs": 144,
+   "states": {
+    "100": "inconsistent",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    629,
+    755,
+    1088
+   ]
+  },
+  {
+   "cruise": "AR86-02",
+   "feed": "DPS112",
+   "day": "2025-01-17",
+   "fixes": 86398,
+   "events": 1000,
+   "offsetMs": [
+    908,
+    960,
+    1087
+   ],
+   "smallestBoundMs": 90,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    892,
+    959,
+    1153
+   ]
+  },
+  {
+   "cruise": "AR86-02",
+   "feed": "DPS112",
+   "day": "2025-01-18",
+   "fixes": 86389,
+   "events": 1000,
+   "offsetMs": [
+    981,
+    1040,
+    1164
+   ],
+   "smallestBoundMs": 92,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    972,
+    1041,
+    1200
+   ]
+  },
+  {
+   "cruise": "AR86-02",
+   "feed": "DPS112",
+   "day": "2025-01-19",
+   "fixes": 86399,
+   "events": 1000,
+   "offsetMs": [
+    1067,
+    1121,
+    1224
+   ],
+   "smallestBoundMs": 79,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    1060,
+    1122,
+    1304
+   ]
+  },
+  {
+   "cruise": "AR86-02",
+   "feed": "DPS112",
+   "day": "2025-01-20",
+   "fixes": 74320,
+   "events": 1000,
+   "offsetMs": [
+    1140,
+    1195,
+    1322
+   ],
+   "smallestBoundMs": 91,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    1127,
+    1195,
+    1346
+   ]
+  },
+  {
+   "cruise": "AR86-02",
+   "feed": "CNAV",
+   "day": "2025-01-15",
+   "fixes": 19627,
+   "events": 1000,
+   "offsetMs": [
+    777,
+    839,
+    937
+   ],
+   "smallestBoundMs": 80,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    762,
+    839,
+    962
+   ]
+  },
+  {
+   "cruise": "AR86-02",
+   "feed": "CNAV",
+   "day": "2025-01-16",
+   "fixes": 86399,
+   "events": 1000,
+   "offsetMs": [
+    809,
+    906,
+    1013
+   ],
+   "smallestBoundMs": 102,
+   "states": {
+    "100": "inconsistent",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    791,
+    907,
+    1040
+   ]
+  },
+  {
+   "cruise": "AR86-02",
+   "feed": "CNAV",
+   "day": "2025-01-17",
+   "fixes": 86386,
+   "events": 1000,
+   "offsetMs": [
+    890,
+    985,
+    1089
+   ],
+   "smallestBoundMs": 100,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    877,
+    981,
+    1128
+   ]
+  },
+  {
+   "cruise": "AR86-02",
+   "feed": "CNAV",
+   "day": "2025-01-18",
+   "fixes": 86283,
+   "events": 1000,
+   "offsetMs": [
+    977,
+    1064,
+    1166
+   ],
+   "smallestBoundMs": 95,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    961,
+    1063,
+    1228
+   ]
+  },
+  {
+   "cruise": "AR86-02",
+   "feed": "CNAV",
+   "day": "2025-01-19",
+   "fixes": 86398,
+   "events": 1000,
+   "offsetMs": [
+    1066,
+    1143,
+    1251
+   ],
+   "smallestBoundMs": 93,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    1043,
+    1144,
+    1294
+   ]
+  },
+  {
+   "cruise": "AR86-02",
+   "feed": "CNAV",
+   "day": "2025-01-20",
+   "fixes": 74319,
+   "events": 1000,
+   "offsetMs": [
+    1132,
+    1217,
+    1337
+   ],
+   "smallestBoundMs": 103,
+   "states": {
+    "100": "inconsistent",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    1122,
+    1216,
+    1380
+   ]
+  },
+  {
+   "cruise": "AT50-32",
+   "feed": "CNAV",
+   "day": "2024-12-24",
+   "fixes": 22041,
+   "events": 1000,
+   "offsetMs": [
+    509,
+    535,
+    560
+   ],
+   "smallestBoundMs": 26,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    509,
+    535,
+    563
+   ]
+  },
+  {
+   "cruise": "AT50-32",
+   "feed": "CNAV",
+   "day": "2024-12-25",
+   "fixes": 86400,
+   "events": 1000,
+   "offsetMs": [
+    520,
+    535,
+    555
+   ],
+   "smallestBoundMs": 18,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    518,
+    535,
+    563
+   ]
+  },
+  {
+   "cruise": "AT50-32",
+   "feed": "CNAV",
+   "day": "2024-12-26",
+   "fixes": 86396,
+   "events": 1000,
+   "offsetMs": [
+    520,
+    535,
+    559
+   ],
+   "smallestBoundMs": 20,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    519,
+    535,
+    561
+   ]
+  },
+  {
+   "cruise": "AT50-32",
+   "feed": "CNAV",
+   "day": "2024-12-27",
+   "fixes": 86400,
+   "events": 1000,
+   "offsetMs": [
+    521,
+    535,
+    560
+   ],
+   "smallestBoundMs": 20,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    516,
+    535,
+    563
+   ]
+  },
+  {
+   "cruise": "AT50-32",
+   "feed": "CNAV",
+   "day": "2024-12-28",
+   "fixes": 86400,
+   "events": 1000,
+   "offsetMs": [
+    524,
+    537,
+    560
+   ],
+   "smallestBoundMs": 18,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    519,
+    537,
+    568
+   ]
+  },
+  {
+   "cruise": "AT50-32",
+   "feed": "CNAV",
+   "day": "2024-12-29",
+   "fixes": 86400,
+   "events": 1000,
+   "offsetMs": [
+    526,
+    537,
+    563
+   ],
+   "smallestBoundMs": 19,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    517,
+    537,
+    568
+   ]
+  },
+  {
+   "cruise": "AT50-32",
+   "feed": "CNAV",
+   "day": "2024-12-30",
+   "fixes": 86400,
+   "events": 1000,
+   "offsetMs": [
+    525,
+    538,
+    560
+   ],
+   "smallestBoundMs": 18,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    518,
+    537,
+    575
+   ]
+  },
+  {
+   "cruise": "AT50-32",
+   "feed": "CNAV",
+   "day": "2024-12-31",
+   "fixes": 86400,
+   "events": 1000,
+   "offsetMs": [
+    518,
+    537,
+    563
+   ],
+   "smallestBoundMs": 23,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    512,
+    537,
+    565
+   ]
+  },
+  {
+   "cruise": "AT50-32",
+   "feed": "CNAV",
+   "day": "2025-01-01",
+   "fixes": 86400,
+   "events": 1000,
+   "offsetMs": [
+    527,
+    537,
+    560
+   ],
+   "smallestBoundMs": 17,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    522,
+    537,
+    563
+   ]
+  },
+  {
+   "cruise": "AT50-32",
+   "feed": "CNAV",
+   "day": "2025-01-02",
+   "fixes": 86400,
+   "events": 1000,
+   "offsetMs": [
+    525,
+    537,
+    560
+   ],
+   "smallestBoundMs": 18,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    525,
+    537,
+    563
+   ]
+  },
+  {
+   "cruise": "AT50-32",
+   "feed": "CNAV",
+   "day": "2025-01-03",
+   "fixes": 86400,
+   "events": 1000,
+   "offsetMs": [
+    526,
+    537,
+    558
+   ],
+   "smallestBoundMs": 16,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    524,
+    537,
+    564
+   ]
+  },
+  {
+   "cruise": "AT50-32",
+   "feed": "CNAV",
+   "day": "2025-01-04",
+   "fixes": 86400,
+   "events": 1000,
+   "offsetMs": [
+    526,
+    537,
+    565
+   ],
+   "smallestBoundMs": 20,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    521,
+    537,
+    565
+   ]
+  },
+  {
+   "cruise": "AT50-32",
+   "feed": "CNAV",
+   "day": "2025-01-05",
+   "fixes": 69256,
+   "events": 1000,
+   "offsetMs": [
+    525,
+    537,
+    560
+   ],
+   "smallestBoundMs": 18,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    517,
+    537,
+    565
+   ]
+  },
+  {
+   "cruise": "TN420",
+   "feed": "CNAV",
+   "day": "2023-07-17",
+   "fixes": 11898,
+   "events": 1000,
+   "offsetMs": [
+    -2070,
+    81,
+    208
+   ],
+   "smallestBoundMs": 1139,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "inconsistent",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -2074,
+    82,
+    218
+   ]
+  },
+  {
+   "cruise": "TN420",
+   "feed": "CNAV",
+   "day": "2023-07-18",
+   "fixes": 86374,
+   "events": 1000,
+   "offsetMs": [
+    -1549,
+    -781,
+    23
+   ],
+   "smallestBoundMs": 786,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "inconsistent",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -1562,
+    -779,
+    43
+   ]
+  },
+  {
+   "cruise": "TN420",
+   "feed": "CNAV",
+   "day": "2023-07-19",
+   "fixes": 86378,
+   "events": 1000,
+   "offsetMs": [
+    -3018,
+    -2244,
+    194
+   ],
+   "smallestBoundMs": 1606,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "inconsistent",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -3028,
+    -2244,
+    239
+   ]
+  },
+  {
+   "cruise": "TN420",
+   "feed": "CNAV",
+   "day": "2023-07-20",
+   "fixes": 86393,
+   "events": 1000,
+   "offsetMs": [
+    -1430,
+    -654,
+    123
+   ],
+   "smallestBoundMs": 777,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "inconsistent",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -1434,
+    -652,
+    172
+   ]
+  },
+  {
+   "cruise": "TN420",
+   "feed": "CNAV",
+   "day": "2023-07-21",
+   "fixes": 86381,
+   "events": 1000,
+   "offsetMs": [
+    -2963,
+    -2191,
+    -1419
+   ],
+   "smallestBoundMs": 772,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "inconsistent",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -2975,
+    -2191,
+    -1381
+   ]
+  },
+  {
+   "cruise": "TN420",
+   "feed": "CNAV",
+   "day": "2023-07-22",
+   "fixes": 86389,
+   "events": 1000,
+   "offsetMs": [
+    -3146,
+    -584,
+    197
+   ],
+   "smallestBoundMs": 1672,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "inconsistent",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -3160,
+    -581,
+    226
+   ]
+  },
+  {
+   "cruise": "TN420",
+   "feed": "CNAV",
+   "day": "2023-07-23",
+   "fixes": 86380,
+   "events": 1000,
+   "offsetMs": [
+    -2710,
+    -1932,
+    -1166
+   ],
+   "smallestBoundMs": 772,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "inconsistent",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -2717,
+    -1935,
+    -1129
+   ]
+  },
+  {
+   "cruise": "TN420",
+   "feed": "CNAV",
+   "day": "2023-07-24",
+   "fixes": 86383,
+   "events": 1000,
+   "offsetMs": [
+    -3019,
+    -578,
+    197
+   ],
+   "smallestBoundMs": 1608,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "inconsistent",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -3031,
+    -579,
+    252
+   ]
+  },
+  {
+   "cruise": "TN420",
+   "feed": "CNAV",
+   "day": "2023-07-25",
+   "fixes": 86393,
+   "events": 1000,
+   "offsetMs": [
+    -2308,
+    -1532,
+    196
+   ],
+   "smallestBoundMs": 1252,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "inconsistent",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -2315,
+    -1535,
+    245
+   ]
+  },
+  {
+   "cruise": "TN420",
+   "feed": "CNAV",
+   "day": "2023-07-26",
+   "fixes": 86380,
+   "events": 1000,
+   "offsetMs": [
+    -1624,
+    -850,
+    -78
+   ],
+   "smallestBoundMs": 773,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "inconsistent",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -1634,
+    -852,
+    -44
+   ]
+  },
+  {
+   "cruise": "TN420",
+   "feed": "CNAV",
+   "day": "2023-07-27",
+   "fixes": 5322,
+   "events": 1000,
+   "offsetMs": [
+    -1723,
+    -1665,
+    -1569
+   ],
+   "smallestBoundMs": 77,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -1726,
+    -1665,
+    -1569
+   ]
+  },
+  {
+   "cruise": "TN420",
+   "feed": "POSMV",
+   "day": "2023-07-17",
+   "fixes": 23825,
+   "events": 1000,
+   "offsetMs": [
+    -2014,
+    135,
+    254
+   ],
+   "smallestBoundMs": 1134,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "inconsistent",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -2023,
+    136,
+    257
+   ]
+  },
+  {
+   "cruise": "TN420",
+   "feed": "POSMV",
+   "day": "2023-07-18",
+   "fixes": 172768,
+   "events": 1000,
+   "offsetMs": [
+    -1492,
+    -726,
+    74
+   ],
+   "smallestBoundMs": 783,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "inconsistent",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -1507,
+    -725,
+    102
+   ]
+  },
+  {
+   "cruise": "TN420",
+   "feed": "POSMV",
+   "day": "2023-07-19",
+   "fixes": 172796,
+   "events": 1000,
+   "offsetMs": [
+    -2962,
+    -2194,
+    250
+   ],
+   "smallestBoundMs": 1606,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "inconsistent",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -2976,
+    -2192,
+    301
+   ]
+  },
+  {
+   "cruise": "TN420",
+   "feed": "POSMV",
+   "day": "2023-07-20",
+   "fixes": 172798,
+   "events": 1000,
+   "offsetMs": [
+    -1376,
+    -596,
+    178
+   ],
+   "smallestBoundMs": 777,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "inconsistent",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -1380,
+    -599,
+    226
+   ]
+  },
+  {
+   "cruise": "TN420",
+   "feed": "POSMV",
+   "day": "2023-07-21",
+   "fixes": 172795,
+   "events": 1000,
+   "offsetMs": [
+    -2913,
+    -2140,
+    -1287
+   ],
+   "smallestBoundMs": 813,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "inconsistent",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -2922,
+    -2138,
+    -1242
+   ]
+  },
+  {
+   "cruise": "TN420",
+   "feed": "POSMV",
+   "day": "2023-07-22",
+   "fixes": 172793,
+   "events": 1000,
+   "offsetMs": [
+    -3092,
+    -526,
+    241
+   ],
+   "smallestBoundMs": 1667,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "inconsistent",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -3110,
+    -528,
+    317
+   ]
+  },
+  {
+   "cruise": "TN420",
+   "feed": "POSMV",
+   "day": "2023-07-23",
+   "fixes": 172794,
+   "events": 1000,
+   "offsetMs": [
+    -2654,
+    -1886,
+    -1038
+   ],
+   "smallestBoundMs": 808,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "inconsistent",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -2666,
+    -1882,
+    -999
+   ]
+  },
+  {
+   "cruise": "TN420",
+   "feed": "POSMV",
+   "day": "2023-07-24",
+   "fixes": 172793,
+   "events": 1000,
+   "offsetMs": [
+    -2971,
+    -528,
+    246
+   ],
+   "smallestBoundMs": 1609,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "inconsistent",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -2978,
+    -527,
+    291
+   ]
+  },
+  {
+   "cruise": "TN420",
+   "feed": "POSMV",
+   "day": "2023-07-25",
+   "fixes": 172796,
+   "events": 1000,
+   "offsetMs": [
+    -2252,
+    -1482,
+    340
+   ],
+   "smallestBoundMs": 1296,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "inconsistent",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -2265,
+    -1482,
+    387
+   ]
+  },
+  {
+   "cruise": "TN420",
+   "feed": "POSMV",
+   "day": "2023-07-26",
+   "fixes": 172798,
+   "events": 1000,
+   "offsetMs": [
+    -1576,
+    -772,
+    -9
+   ],
+   "smallestBoundMs": 784,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "inconsistent",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -1583,
+    -773,
+    28
+   ]
+  },
+  {
+   "cruise": "TN420",
+   "feed": "POSMV",
+   "day": "2023-07-27",
+   "fixes": 10644,
+   "events": 1000,
+   "offsetMs": [
+    -1674,
+    -1616,
+    -1508
+   ],
+   "smallestBoundMs": 83,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -1678,
+    -1616,
+    -1508
+   ]
+  },
+  {
+   "cruise": "RR2401",
+   "feed": "AFT",
+   "day": "2024-02-11",
+   "fixes": 86396,
+   "events": 1000,
+   "offsetMs": [
+    963,
+    1160,
+    2070
+   ],
+   "smallestBoundMs": 554,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "inconsistent",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    914,
+    1167,
+    2130
+   ]
+  },
+  {
+   "cruise": "RR2401",
+   "feed": "AFT",
+   "day": "2024-02-12",
+   "fixes": 86398,
+   "events": 1000,
+   "offsetMs": [
+    953,
+    1164,
+    2120
+   ],
+   "smallestBoundMs": 584,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "inconsistent",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    897,
+    1159,
+    2125
+   ]
+  },
+  {
+   "cruise": "RR2401",
+   "feed": "AFT",
+   "day": "2024-02-13",
+   "fixes": 72090,
+   "events": 1000,
+   "offsetMs": [
+    931,
+    1146,
+    1796
+   ],
+   "smallestBoundMs": 433,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    899,
+    1158,
+    2120
+   ]
+  },
+  {
+   "cruise": "RR2401",
+   "feed": "FWD",
+   "day": "2024-02-11",
+   "fixes": 85620,
+   "events": 1000,
+   "offsetMs": [
+    935,
+    1670,
+    2703
+   ],
+   "smallestBoundMs": 884,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "inconsistent",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    885,
+    1702,
+    3168
+   ]
+  },
+  {
+   "cruise": "RR2401",
+   "feed": "FWD",
+   "day": "2024-02-12",
+   "fixes": 85735,
+   "events": 1000,
+   "offsetMs": [
+    935,
+    1574,
+    2703
+   ],
+   "smallestBoundMs": 884,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "inconsistent",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    886,
+    1701,
+    3102
+   ]
+  },
+  {
+   "cruise": "RR2401",
+   "feed": "FWD",
+   "day": "2024-02-13",
+   "fixes": 71610,
+   "events": 1000,
+   "offsetMs": [
+    935,
+    1570,
+    2703
+   ],
+   "smallestBoundMs": 884,
+   "states": {
+    "100": "inconsistent",
+    "250": "inconsistent",
+    "500": "inconsistent",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    888,
+    1701,
+    2935
+   ]
+  },
+  {
+   "cruise": "RR2401",
+   "feed": "TRIMBLE",
+   "day": "2024-02-11",
+   "fixes": 172797,
+   "events": 1000,
+   "offsetMs": [
+    2,
+    6,
+    13
+   ],
+   "smallestBoundMs": 6,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    2,
+    6,
+    42
+   ]
+  },
+  {
+   "cruise": "RR2401",
+   "feed": "TRIMBLE",
+   "day": "2024-02-12",
+   "fixes": 172798,
+   "events": 1000,
+   "offsetMs": [
+    2,
+    6,
+    13
+   ],
+   "smallestBoundMs": 6,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    1,
+    6,
+    42
+   ]
+  },
+  {
+   "cruise": "RR2401",
+   "feed": "TRIMBLE",
+   "day": "2024-02-13",
+   "fixes": 144181,
+   "events": 1000,
+   "offsetMs": [
+    2,
+    6,
+    14
+   ],
+   "smallestBoundMs": 6,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    2,
+    6,
+    31
+   ]
+  },
+  {
+   "cruise": "RR2401",
+   "feed": "SEAPATH",
+   "day": "2024-02-11",
+   "fixes": 431993,
+   "events": 1000,
+   "offsetMs": [
+    -5,
+    0,
+    1
+   ],
+   "smallestBoundMs": 3,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -5,
+    0,
+    51
+   ]
+  },
+  {
+   "cruise": "RR2401",
+   "feed": "SEAPATH",
+   "day": "2024-02-12",
+   "fixes": 431995,
+   "events": 1000,
+   "offsetMs": [
+    -6,
+    -5,
+    -3
+   ],
+   "smallestBoundMs": 2,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -6,
+    -5,
+    60
+   ]
+  },
+  {
+   "cruise": "RR2401",
+   "feed": "SEAPATH",
+   "day": "2024-02-13",
+   "fixes": 360462,
+   "events": 1000,
+   "offsetMs": [
+    -5,
+    -5,
+    0
+   ],
+   "smallestBoundMs": 3,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -5,
+    -5,
+    36
+   ]
+  },
+  {
+   "cruise": "SR2410",
+   "feed": "SEAPATH5",
+   "day": "2024-06-07",
+   "fixes": 431997,
+   "events": 1000,
+   "offsetMs": [
+    3,
+    3,
+    5
+   ],
+   "smallestBoundMs": 1,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    2,
+    3,
+    40
+   ]
+  },
+  {
+   "cruise": "SR2410",
+   "feed": "SEAPATH5",
+   "day": "2024-06-08",
+   "fixes": 431996,
+   "events": 1000,
+   "offsetMs": [
+    1,
+    3,
+    4
+   ],
+   "smallestBoundMs": 2,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    1,
+    3,
+    41
+   ]
+  },
+  {
+   "cruise": "SR2410",
+   "feed": "SEAPATH5",
+   "day": "2024-06-09",
+   "fixes": 431995,
+   "events": 1000,
+   "offsetMs": [
+    0,
+    4,
+    8
+   ],
+   "smallestBoundMs": 4,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    0,
+    4,
+    39
+   ]
+  },
+  {
+   "cruise": "SR2410",
+   "feed": "SEAPATH5",
+   "day": "2024-06-10",
+   "fixes": 431996,
+   "events": 1000,
+   "offsetMs": [
+    -2,
+    3,
+    5
+   ],
+   "smallestBoundMs": 4,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -2,
+    3,
+    46
+   ]
+  },
+  {
+   "cruise": "SR2410",
+   "feed": "SEAPATH5",
+   "day": "2024-06-11",
+   "fixes": 251180,
+   "events": 1000,
+   "offsetMs": [
+    -1,
+    3,
+    7
+   ],
+   "smallestBoundMs": 4,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -1,
+    3,
+    47
+   ]
+  },
+  {
+   "cruise": "SR2410",
+   "feed": "SEAPATH3",
+   "day": "2024-06-07",
+   "fixes": 405689,
+   "events": 1000,
+   "offsetMs": [
+    -2,
+    -1,
+    1
+   ],
+   "smallestBoundMs": 2,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -2,
+    -1,
+    30
+   ]
+  },
+  {
+   "cruise": "SR2410",
+   "feed": "SEAPATH3",
+   "day": "2024-06-08",
+   "fixes": 420490,
+   "events": 1000,
+   "offsetMs": [
+    -3,
+    -1,
+    6
+   ],
+   "smallestBoundMs": 5,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -3,
+    -1,
+    31
+   ]
+  },
+  {
+   "cruise": "SR2410",
+   "feed": "SEAPATH3",
+   "day": "2024-06-09",
+   "fixes": 397795,
+   "events": 1000,
+   "offsetMs": [
+    -4,
+    0,
+    7
+   ],
+   "smallestBoundMs": 6,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -4,
+    0,
+    33
+   ]
+  },
+  {
+   "cruise": "SR2410",
+   "feed": "SEAPATH3",
+   "day": "2024-06-10",
+   "fixes": 418770,
+   "events": 1000,
+   "offsetMs": [
+    -6,
+    -1,
+    6
+   ],
+   "smallestBoundMs": 6,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -6,
+    -1,
+    23
+   ]
+  },
+  {
+   "cruise": "SR2410",
+   "feed": "SEAPATH3",
+   "day": "2024-06-11",
+   "fixes": 251194,
+   "events": 1000,
+   "offsetMs": [
+    -6,
+    -2,
+    2
+   ],
+   "smallestBoundMs": 4,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    -6,
+    -2,
+    37
+   ]
+  },
+  {
+   "cruise": "SR2410",
+   "feed": "HEMISPHERE",
+   "day": "2024-06-07",
+   "fixes": 172798,
+   "events": 1000,
+   "offsetMs": [
+    115,
+    149,
+    191
+   ],
+   "smallestBoundMs": 38,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    114,
+    149,
+    199
+   ]
+  },
+  {
+   "cruise": "SR2410",
+   "feed": "HEMISPHERE",
+   "day": "2024-06-08",
+   "fixes": 172797,
+   "events": 1000,
+   "offsetMs": [
+    115,
+    149,
+    188
+   ],
+   "smallestBoundMs": 37,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    113,
+    149,
+    197
+   ]
+  },
+  {
+   "cruise": "SR2410",
+   "feed": "HEMISPHERE",
+   "day": "2024-06-09",
+   "fixes": 172798,
+   "events": 1000,
+   "offsetMs": [
+    106,
+    147,
+    193
+   ],
+   "smallestBoundMs": 44,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    104,
+    148,
+    198
+   ]
+  },
+  {
+   "cruise": "SR2410",
+   "feed": "HEMISPHERE",
+   "day": "2024-06-10",
+   "fixes": 172799,
+   "events": 1000,
+   "offsetMs": [
+    107,
+    143,
+    170
+   ],
+   "smallestBoundMs": 32,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    103,
+    143,
+    179
+   ]
+  },
+  {
+   "cruise": "SR2410",
+   "feed": "HEMISPHERE",
+   "day": "2024-06-11",
+   "fixes": 100467,
+   "events": 1000,
+   "offsetMs": [
+    105,
+    145,
+    173
+   ],
+   "smallestBoundMs": 34,
+   "states": {
+    "100": "compatible",
+    "250": "compatible",
+    "500": "compatible",
+    "null": "unknown"
+   },
+   "allFixesMs": [
+    103,
+    143,
+    180
+   ]
+  }
+ ]
+}

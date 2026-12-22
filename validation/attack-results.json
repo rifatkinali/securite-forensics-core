@@ -1,0 +1,2482 @@
+{
+ "windowMs": 500,
+ "quietLimitMetres": {
+  "2025-09-15": 7.34,
+  "2025-09-17": 194.21,
+  "2025-09-18": 217.53
+ },
+ "morningLimitMetres": {
+  "2025-09-15": 7.49,
+  "2025-09-17": 6.91,
+  "2025-09-18": 3.86
+ },
+ "summary": {
+  "quiet": {
+   "sessions": 27,
+   "pairs": 24183,
+   "distanceMark": 3,
+   "morningLimitMark": 7,
+   "lossMark": 0,
+   "anyMark": 3,
+   "impossibleStep": 1,
+   "shifted": 3,
+   "impossibleStepWithoutDistanceMark": 1,
+   "impossibleStepWithoutAnyMark": 1,
+   "reading none": 27
+  },
+  "jamming": {
+   "sessions": 14,
+   "pairs": 9172,
+   "distanceMark": 3,
+   "morningLimitMark": 3,
+   "lossMark": 2,
+   "anyMark": 3,
+   "impossibleStep": 2,
+   "shifted": 1,
+   "impossibleStepWithoutDistanceMark": 0,
+   "impossibleStepWithoutAnyMark": 0,
+   "reading none": 14
+  },
+  "spoofing": {
+   "sessions": 35,
+   "pairs": 28592,
+   "distanceMark": 14,
+   "morningLimitMark": 29,
+   "lossMark": 25,
+   "anyMark": 29,
+   "impossibleStep": 20,
+   "shifted": 23,
+   "impossibleStepWithoutDistanceMark": 10,
+   "impossibleStepWithoutAnyMark": 1,
+   "reading none": 31,
+   "reading None": 2,
+   "reading too-few-changes": 2
+  }
+ },
+ "sessions": [
+  {
+   "name": "2025-09-15T0900_quiet",
+   "day": "2025-09-15",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1800,
+   "receivers": [
+    {
+     "maxStep": 0.3,
+     "maxShift": null,
+     "medianShift": null
+    },
+    {
+     "maxStep": 0.0,
+     "maxShift": null,
+     "medianShift": null
+    }
+   ],
+   "pairs": 900,
+   "reading": "none",
+   "distance": {
+    "median": 0.91,
+    "p95": 0.98,
+    "max": 0.99
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-15T0915_quiet",
+   "day": "2025-09-15",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1800,
+   "receivers": [
+    {
+     "maxStep": 0.0,
+     "maxShift": 0.8,
+     "medianShift": 0.7
+    },
+    {
+     "maxStep": 0.0,
+     "maxShift": 0.1,
+     "medianShift": 0.0
+    }
+   ],
+   "pairs": 900,
+   "reading": "none",
+   "distance": {
+    "median": 1.6,
+    "p95": 1.7,
+    "max": 1.71
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-15T0930_quiet",
+   "day": "2025-09-15",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1800,
+   "receivers": [
+    {
+     "maxStep": 0.7,
+     "maxShift": 2.0,
+     "medianShift": 0.2
+    },
+    {
+     "maxStep": 0.0,
+     "maxShift": 0.1,
+     "medianShift": 0.1
+    }
+   ],
+   "pairs": 900,
+   "reading": "none",
+   "distance": {
+    "median": 1.54,
+    "p95": 1.68,
+    "max": 1.7
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-15T0945_quiet",
+   "day": "2025-09-15",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1800,
+   "receivers": [
+    {
+     "maxStep": 0.6,
+     "maxShift": 3.3,
+     "medianShift": 2.1
+    },
+    {
+     "maxStep": 0.0,
+     "maxShift": 0.1,
+     "medianShift": 0.1
+    }
+   ],
+   "pairs": 900,
+   "reading": "none",
+   "distance": {
+    "median": 2.6,
+    "p95": 3.35,
+    "max": 3.38
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-15T1000_quiet",
+   "day": "2025-09-15",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1800,
+   "receivers": [
+    {
+     "maxStep": 0.5,
+     "maxShift": 2.5,
+     "medianShift": 1.5
+    },
+    {
+     "maxStep": 0.0,
+     "maxShift": 0.3,
+     "medianShift": 0.1
+    }
+   ],
+   "pairs": 900,
+   "reading": "none",
+   "distance": {
+    "median": 2.56,
+    "p95": 3.35,
+    "max": 3.37
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-15T1015_quiet",
+   "day": "2025-09-15",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1799,
+   "receivers": [
+    {
+     "maxStep": 1.1,
+     "maxShift": 4.6,
+     "medianShift": 1.6
+    },
+    {
+     "maxStep": 0.0,
+     "maxShift": 0.2,
+     "medianShift": 0.1
+    }
+   ],
+   "pairs": 899,
+   "reading": "none",
+   "distance": {
+    "median": 2.41,
+    "p95": 5.24,
+    "max": 5.42
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-15T1030_quiet",
+   "day": "2025-09-15",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1800,
+   "receivers": [
+    {
+     "maxStep": 0.4,
+     "maxShift": 6.5,
+     "medianShift": 3.8
+    },
+    {
+     "maxStep": 0.0,
+     "maxShift": 0.1,
+     "medianShift": 0.1
+    }
+   ],
+   "pairs": 900,
+   "reading": "none",
+   "distance": {
+    "median": 2.99,
+    "p95": 3.76,
+    "max": 4.62
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-15T1045_quiet",
+   "day": "2025-09-15",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1800,
+   "receivers": [
+    {
+     "maxStep": 0.8,
+     "maxShift": 3.1,
+     "medianShift": 2.0
+    },
+    {
+     "maxStep": 0.0,
+     "maxShift": 0.1,
+     "medianShift": 0.0
+    }
+   ],
+   "pairs": 900,
+   "reading": "none",
+   "distance": {
+    "median": 4.31,
+    "p95": 6.87,
+    "max": 7.35
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-15T1100_quiet",
+   "day": "2025-09-15",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1799,
+   "receivers": [
+    {
+     "maxStep": 0.4,
+     "maxShift": 4.6,
+     "medianShift": 1.4
+    },
+    {
+     "maxStep": 0.0,
+     "maxShift": 0.1,
+     "medianShift": 0.0
+    }
+   ],
+   "pairs": 899,
+   "reading": "none",
+   "distance": {
+    "median": 4.62,
+    "p95": 5.51,
+    "max": 5.82
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-15T1115_quiet",
+   "day": "2025-09-15",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1800,
+   "receivers": [
+    {
+     "maxStep": 23.8,
+     "maxShift": 6029.5,
+     "medianShift": 2398.7
+    },
+    {
+     "maxStep": 23.8,
+     "maxShift": 6031.2,
+     "medianShift": 2397.9
+    }
+   ],
+   "pairs": 900,
+   "reading": "none",
+   "distance": {
+    "median": 3.6,
+    "p95": 7.63,
+    "max": 9.12
+   },
+   "distanceMark": true,
+   "morningLimitMark": true,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-15T1130_quiet",
+   "day": "2025-09-15",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1800,
+   "receivers": [
+    {
+     "maxStep": 0.7,
+     "maxShift": 6.9,
+     "medianShift": 4.6
+    },
+    {
+     "maxStep": 1.3,
+     "maxShift": 3.9,
+     "medianShift": 1.9
+    }
+   ],
+   "pairs": 900,
+   "reading": "none",
+   "distance": {
+    "median": 3.54,
+    "p95": 7.04,
+    "max": 7.84
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-15T1200_jamming_1.1.1",
+   "day": "2025-09-15",
+   "kind": "jamming",
+   "test": "1.1.1",
+   "seconds": 720,
+   "lines": 1440,
+   "receivers": [
+    {
+     "maxStep": 0.9,
+     "maxShift": 10.3,
+     "medianShift": 7.7
+    },
+    {
+     "maxStep": 0.6,
+     "maxShift": 3.4,
+     "medianShift": 0.0
+    }
+   ],
+   "pairs": 720,
+   "reading": "none",
+   "distance": {
+    "median": 2.2,
+    "p95": 3.83,
+    "max": 3.97
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-15T1216_jamming_1.1.4",
+   "day": "2025-09-15",
+   "kind": "jamming",
+   "test": "1.1.4",
+   "seconds": 722,
+   "lines": 1444,
+   "receivers": [
+    {
+     "maxStep": 0.1,
+     "maxShift": 9.4,
+     "medianShift": 8.5
+    },
+    {
+     "maxStep": 0.9,
+     "maxShift": 3.4,
+     "medianShift": 2.3
+    }
+   ],
+   "pairs": 722,
+   "reading": "none",
+   "distance": {
+    "median": 1.35,
+    "p95": 1.88,
+    "max": 2.02
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-15T1232_jamming_1.1.8",
+   "day": "2025-09-15",
+   "kind": "jamming",
+   "test": "1.1.8",
+   "seconds": 720,
+   "lines": 1440,
+   "receivers": [
+    {
+     "maxStep": 0.8,
+     "maxShift": 7.7,
+     "medianShift": 6.3
+    },
+    {
+     "maxStep": 0.6,
+     "maxShift": 3.5,
+     "medianShift": 1.0
+    }
+   ],
+   "pairs": 720,
+   "reading": "none",
+   "distance": {
+    "median": 2.55,
+    "p95": 2.86,
+    "max": 4.66
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-15T1248_jamming_1.1.12",
+   "day": "2025-09-15",
+   "kind": "jamming",
+   "test": "1.1.12",
+   "seconds": 718,
+   "lines": 1436,
+   "receivers": [
+    {
+     "maxStep": 0.0,
+     "maxShift": 6.8,
+     "medianShift": 6.7
+    },
+    {
+     "maxStep": 0.0,
+     "maxShift": 3.9,
+     "medianShift": 3.8
+    }
+   ],
+   "pairs": 718,
+   "reading": "none",
+   "distance": {
+    "median": 4.44,
+    "p95": 4.59,
+    "max": 4.61
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-15T1304_jamming_1.1.13",
+   "day": "2025-09-15",
+   "kind": "jamming",
+   "test": "1.1.13",
+   "seconds": 722,
+   "lines": 1443,
+   "receivers": [
+    {
+     "maxStep": 0.7,
+     "maxShift": 7.1,
+     "medianShift": 6.8
+    },
+    {
+     "maxStep": 0.0,
+     "maxShift": 5.0,
+     "medianShift": 4.8
+    }
+   ],
+   "pairs": 721,
+   "reading": "none",
+   "distance": {
+    "median": 5.56,
+    "p95": 5.9,
+    "max": 5.95
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-15T1320_jamming_1.1.16",
+   "day": "2025-09-15",
+   "kind": "jamming",
+   "test": "1.1.16",
+   "seconds": 720,
+   "lines": 1440,
+   "receivers": [
+    {
+     "maxStep": 0.6,
+     "maxShift": 8.4,
+     "medianShift": 7.0
+    },
+    {
+     "maxStep": 0.0,
+     "maxShift": 4.5,
+     "medianShift": 4.4
+    }
+   ],
+   "pairs": 720,
+   "reading": "none",
+   "distance": {
+    "median": 5.41,
+    "p95": 6.2,
+    "max": 6.92
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-15T1336_jamming_1.1.18",
+   "day": "2025-09-15",
+   "kind": "jamming",
+   "test": "1.1.18",
+   "seconds": 720,
+   "lines": 1440,
+   "receivers": [
+    {
+     "maxStep": 0.0,
+     "maxShift": 6.2,
+     "medianShift": 6.1
+    },
+    {
+     "maxStep": 0.0,
+     "maxShift": 1.6,
+     "medianShift": 1.5
+    }
+   ],
+   "pairs": 720,
+   "reading": "none",
+   "distance": {
+    "median": 2.09,
+    "p95": 2.13,
+    "max": 2.15
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-15T1352_jamming_1.1.19",
+   "day": "2025-09-15",
+   "kind": "jamming",
+   "test": "1.1.19",
+   "seconds": 720,
+   "lines": 1440,
+   "receivers": [
+    {
+     "maxStep": 0.0,
+     "maxShift": 6.1,
+     "medianShift": 6.0
+    },
+    {
+     "maxStep": 0.0,
+     "maxShift": 1.4,
+     "medianShift": 1.3
+    }
+   ],
+   "pairs": 720,
+   "reading": "none",
+   "distance": {
+    "median": 1.64,
+    "p95": 1.76,
+    "max": 1.82
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-15T1408_jamming_1.1.20",
+   "day": "2025-09-15",
+   "kind": "jamming",
+   "test": "1.1.20",
+   "seconds": 720,
+   "lines": 1434,
+   "receivers": [
+    {
+     "maxStep": 0.0,
+     "maxShift": 5.9,
+     "medianShift": 5.9
+    },
+    {
+     "maxStep": 21.1,
+     "maxShift": 30.5,
+     "medianShift": 9.1
+    }
+   ],
+   "pairs": 714,
+   "reading": "none",
+   "distance": {
+    "median": 9.49,
+    "p95": 24.16,
+    "max": 31.03
+   },
+   "distanceMark": true,
+   "morningLimitMark": true,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-15T1440_jamming_1.1.22",
+   "day": "2025-09-15",
+   "kind": "jamming",
+   "test": "1.1.22",
+   "seconds": 718,
+   "lines": 510,
+   "receivers": [
+    {
+     "maxStep": 137.8,
+     "maxShift": 164.8,
+     "medianShift": 7.4
+    },
+    {
+     "maxStep": 26.6,
+     "maxShift": 26.6,
+     "medianShift": 2.0
+    }
+   ],
+   "pairs": 39,
+   "reading": "none",
+   "distance": {
+    "median": 10.65,
+    "p95": 152.08,
+    "max": 159.88
+   },
+   "distanceMark": true,
+   "morningLimitMark": true,
+   "lossMark": true,
+   "impossibleStep": true,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-15T1456_jamming_1.1.23",
+   "day": "2025-09-15",
+   "kind": "jamming",
+   "test": "1.1.23",
+   "seconds": 721,
+   "lines": 1442,
+   "receivers": [
+    {
+     "maxStep": 0.3,
+     "maxShift": 8.6,
+     "medianShift": 7.7
+    },
+    {
+     "maxStep": 0.4,
+     "maxShift": 2.4,
+     "medianShift": 2.0
+    }
+   ],
+   "pairs": 721,
+   "reading": "none",
+   "distance": {
+    "median": 1.67,
+    "p95": 2.4,
+    "max": 3.31
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-15T1512_jamming_1.1.26",
+   "day": "2025-09-15",
+   "kind": "jamming",
+   "test": "1.1.26",
+   "seconds": 721,
+   "lines": 1442,
+   "receivers": [
+    {
+     "maxStep": 0.0,
+     "maxShift": 7.3,
+     "medianShift": 7.3
+    },
+    {
+     "maxStep": 0.0,
+     "maxShift": 2.7,
+     "medianShift": 2.6
+    }
+   ],
+   "pairs": 721,
+   "reading": "none",
+   "distance": {
+    "median": 1.0,
+    "p95": 1.07,
+    "max": 1.08
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-15T1528_jamming_1.1.27",
+   "day": "2025-09-15",
+   "kind": "jamming",
+   "test": "1.1.27",
+   "seconds": 721,
+   "lines": 1217,
+   "receivers": [
+    {
+     "maxStep": 152.7,
+     "maxShift": 422.0,
+     "medianShift": 95.8
+    },
+    {
+     "maxStep": 0.0,
+     "maxShift": 2.3,
+     "medianShift": 2.3
+    }
+   ],
+   "pairs": 496,
+   "reading": "none",
+   "distance": {
+    "median": 93.82,
+    "p95": 320.97,
+    "max": 427.3
+   },
+   "distanceMark": true,
+   "morningLimitMark": true,
+   "lossMark": true,
+   "impossibleStep": true,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-15T1544_jamming_1.1.29",
+   "day": "2025-09-15",
+   "kind": "jamming",
+   "test": "1.1.29",
+   "seconds": 720,
+   "lines": 1440,
+   "receivers": [
+    {
+     "maxStep": 32.7,
+     "maxShift": 1928.3,
+     "medianShift": 4.7
+    },
+    {
+     "maxStep": 34.6,
+     "maxShift": 1932.7,
+     "medianShift": 2.0
+    }
+   ],
+   "pairs": 720,
+   "reading": "none",
+   "distance": {
+    "median": 3.55,
+    "p95": 6.04,
+    "max": 22.99
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-15T1600_quiet",
+   "day": "2025-09-15",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1797,
+   "receivers": [
+    {
+     "maxStep": 16.4,
+     "maxShift": 1562.5,
+     "medianShift": 1555.1
+    },
+    {
+     "maxStep": 16.9,
+     "maxShift": 1574.1,
+     "medianShift": 1566.2
+    }
+   ],
+   "pairs": 897,
+   "reading": "none",
+   "distance": {
+    "median": 2.16,
+    "p95": 3.83,
+    "max": 12.15
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-15T1615_quiet",
+   "day": "2025-09-15",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1800,
+   "receivers": [
+    {
+     "maxStep": 0.8,
+     "maxShift": 3.0,
+     "medianShift": 1.8
+    },
+    {
+     "maxStep": 0.0,
+     "maxShift": 0.4,
+     "medianShift": 0.2
+    }
+   ],
+   "pairs": 900,
+   "reading": "none",
+   "distance": {
+    "median": 2.87,
+    "p95": 4.17,
+    "max": 4.29
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-15T1630_quiet",
+   "day": "2025-09-15",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1797,
+   "receivers": [
+    {
+     "maxStep": 21.9,
+     "maxShift": 2764.4,
+     "medianShift": 1.6
+    },
+    {
+     "maxStep": 23.5,
+     "maxShift": 2764.9,
+     "medianShift": 0.1
+    }
+   ],
+   "pairs": 898,
+   "reading": "none",
+   "distance": {
+    "median": 1.97,
+    "p95": 3.98,
+    "max": 8.02
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-17T0600_quiet",
+   "day": "2025-09-17",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1795,
+   "receivers": [
+    {
+     "maxStep": 21.9,
+     "maxShift": null,
+     "medianShift": null
+    },
+    {
+     "maxStep": 23.1,
+     "maxShift": null,
+     "medianShift": null
+    }
+   ],
+   "pairs": 896,
+   "reading": "none",
+   "distance": {
+    "median": 4.83,
+    "p95": 6.66,
+    "max": 23.04
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-17T0615_quiet",
+   "day": "2025-09-17",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1800,
+   "receivers": [
+    {
+     "maxStep": 0.7,
+     "maxShift": 1.8,
+     "medianShift": 0.4
+    },
+    {
+     "maxStep": 0.5,
+     "maxShift": 2.3,
+     "medianShift": 1.0
+    }
+   ],
+   "pairs": 900,
+   "reading": "none",
+   "distance": {
+    "median": 3.32,
+    "p95": 4.24,
+    "max": 4.34
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-17T0630_quiet",
+   "day": "2025-09-17",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1779,
+   "receivers": [
+    {
+     "maxStep": 0.8,
+     "maxShift": 6.5,
+     "medianShift": 1.2
+    },
+    {
+     "maxStep": 0.4,
+     "maxShift": 3.0,
+     "medianShift": 0.2
+    }
+   ],
+   "pairs": 879,
+   "reading": "none",
+   "distance": {
+    "median": 3.26,
+    "p95": 4.79,
+    "max": 5.21
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-17T0700_spoofing_2.1.1",
+   "day": "2025-09-17",
+   "kind": "spoofing",
+   "test": "2.1.1",
+   "seconds": 2399,
+   "lines": 4525,
+   "receivers": [
+    {
+     "maxStep": 17.8,
+     "maxShift": 244436.8,
+     "medianShift": 244435.9
+    },
+    {
+     "maxStep": 69.6,
+     "maxShift": 244443.3,
+     "medianShift": 3.8
+    }
+   ],
+   "pairs": 2185,
+   "reading": "none",
+   "distance": {
+    "median": 244437.39,
+    "p95": 244438.72,
+    "max": 244486.3
+   },
+   "distanceMark": true,
+   "morningLimitMark": true,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-17T0800_spoofing_2.1.3",
+   "day": "2025-09-17",
+   "kind": "spoofing",
+   "test": "2.1.3",
+   "seconds": 900,
+   "lines": 899,
+   "receivers": [
+    {
+     "maxStep": 2557.2,
+     "maxShift": 1871.9,
+     "medianShift": 2.6
+    },
+    {
+     "maxStep": null,
+     "maxShift": null,
+     "medianShift": null
+    }
+   ],
+   "pairs": 0,
+   "reading": null,
+   "distance": null,
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": true,
+   "impossibleStep": true,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-17T0820_spoofing_2.1.2",
+   "day": "2025-09-17",
+   "kind": "spoofing",
+   "test": "2.1.2",
+   "seconds": 900,
+   "lines": 1754,
+   "receivers": [
+    {
+     "maxStep": 12.7,
+     "maxShift": 244441.0,
+     "medianShift": 244436.1
+    },
+    {
+     "maxStep": 3.3,
+     "maxShift": 244438.3,
+     "medianShift": 244437.7
+    }
+   ],
+   "pairs": 877,
+   "reading": "none",
+   "distance": {
+    "median": 0.37,
+    "p95": 0.87,
+    "max": 5.6
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-17T0840_spoofing_2.1.5",
+   "day": "2025-09-17",
+   "kind": "spoofing",
+   "test": "2.1.5",
+   "seconds": 900,
+   "lines": 1733,
+   "receivers": [
+    {
+     "maxStep": 99.8,
+     "maxShift": 244435.6,
+     "medianShift": 8.1
+    },
+    {
+     "maxStep": 0.9,
+     "maxShift": 244436.5,
+     "medianShift": 244436.4
+    }
+   ],
+   "pairs": 833,
+   "reading": "none",
+   "distance": {
+    "median": 244435.7,
+    "p95": 244443.66,
+    "max": 244447.21
+   },
+   "distanceMark": true,
+   "morningLimitMark": true,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-17T0925_spoofing_2.1.9",
+   "day": "2025-09-17",
+   "kind": "spoofing",
+   "test": "2.1.9",
+   "seconds": 1201,
+   "lines": 1779,
+   "receivers": [
+    {
+     "maxStep": 27.0,
+     "maxShift": 1241.1,
+     "medianShift": 25.2
+    },
+    {
+     "maxStep": 27.1,
+     "maxShift": 1240.8,
+     "medianShift": 22.1
+    }
+   ],
+   "pairs": 873,
+   "reading": "none",
+   "distance": {
+    "median": 0.68,
+    "p95": 2.0,
+    "max": 7.92
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": true,
+   "impossibleStep": false,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-17T0950_spoofing_2.1.10",
+   "day": "2025-09-17",
+   "kind": "spoofing",
+   "test": "2.1.10",
+   "seconds": 917,
+   "lines": 1167,
+   "receivers": [
+    {
+     "maxStep": 49.8,
+     "maxShift": 1259.9,
+     "medianShift": 33.1
+    },
+    {
+     "maxStep": 27.2,
+     "maxShift": 1240.2,
+     "medianShift": 25.4
+    }
+   ],
+   "pairs": 576,
+   "reading": "none",
+   "distance": {
+    "median": 0.81,
+    "p95": 18.85,
+    "max": 49.62
+   },
+   "distanceMark": false,
+   "morningLimitMark": true,
+   "lossMark": true,
+   "impossibleStep": false,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-17T1030_spoofing_2.8.1",
+   "day": "2025-09-17",
+   "kind": "spoofing",
+   "test": "2.8.1",
+   "seconds": 600,
+   "lines": 33,
+   "receivers": [
+    {
+     "maxStep": null,
+     "maxShift": null,
+     "medianShift": null
+    },
+    {
+     "maxStep": 0.0,
+     "maxShift": 2.7,
+     "medianShift": 2.7
+    }
+   ],
+   "pairs": 0,
+   "reading": null,
+   "distance": null,
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": true,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-17T1045_spoofing_2.8.2",
+   "day": "2025-09-17",
+   "kind": "spoofing",
+   "test": "2.8.2",
+   "seconds": 901,
+   "lines": 1766,
+   "receivers": [
+    {
+     "maxStep": 117.1,
+     "maxShift": 121.1,
+     "medianShift": 13.7
+    },
+    {
+     "maxStep": 91.9,
+     "maxShift": 124.3,
+     "medianShift": 123.9
+    }
+   ],
+   "pairs": 880,
+   "reading": "none",
+   "distance": {
+    "median": 123.45,
+    "p95": 124.77,
+    "max": 124.78
+   },
+   "distanceMark": false,
+   "morningLimitMark": true,
+   "lossMark": false,
+   "impossibleStep": true,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-17T1105_spoofing_2.8.2",
+   "day": "2025-09-17",
+   "kind": "spoofing",
+   "test": "2.8.2",
+   "seconds": 600,
+   "lines": 922,
+   "receivers": [
+    {
+     "maxStep": 24.1,
+     "maxShift": 33.3,
+     "medianShift": 10.9
+    },
+    {
+     "maxStep": 100.7,
+     "maxShift": 130.3,
+     "medianShift": 126.8
+    }
+   ],
+   "pairs": 369,
+   "reading": "none",
+   "distance": {
+    "median": 132.8,
+    "p95": 137.68,
+    "max": 137.78
+   },
+   "distanceMark": false,
+   "morningLimitMark": true,
+   "lossMark": true,
+   "impossibleStep": true,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-17T1130_quiet",
+   "day": "2025-09-17",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1800,
+   "receivers": [
+    {
+     "maxStep": 0.2,
+     "maxShift": 42.8,
+     "medianShift": 30.1
+    },
+    {
+     "maxStep": 1.1,
+     "maxShift": 28.7,
+     "medianShift": 20.9
+    }
+   ],
+   "pairs": 900,
+   "reading": "none",
+   "distance": {
+    "median": 170.18,
+    "p95": 195.29,
+    "max": 202.12
+   },
+   "distanceMark": true,
+   "morningLimitMark": true,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-17T1200_spoofing_2.2.3",
+   "day": "2025-09-17",
+   "kind": "spoofing",
+   "test": "2.2.3",
+   "seconds": 899,
+   "lines": 1430,
+   "receivers": [
+    {
+     "maxStep": 1367.3,
+     "maxShift": 1221.3,
+     "medianShift": 1161.0
+    },
+    {
+     "maxStep": 1.8,
+     "maxShift": 1211.5,
+     "medianShift": 1192.5
+    }
+   ],
+   "pairs": 639,
+   "reading": "none",
+   "distance": {
+    "median": 77.82,
+    "p95": 120.95,
+    "max": 1264.74
+   },
+   "distanceMark": false,
+   "morningLimitMark": true,
+   "lossMark": true,
+   "impossibleStep": true,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-17T1220_spoofing_2.2.5",
+   "day": "2025-09-17",
+   "kind": "spoofing",
+   "test": "2.2.5",
+   "seconds": 900,
+   "lines": 1750,
+   "receivers": [
+    {
+     "maxStep": 38.0,
+     "maxShift": 183.6,
+     "medianShift": 180.4
+    },
+    {
+     "maxStep": 6.0,
+     "maxShift": 177.1,
+     "medianShift": 176.4
+    }
+   ],
+   "pairs": 850,
+   "reading": "none",
+   "distance": {
+    "median": 96.38,
+    "p95": 101.07,
+    "max": 223.99
+   },
+   "distanceMark": false,
+   "morningLimitMark": true,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-17T1240_spoofing_2.2.2",
+   "day": "2025-09-17",
+   "kind": "spoofing",
+   "test": "2.2.2",
+   "seconds": 900,
+   "lines": 1074,
+   "receivers": [
+    {
+     "maxStep": 90.5,
+     "maxShift": 242.4,
+     "medianShift": 139.3
+    },
+    {
+     "maxStep": 1348.2,
+     "maxShift": 2594.4,
+     "medianShift": 184.9
+    }
+   ],
+   "pairs": 420,
+   "reading": "none",
+   "distance": {
+    "median": 54.47,
+    "p95": 71.32,
+    "max": 144.11
+   },
+   "distanceMark": false,
+   "morningLimitMark": true,
+   "lossMark": true,
+   "impossibleStep": true,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-17T1325_spoofing_2.3.8",
+   "day": "2025-09-17",
+   "kind": "spoofing",
+   "test": "2.3.8",
+   "seconds": 610,
+   "lines": 1150,
+   "receivers": [
+    {
+     "maxStep": 0.0,
+     "maxShift": 167.6,
+     "medianShift": 167.3
+    },
+    {
+     "maxStep": 5784.6,
+     "maxShift": 9035.9,
+     "medianShift": 574.4
+    }
+   ],
+   "pairs": 540,
+   "reading": "none",
+   "distance": {
+    "median": 592.99,
+    "p95": 8686.68,
+    "max": 9107.27
+   },
+   "distanceMark": true,
+   "morningLimitMark": true,
+   "lossMark": true,
+   "impossibleStep": true,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-17T1340_spoofing_2.3.5",
+   "day": "2025-09-17",
+   "kind": "spoofing",
+   "test": "2.3.5",
+   "seconds": 612,
+   "lines": 314,
+   "receivers": [
+    {
+     "maxStep": 161.8,
+     "maxShift": 783.5,
+     "medianShift": 164.4
+    },
+    {
+     "maxStep": 427.7,
+     "maxShift": 1134.3,
+     "medianShift": 49.6
+    }
+   ],
+   "pairs": 52,
+   "reading": "none",
+   "distance": {
+    "median": 128.18,
+    "p95": 128.68,
+    "max": 171.16
+   },
+   "distanceMark": false,
+   "morningLimitMark": true,
+   "lossMark": true,
+   "impossibleStep": true,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-17T1355_spoofing_2.3.10",
+   "day": "2025-09-17",
+   "kind": "spoofing",
+   "test": "2.3.10",
+   "seconds": 610,
+   "lines": 1012,
+   "receivers": [
+    {
+     "maxStep": 117.2,
+     "maxShift": 1212.1,
+     "medianShift": 171.1
+    },
+    {
+     "maxStep": 77.0,
+     "maxShift": 1239.7,
+     "medianShift": 58.3
+    }
+   ],
+   "pairs": 441,
+   "reading": "none",
+   "distance": {
+    "median": 10.84,
+    "p95": 47.03,
+    "max": 75.35
+   },
+   "distanceMark": false,
+   "morningLimitMark": true,
+   "lossMark": true,
+   "impossibleStep": true,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-17T1410_spoofing_2.3.11",
+   "day": "2025-09-17",
+   "kind": "spoofing",
+   "test": "2.3.11",
+   "seconds": 915,
+   "lines": 1144,
+   "receivers": [
+    {
+     "maxStep": 36.1,
+     "maxShift": 1220.0,
+     "medianShift": 132.2
+    },
+    {
+     "maxStep": 49.9,
+     "maxShift": 1252.3,
+     "medianShift": 39.9
+    }
+   ],
+   "pairs": 539,
+   "reading": "none",
+   "distance": {
+    "median": 4.29,
+    "p95": 19.23,
+    "max": 108.9
+   },
+   "distanceMark": false,
+   "morningLimitMark": true,
+   "lossMark": true,
+   "impossibleStep": false,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-17T1455_spoofing_2.3.15",
+   "day": "2025-09-17",
+   "kind": "spoofing",
+   "test": "2.3.15",
+   "seconds": 632,
+   "lines": 1178,
+   "receivers": [
+    {
+     "maxStep": 651.3,
+     "maxShift": 3242.1,
+     "medianShift": 1135.9
+    },
+    {
+     "maxStep": 1230.4,
+     "maxShift": 3322.6,
+     "medianShift": 1184.3
+    }
+   ],
+   "pairs": 546,
+   "reading": "none",
+   "distance": {
+    "median": 4.05,
+    "p95": 719.15,
+    "max": 1216.24
+   },
+   "distanceMark": true,
+   "morningLimitMark": true,
+   "lossMark": true,
+   "impossibleStep": true,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-17T1510_spoofing_2.3.12",
+   "day": "2025-09-17",
+   "kind": "spoofing",
+   "test": "2.3.12",
+   "seconds": 601,
+   "lines": 596,
+   "receivers": [
+    {
+     "maxStep": 138.4,
+     "maxShift": 207.6,
+     "medianShift": 122.5
+    },
+    {
+     "maxStep": 212.1,
+     "maxShift": 884.2,
+     "medianShift": 473.0
+    }
+   ],
+   "pairs": 15,
+   "reading": "none",
+   "distance": {
+    "median": 842.84,
+    "p95": 863.94,
+    "max": 903.53
+   },
+   "distanceMark": true,
+   "morningLimitMark": true,
+   "lossMark": true,
+   "impossibleStep": true,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-17T1530_spoofing_2.3.13",
+   "day": "2025-09-17",
+   "kind": "spoofing",
+   "test": "2.3.13",
+   "seconds": 606,
+   "lines": 1141,
+   "receivers": [
+    {
+     "maxStep": 34.4,
+     "maxShift": 524.3,
+     "medianShift": 347.5
+    },
+    {
+     "maxStep": 24.3,
+     "maxShift": 862.1,
+     "medianShift": 353.1
+    }
+   ],
+   "pairs": 544,
+   "reading": "none",
+   "distance": {
+    "median": 189.45,
+    "p95": 665.44,
+    "max": 690.97
+   },
+   "distanceMark": true,
+   "morningLimitMark": true,
+   "lossMark": true,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-17T1545_spoofing_2.3.15",
+   "day": "2025-09-17",
+   "kind": "spoofing",
+   "test": "2.3.15",
+   "seconds": 743,
+   "lines": 833,
+   "receivers": [
+    {
+     "maxStep": 837.1,
+     "maxShift": 3767.8,
+     "medianShift": 705.0
+    },
+    {
+     "maxStep": 408.3,
+     "maxShift": 3179.9,
+     "medianShift": 670.2
+    }
+   ],
+   "pairs": 91,
+   "reading": "none",
+   "distance": {
+    "median": 312.45,
+    "p95": 1333.82,
+    "max": 1840.87
+   },
+   "distanceMark": true,
+   "morningLimitMark": true,
+   "lossMark": true,
+   "impossibleStep": true,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-17T1615_quiet",
+   "day": "2025-09-17",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1763,
+   "receivers": [
+    {
+     "maxStep": 7.9,
+     "maxShift": 7.9,
+     "medianShift": 0.3
+    },
+    {
+     "maxStep": 0.0,
+     "maxShift": 1.3,
+     "medianShift": 0.6
+    }
+   ],
+   "pairs": 863,
+   "reading": "none",
+   "distance": {
+    "median": 7.31,
+    "p95": 7.81,
+    "max": 7.84
+   },
+   "distanceMark": false,
+   "morningLimitMark": true,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-17T1630_quiet",
+   "day": "2025-09-17",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1767,
+   "receivers": [
+    {
+     "maxStep": 0.0,
+     "maxShift": 1.0,
+     "medianShift": 0.4
+    },
+    {
+     "maxStep": 3.4,
+     "maxShift": 24.3,
+     "medianShift": 9.4
+    }
+   ],
+   "pairs": 867,
+   "reading": "none",
+   "distance": {
+    "median": 5.63,
+    "p95": 6.84,
+    "max": 22.44
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-17T1700_spoofing_2.3.17",
+   "day": "2025-09-17",
+   "kind": "spoofing",
+   "test": "2.3.17",
+   "seconds": 10799,
+   "lines": 17925,
+   "receivers": [
+    {
+     "maxStep": 2216.0,
+     "maxShift": 3099.3,
+     "medianShift": 197.4
+    },
+    {
+     "maxStep": 48.5,
+     "maxShift": 357.7,
+     "medianShift": 196.0
+    }
+   ],
+   "pairs": 7135,
+   "reading": "none",
+   "distance": {
+    "median": 0.62,
+    "p95": 71.62,
+    "max": 2813.73
+   },
+   "distanceMark": false,
+   "morningLimitMark": true,
+   "lossMark": true,
+   "impossibleStep": true,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-18T0600_quiet",
+   "day": "2025-09-18",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1800,
+   "receivers": [
+    {
+     "maxStep": 0.4,
+     "maxShift": null,
+     "medianShift": null
+    },
+    {
+     "maxStep": 0.5,
+     "maxShift": null,
+     "medianShift": null
+    }
+   ],
+   "pairs": 900,
+   "reading": "none",
+   "distance": {
+    "median": 2.45,
+    "p95": 2.9,
+    "max": 3.25
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-18T0615_quiet",
+   "day": "2025-09-18",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1800,
+   "receivers": [
+    {
+     "maxStep": 0.5,
+     "maxShift": 5.3,
+     "medianShift": 2.5
+    },
+    {
+     "maxStep": 1.1,
+     "maxShift": 3.0,
+     "medianShift": 0.7
+    }
+   ],
+   "pairs": 900,
+   "reading": "none",
+   "distance": {
+    "median": 2.52,
+    "p95": 3.29,
+    "max": 3.82
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-18T0630_quiet",
+   "day": "2025-09-18",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1800,
+   "receivers": [
+    {
+     "maxStep": 0.3,
+     "maxShift": 1.4,
+     "medianShift": 1.1
+    },
+    {
+     "maxStep": 0.3,
+     "maxShift": 2.0,
+     "medianShift": 1.0
+    }
+   ],
+   "pairs": 900,
+   "reading": "none",
+   "distance": {
+    "median": 2.87,
+    "p95": 3.84,
+    "max": 4.22
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-18T0700_spoofing_2.5.2",
+   "day": "2025-09-18",
+   "kind": "spoofing",
+   "test": "2.5.2",
+   "seconds": 1798,
+   "lines": 3595,
+   "receivers": [
+    {
+     "maxStep": 13.5,
+     "maxShift": 2451.1,
+     "medianShift": 2269.7
+    },
+    {
+     "maxStep": 13.3,
+     "maxShift": 2450.6,
+     "medianShift": 2270.5
+    }
+   ],
+   "pairs": 1797,
+   "reading": "none",
+   "distance": {
+    "median": 3.08,
+    "p95": 4.17,
+    "max": 4.27
+   },
+   "distanceMark": false,
+   "morningLimitMark": true,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-18T0755_spoofing_2.4.3",
+   "day": "2025-09-18",
+   "kind": "spoofing",
+   "test": "2.4.3",
+   "seconds": 901,
+   "lines": 1802,
+   "receivers": [
+    {
+     "maxStep": 0.4,
+     "maxShift": 2273.6,
+     "medianShift": 2272.9
+    },
+    {
+     "maxStep": 0.3,
+     "maxShift": 2270.4,
+     "medianShift": 2269.0
+    }
+   ],
+   "pairs": 901,
+   "reading": "none",
+   "distance": {
+    "median": 3.1,
+    "p95": 3.64,
+    "max": 3.78
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-18T0820_spoofing_2.4.12",
+   "day": "2025-09-18",
+   "kind": "spoofing",
+   "test": "2.4.12",
+   "seconds": 899,
+   "lines": 733,
+   "receivers": [
+    {
+     "maxStep": 20.5,
+     "maxShift": 4178.4,
+     "medianShift": 1696.9
+    },
+    {
+     "maxStep": 35.1,
+     "maxShift": 4082.3,
+     "medianShift": 1899.1
+    }
+   ],
+   "pairs": 335,
+   "reading": "none",
+   "distance": {
+    "median": 1.96,
+    "p95": 6.46,
+    "max": 17.84
+   },
+   "distanceMark": false,
+   "morningLimitMark": true,
+   "lossMark": true,
+   "impossibleStep": false,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-18T0850_spoofing_2.4.13",
+   "day": "2025-09-18",
+   "kind": "spoofing",
+   "test": "2.4.13",
+   "seconds": 901,
+   "lines": 168,
+   "receivers": [
+    {
+     "maxStep": 59.6,
+     "maxShift": 4375.2,
+     "medianShift": 4177.8
+    },
+    {
+     "maxStep": 0.1,
+     "maxShift": 4182.5,
+     "medianShift": 4182.5
+    }
+   ],
+   "pairs": 20,
+   "reading": "too-few-changes",
+   "distance": {
+    "median": 2.91,
+    "p95": 3.38,
+    "max": 3.38
+   },
+   "distanceMark": false,
+   "morningLimitMark": false,
+   "lossMark": true,
+   "impossibleStep": false,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-18T0935_spoofing_2.5.22",
+   "day": "2025-09-18",
+   "kind": "spoofing",
+   "test": "2.5.22",
+   "seconds": 1501,
+   "lines": 1262,
+   "receivers": [
+    {
+     "maxStep": 361.6,
+     "maxShift": 4591.7,
+     "medianShift": 4461.4
+    },
+    {
+     "maxStep": 354.2,
+     "maxShift": 4512.0,
+     "medianShift": 4372.5
+    }
+   ],
+   "pairs": 296,
+   "reading": "none",
+   "distance": {
+    "median": 118.04,
+    "p95": 342.52,
+    "max": 389.52
+   },
+   "distanceMark": true,
+   "morningLimitMark": true,
+   "lossMark": true,
+   "impossibleStep": true,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-18T1025_spoofing_2.5.25",
+   "day": "2025-09-18",
+   "kind": "spoofing",
+   "test": "2.5.25",
+   "seconds": 2100,
+   "lines": 2636,
+   "receivers": [
+    {
+     "maxStep": 379.2,
+     "maxShift": 4542.7,
+     "medianShift": 4404.7
+    },
+    {
+     "maxStep": 140.7,
+     "maxShift": 4398.7,
+     "medianShift": 4321.0
+    }
+   ],
+   "pairs": 847,
+   "reading": "none",
+   "distance": {
+    "median": 564.4,
+    "p95": 639.84,
+    "max": 651.2
+   },
+   "distanceMark": true,
+   "morningLimitMark": true,
+   "lossMark": true,
+   "impossibleStep": true,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-18T1115_quiet",
+   "day": "2025-09-18",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1800,
+   "receivers": [
+    {
+     "maxStep": 2.1,
+     "maxShift": 28.8,
+     "medianShift": 19.0
+    },
+    {
+     "maxStep": 2.2,
+     "maxShift": 5.9,
+     "medianShift": 2.6
+    }
+   ],
+   "pairs": 900,
+   "reading": "none",
+   "distance": {
+    "median": 21.24,
+    "p95": 27.82,
+    "max": 28.44
+   },
+   "distanceMark": false,
+   "morningLimitMark": true,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-18T1130_quiet",
+   "day": "2025-09-18",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1799,
+   "receivers": [
+    {
+     "maxStep": 0.9,
+     "maxShift": 20.4,
+     "medianShift": 6.2
+    },
+    {
+     "maxStep": 0.8,
+     "maxShift": 6.8,
+     "medianShift": 3.0
+    }
+   ],
+   "pairs": 899,
+   "reading": "none",
+   "distance": {
+    "median": 27.93,
+    "p95": 35.44,
+    "max": 36.09
+   },
+   "distanceMark": false,
+   "morningLimitMark": true,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-18T1200_spoofing_2.5.5",
+   "day": "2025-09-18",
+   "kind": "spoofing",
+   "test": "2.5.5",
+   "seconds": 900,
+   "lines": 1275,
+   "receivers": [
+    {
+     "maxStep": 25.8,
+     "maxShift": 18.7,
+     "medianShift": 16.7
+    },
+    {
+     "maxStep": 862.4,
+     "maxShift": 11644.7,
+     "medianShift": 62.5
+    }
+   ],
+   "pairs": 375,
+   "reading": "none",
+   "distance": {
+    "median": 69.44,
+    "p95": 6634.54,
+    "max": 11652.67
+   },
+   "distanceMark": true,
+   "morningLimitMark": true,
+   "lossMark": true,
+   "impossibleStep": true,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-18T1220_spoofing_2.5.4",
+   "day": "2025-09-18",
+   "kind": "spoofing",
+   "test": "2.5.4",
+   "seconds": 898,
+   "lines": 1746,
+   "receivers": [
+    {
+     "maxStep": 11.3,
+     "maxShift": 154.1,
+     "medianShift": 133.5
+    },
+    {
+     "maxStep": 61.4,
+     "maxShift": 171.9,
+     "medianShift": 143.1
+    }
+   ],
+   "pairs": 852,
+   "reading": "none",
+   "distance": {
+    "median": 21.32,
+    "p95": 30.56,
+    "max": 162.25
+   },
+   "distanceMark": false,
+   "morningLimitMark": true,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-18T1240_spoofing_2.5.6",
+   "day": "2025-09-18",
+   "kind": "spoofing",
+   "test": "2.5.6",
+   "seconds": 900,
+   "lines": 803,
+   "receivers": [
+    {
+     "maxStep": 5.1,
+     "maxShift": 100.4,
+     "medianShift": 40.9
+    },
+    {
+     "maxStep": 296.1,
+     "maxShift": 248.2,
+     "medianShift": 110.1
+    }
+   ],
+   "pairs": 19,
+   "reading": "too-few-changes",
+   "distance": {
+    "median": 11.88,
+    "p95": 167.43,
+    "max": 167.48
+   },
+   "distanceMark": false,
+   "morningLimitMark": true,
+   "lossMark": true,
+   "impossibleStep": true,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-18T1325_spoofing_2.5.13",
+   "day": "2025-09-18",
+   "kind": "spoofing",
+   "test": "2.5.13",
+   "seconds": 899,
+   "lines": 1248,
+   "receivers": [
+    {
+     "maxStep": 62.9,
+     "maxShift": 212.8,
+     "medianShift": 31.6
+    },
+    {
+     "maxStep": 284.5,
+     "maxShift": 276.8,
+     "medianShift": 75.9
+    }
+   ],
+   "pairs": 348,
+   "reading": "none",
+   "distance": {
+    "median": 243.89,
+    "p95": 294.51,
+    "max": 317.04
+   },
+   "distanceMark": true,
+   "morningLimitMark": true,
+   "lossMark": true,
+   "impossibleStep": true,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-18T1345_spoofing_2.5.15",
+   "day": "2025-09-18",
+   "kind": "spoofing",
+   "test": "2.5.15",
+   "seconds": 901,
+   "lines": 1802,
+   "receivers": [
+    {
+     "maxStep": 14.5,
+     "maxShift": 300.9,
+     "medianShift": 146.8
+    },
+    {
+     "maxStep": 3.1,
+     "maxShift": 43.6,
+     "medianShift": 30.1
+    }
+   ],
+   "pairs": 901,
+   "reading": "none",
+   "distance": {
+    "median": 167.67,
+    "p95": 283.13,
+    "max": 294.84
+   },
+   "distanceMark": true,
+   "morningLimitMark": true,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-18T1415_spoofing_2.5.16",
+   "day": "2025-09-18",
+   "kind": "spoofing",
+   "test": "2.5.16",
+   "seconds": 1500,
+   "lines": 2228,
+   "receivers": [
+    {
+     "maxStep": 92.1,
+     "maxShift": 184.6,
+     "medianShift": 156.9
+    },
+    {
+     "maxStep": 175.2,
+     "maxShift": 197.3,
+     "medianShift": 51.9
+    }
+   ],
+   "pairs": 1028,
+   "reading": "none",
+   "distance": {
+    "median": 79.8,
+    "p95": 106.74,
+    "max": 115.04
+   },
+   "distanceMark": false,
+   "morningLimitMark": true,
+   "lossMark": true,
+   "impossibleStep": true,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-18T1455_spoofing_2.5.26",
+   "day": "2025-09-18",
+   "kind": "spoofing",
+   "test": "2.5.26",
+   "seconds": 1500,
+   "lines": 2908,
+   "receivers": [
+    {
+     "maxStep": 179.9,
+     "maxShift": 273.8,
+     "medianShift": 123.6
+    },
+    {
+     "maxStep": 94.4,
+     "maxShift": 134.6,
+     "medianShift": 27.6
+    }
+   ],
+   "pairs": 1424,
+   "reading": "none",
+   "distance": {
+    "median": 113.91,
+    "p95": 313.71,
+    "max": 316.74
+   },
+   "distanceMark": true,
+   "morningLimitMark": true,
+   "lossMark": false,
+   "impossibleStep": true,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-18T1530_spoofing_2.5.28",
+   "day": "2025-09-18",
+   "kind": "spoofing",
+   "test": "2.5.28",
+   "seconds": 1799,
+   "lines": 2477,
+   "receivers": [
+    {
+     "maxStep": 875.5,
+     "maxShift": 994.2,
+     "medianShift": 192.7
+    },
+    {
+     "maxStep": 8898.1,
+     "maxShift": 8793.1,
+     "medianShift": 83.7
+    }
+   ],
+   "pairs": 1044,
+   "reading": "none",
+   "distance": {
+    "median": 213.87,
+    "p95": 357.9,
+    "max": 913.41
+   },
+   "distanceMark": true,
+   "morningLimitMark": true,
+   "lossMark": true,
+   "impossibleStep": true,
+   "shifted": true
+  },
+  {
+   "name": "2025-09-18T1615_quiet",
+   "day": "2025-09-18",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1789,
+   "receivers": [
+    {
+     "maxStep": 0.1,
+     "maxShift": 13.5,
+     "medianShift": 7.7
+    },
+    {
+     "maxStep": 3.9,
+     "maxShift": 83.4,
+     "medianShift": 25.7
+    }
+   ],
+   "pairs": 889,
+   "reading": "none",
+   "distance": {
+    "median": 168.2,
+    "p95": 218.81,
+    "max": 220.09
+   },
+   "distanceMark": true,
+   "morningLimitMark": true,
+   "lossMark": false,
+   "impossibleStep": false,
+   "shifted": false
+  },
+  {
+   "name": "2025-09-18T1630_quiet",
+   "day": "2025-09-18",
+   "kind": "quiet",
+   "test": "",
+   "seconds": 900,
+   "lines": 1797,
+   "receivers": [
+    {
+     "maxStep": 180.3,
+     "maxShift": 182.5,
+     "medianShift": 153.6
+    },
+    {
+     "maxStep": 1.9,
+     "maxShift": 7.3,
+     "medianShift": 3.5
+    }
+   ],
+   "pairs": 897,
+   "reading": "none",
+   "distance": {
+    "median": 13.35,
+    "p95": 167.82,
+    "max": 170.28
+   },
+   "distanceMark": false,
+   "morningLimitMark": true,
+   "lossMark": false,
+   "impossibleStep": true,
+   "shifted": false
+  }
+ ]
+}

@@ -1,8 +1,8 @@
 # Checks on ship recordings
 
-The unmodified core was run on published recordings from five research vessels on six cruises and on AIS traffic received at a river station. A separate Python program repeated each calculation from the original files. The two agreed on every pair and every AIS position report.
+The unmodified core was run on published recordings from five research vessels on six cruises and on AIS traffic received at a river station. A separate Python program repeated each calculation from the original files. The two agreed on every pair and every AIS position report. Two later checks cover receivers during real jamming and spoofing tests on land and the clock offsets on the ships.
 
-This shows that the core reads these recordings and computes what the [methods](METHODS.md) describe. It does not show which sensor was right. The recordings contain no known attack or fault label, so detection rates cannot be derived from them.
+This shows that the core reads these recordings and computes what the [methods](METHODS.md) describe. It does not show which sensor was right. The ship recordings contain no known attack or fault label, so detection rates cannot be derived from them.
 
 ## Recordings
 
@@ -55,6 +55,55 @@ The table covers 400 sessions and 12,473,679 pairs. Pair counts, the bytes of th
 
 The 20 logs hold 1,549,594 lines. The core inventory accepted 1,544,472 sentences, the same number as a separate checksum calculation. The core decoder and [pyais](https://github.com/M0r13n/pyais) 3.3.1 gave the same values for all 1,211,259 single-sentence position reports of types 1 to 3. One further message ends early and neither decoder returned a report. MC1 does not compare AIS positions, so this check covers inventory and decoding only.
 
+## Jamming and spoofing tests
+
+SimulaMet recorded two receivers on one node during [Jammertest 2025](https://huggingface.co/datasets/SimulaMet/gnss-nmea-jammertest25) in Norway and published the table under CC BY 4.0. The receivers were on land, not on a ship. The table holds decoded values, so GGA sentences were rebuilt from it. Test times come from the [authors' schedule](https://github.com/simula/icl-gnss26), which is a plan and not a log of transmissions.
+
+The core result equalled the separate calculation in all 76 sessions, with 61,947 pairs. The core has no rule that reports an attack. The marks below belong to this check. They were fixed before any test interval was compared.
+
+| Session | Sessions | Distance mark | Loss mark | Either mark |
+|---|---|---|---|---|
+| Quiet, 15-minute blocks | 27 | 3 | 0 | 3 |
+| Jamming tests | 14 | 3 | 2 | 3 |
+| Spoofing tests | 35 | 14 | 25 | 29 |
+
+A distance mark means that the 95th percentile of the distance between the receivers exceeds the 99th percentile of the quiet pairs that day. A loss mark means that fewer than 90% of the seconds gave a pair.
+
+- **Agreement is not evidence of a correct position.** In test 2.1.2 on 17 September both receivers reported 70° N 10° E, 244 km away from the site. They agreed with each other to a median of 0.37 m, and neither mark was set. The repeat search found nothing, because the positions were not copies.
+- **Disagreement can expose spoofing.** For most of tests 2.1.1 and 2.1.5 only one receiver was deceived. The median distance was 244 km.
+- **The quiet blocks were not clean.** On 17 and 18 September some of them follow a spoofing test, and the receivers were still up to 170 m apart at the median. The limits for those days are therefore 194 m and 218 m.
+- **A limit chosen after the first run changes the count.** With limits from the blocks before the first test of each day, the distance mark is set in 29 of 35 spoofing tests, 3 of 14 jamming tests and 7 of 27 quiet blocks. Do not use either limit as a detection threshold.
+- One jamming test (1.1.21) was left out, as in the authors' own work. The node was also driven between places, so a large shift alone does not prove spoofing.
+
+The [result file](../validation/attack-results.json) lists every session.
+
+## Clock offsets on the ships
+
+TU1 was run on 84 sessions, one per position feed and day of the six cruises. An event is one GNSS fix. Clock A is the time printed in the sentence and clock B is the logger time. Up to 1,000 evenly spaced fixes were used per session. All offsets, bounds and states equalled a separate calculation.
+
+| Cruise | Feed | Days | Arrival minus printed time, ms | Smallest compatible bound per day, ms |
+|---|---|---|---|---|
+| AR86-01 | DPS112 | 5 | 396 to 722 | 75 to 137 |
+| AR86-01 | C-Nav | 5 | 391 to 701 | 82 to 107 |
+| AR86-02 | DPS112 | 6 | 692 to 1322 | 79 to 144 |
+| AR86-02 | C-Nav | 6 | 777 to 1337 | 80 to 103 |
+| AT50-32 | C-Nav | 13 | 509 to 565 | 16 to 26 |
+| TN420 | C-Nav | 11 | -3146 to 208 | 77 to 1672 |
+| TN420 | POS MV | 11 | -3092 to 340 | 83 to 1667 |
+| RR2401 | GP-170 aft | 3 | 931 to 2120 | 433 to 584 |
+| RR2401 | GP-170 forward | 3 | 935 to 2703 | 884 |
+| RR2401 | Trimble | 3 | 2 to 14 | 6 |
+| RR2401 | Seapath 330+ | 3 | -6 to 1 | 2 to 3 |
+| SR2410 | Seapath 380+ 5 | 5 | -2 to 8 | 1 to 4 |
+| SR2410 | Seapath 380-R3 | 5 | -6 to 7 | 2 to 6 |
+| SR2410 | Hemisphere | 5 | 105 to 193 | 32 to 44 |
+
+- **TN420 has a drifting logger clock.** Both feeds arrive up to 3.1 s before the time they print. A sentence cannot arrive before its fix, so the logger clock was behind. On ten of the eleven days no constant offset fits within 500 ms.
+- **Delay depends on the device.** On RR2401 the Trimble and Seapath arrive within 14 ms of the printed time. The two GP-170 feeds arrive 0.9 to 2.7 s after it on the same logger. This explains why arrival pairing joined different fixes there.
+- **The bound is an assumption.** No independent error bound is known for these recordings. The table shows what would fit. It does not measure clock accuracy. An offset contains device delay, transmission and clock error together.
+
+The [result file](../validation/clock-results.json) lists every day.
+
 ## What the recordings showed
 
 - **Logger clock.** On AR86-02 a few lines carry an hour field that is one hour behind, and some carry second 60. The core refuses a block when time runs backwards. It excludes lines with second 60 and counts them.
@@ -68,7 +117,8 @@ The 20 logs hold 1,549,594 lines. The core inventory accepted 1,544,472 sentence
 - Lines with an hour one hour behind were removed before the comparison and counted. The unedited blocks were also run, and the core refused them.
 - Only the two compared sentence types were kept in each session.
 - The acceptance rules for the ship comparisons were fixed before the first run. The AIS script was adjusted twice after its first runs: once for the message that ends early and once for a file with a different time prefix.
-- Packet captures, wiring maps, TU1 timing and AIS comparison were not tested on real recordings. The public captures found for this purpose came from simulators.
+- The rules for the jamming and clock checks were also written down before those runs. The limit from the early blocks was added afterwards.
+- Packet captures, wiring maps, TU1 steering and AIS comparison were not tested on real recordings. The public captures found for this purpose came from simulators.
 - Five research vessels do not represent other ships, sensors or recorders. The figures are not error rates.
 
 ## Run it again
@@ -82,6 +132,8 @@ python3 -B convert.py ../../field-work
 find ../../field-work/log -name '*.log' -o -name '*.unedited' | xargs -P 3 -n 4 node core.mjs ../../field-work
 python3 -B check.py ../../field-work
 python3 -B ais.py ../../vessels-monitoring
+python3 -B clock.py ../../field-work
+python3 -B attack.py ../../field-work
 ~~~
 
-`check.py` and `ais.py` write `results.json`. `check.py` stops at the first difference. The run used Node.js 22.24.0, Python 3.13.18 and numpy 2.5.3 on Linux. Continuous integration does not repeat it because of the download size.
+`check.py` and `ais.py` write `results.json`. `clock.py` and `attack.py` write their own result files. `attack.py` downloads its table and does not need the ship recordings. Every check stops at the first difference. The run used Node.js 22.24.0, Python 3.13.18 and numpy 2.5.3 on Linux. Continuous integration does not repeat it because of the download size.
