@@ -45,7 +45,7 @@ try {
   assert.deepEqual(before(stranger).filter(x => x.address === 5).map(x => [x.low, x.high, x.times, x.signs.length]), Array(3).fill([60, 62, 20, 0]));
 
   // Too little recording before the event, no moment, no command, no control traffic, a moment outside.
-  let d = read(syntheticNetwork('stranger'), BEGIN + 900);
+  let d = read(syntheticNetwork('stranger'), BEGIN + 500);
   assert.deepEqual([d.reading, d.commands.some(x => x.signs.length), d.senders[0].fresh], ['too-short', false, null]);
   assert.equal(read(syntheticNetwork('stranger')).reading, 'no-moment');
   assert.throws(() => read(syntheticNetwork('fault'), STOP + 5000), /outside the recording/);
@@ -93,6 +93,24 @@ try {
   assert.deepEqual(usual(s => s === 1600 && n.write(BEGIN + s + 0.2, k, 7, 0)), ['value']);
   assert.deepEqual(usual(s => s > 1500 && n.write(BEGIN + s + 0.2, k, 7, 100)), ['rate']);
   assert.deepEqual(usual(s => s === 1750 && n.write(BEGIN + s + 0.2, k, 7, 0)), []);        // after the event
+
+  // A value that always changes is new only when it leaves its range. A reading computer, a flood of addresses and a cut connection are shown without a new command.
+  const wave = last => { n = network(); k = n.connect(BEGIN, A, B); for (let s = 1; s < 1800; s++) n.write(BEGIN + s, k, 7, s === 1600 ? last : 200 + Math.round(20 * Math.sin(s / 50)) + s % 3); return read(n.bytes(), BEGIN + 1700); };
+  assert.deepEqual([wave(230).reading, wave(239).reading, wave(400).reading, wave(400).commands[0].signs, wave(0).commands[0].signs], ['usual', 'usual', 'usual', ['range'], ['range']]);
+  assert.match(wave(400).page, /one changing value left its earlier range\. The process itself can do that/);
+  const quiet = extra => { n = network(); k = n.connect(BEGIN, A, B); for (let s = 1; s < 1800; s++) { n.read(BEGIN + s, k, 0, [1]); if (s % 60 === 0) n.write(BEGIN + s + 0.1, k, 7, 100); } extra(); return read(n.bytes(), BEGIN + 1700); };
+  assert.equal(quiet(() => {}).reading, 'usual');
+  d = quiet(() => { const z = n.connect(BEGIN + 1650, C, B); n.read(BEGIN + 1651, z, 0, [1]); });
+  assert.deepEqual([d.reading, d.contacts.filter(x => x.fresh).map(x => [x.client, x.messages])], ['odd', [[C, 1]]]);
+  assert.match(d.page, /No unusual command was seen in .*?other unusual things happened.*?10\.0\.0\.9 spoke to a control device for the first time in the recording, from 04:27:31\. It only asked for values/s);
+  d = quiet(() => { for (let i = 0; i < 60; i++) n.add(BEGIN + 1650 + i / 10, `11.0.0.${i + 1}`, `12.0.0.${i + 1}`, 9, 9, 0, 1); });
+  assert.deepEqual([d.reading, d.floods.map(x => x.count)], ['odd', [60]]);
+  assert.match(d.page, /60 new addresses appeared from 04:27:30 to 04:27:35/);
+  assert.equal(quiet(() => { for (let i = 0; i < 49; i++) n.add(BEGIN + 1650 + i / 10, `11.0.0.${i + 1}`, `12.0.0.${i + 1}`, 9, 9, 0, 1); }).reading, 'usual');
+  assert.equal(quiet(() => { for (let i = 0; i < 60; i++) n.add(BEGIN + i / 2, `11.0.0.${i + 1}`, `12.0.0.${i + 1}`, 9, 9, 0, 1); }).reading, 'usual');       // the start of the recording
+  d = quiet(() => { n.add(BEGIN + 1690, A, B, k.sp, 502, 4, k.out); n.add(BEGIN + 1690.1, A, B, k.sp, 502, 4, k.out); });
+  assert.deepEqual([d.reading, d.cuts.map(x => [x.client, x.by])], ['usual', [[A, A]]]);
+  assert.match(d.page, /one connection to control devices was cut by a reset around the event, none before/);
 
   // The whole recording pauses. This is not the silence of a device.
   n = network(); k = n.connect(BEGIN, A, B);

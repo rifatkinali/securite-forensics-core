@@ -9,13 +9,15 @@ import { renderNetwork } from './network-page.mjs';
 import { command, outside } from './shared.mjs';
 
 export const NETWORK = {
-  before: 600, after: 300,       // seconds around the event
-  known: 600,                    // seconds of recording before these that are needed to call something new
+  before: 600, after: 300,       // seconds around the event. A short recording is divided in two halves before the event
+  known: 300,                    // seconds of recording before these that are needed to call something new
   silence: 10, intervals: 5,     // a device is silent after 10 s, or after five of the interval that 90% of its messages keep
   together: 5,                   // devices that stop within 5 s are listed together
   steady: 60,                    // active seconds after which the silence of a device without commands is judged
   faster: 5, many: 10,           // a command counts as more frequent at five times its earlier rate and at least ten times
-  scan: 10, minute: 60           // ten different ports or devices tried within a minute
+  few: 3,                        // a place with up to three earlier values is a switch, any other value is new. A value that always changes is only marked when it leaves its earlier range by the full width
+  scan: 10, minute: 60,          // ten different ports or devices tried within a minute
+  flood: 50                      // fifty new addresses within a minute, not counting the first minute of the recording
 };
 const WRITES = new Set([5, 6, 15, 16, 21, 22, 23]), ASKS = new Set([1, 2, 3, 4, 7, 11, 12, 17, 20, 24, 43]);
 const REMOTE = { 20: 'FTP', 21: 'FTP', 22: 'SSH', 23: 'Telnet', 69: 'TFTP', 135: 'Windows RPC', 139: 'Windows shares', 445: 'Windows shares', 3389: 'Remote Desktop', 5800: 'VNC', 5900: 'VNC', 5938: 'TeamViewer', 5985: 'Windows remote management', 5986: 'Windows remote management' };
@@ -141,13 +143,14 @@ function silencesOf(times, end) {
 export function inspectNetwork(paths, { at = null } = {}) {
   const files = paths.map(path => ({ path, name: basename(path), bytes: statSync(path).size, hash: createHash('sha256'), packets: 0, unread: 0 }));
   const note = { untimed: 0, pieces: 0, cut: 0, lost: 0, unread: 0, odd: 0 };
-  const hosts = new Map(), links = new Map(), streams = new Map(), groups = new Map(), values = new Map(), devices = new Map(), macs = new Map(), alive = [];
+  const hosts = new Map(), links = new Map(), streams = new Map(), groups = new Map(), values = new Map(), devices = new Map(), macs = new Map(), alive = [], cuts = [];
   let start = null, end = null, count = 0, messages = 0;
   const tick = (list, t) => { if (!list.length || t - list.at(-1) >= 1) list.push(t); };
 
   function modbus(link, request, b, place) {
-    const code = b[7], unit = b[6], id = b.readUInt16BE(0), pdu = b.subarray(7), device = get(devices, link.server, () => ({ answers: [], asked: [], units: new Set() }));
-    messages++;
+    const code = b[7], unit = b[6], id = b.readUInt16BE(0), pdu = b.subarray(7), device = get(devices, link.server, () => ({ answers: [], asked: [], units: new Set(), clients: new Map() }));
+    messages++; link.messages++;
+    if (request) get(device.clients, link.client, () => ({ first: place, messages: 0 })).messages++;
     const memory = get(values, `${link.server} ${unit}`, () => ({ coil: new Map(), register: new Map() }));
     if (request) {
       const r = readRequest(pdu), asked = { ...r, code };
@@ -198,12 +201,14 @@ export function inspectNetwork(paths, { at = null } = {}) {
     if (!link) {
       toServer = syn || !reply && (known(x.dp) || !known(x.sp) && x.dp <= x.sp);
       const [client, server, port] = toServer ? [x.src, x.dst, x.dp] : [x.dst, x.src, x.sp];
-      links.set(toServer ? forward : back, link = { client, server, port, udp: Boolean(x.udp), first: place, tried: false, used: false, open: new Map() });
+      links.set(toServer ? forward : back, link = { client, server, port, udp: Boolean(x.udp), first: place, tried: false, used: false, messages: 0, open: new Map() });
     }
     link.last = place;
     if (syn) link.tried = true;
     if (x.udp || x.size) link.used = true;
     if (link.port !== MODBUS || !x.tcp) continue;
+    if (x.flags & 4 && link.messages && !link.cut) { link.cut = true; cuts.push({ client: link.client, server: link.server, by: x.src, ...place }); }
+    if (x.flags & 2) link.cut = false;
     const way = get(streams, forward, () => stream((b, at) => modbus(link, toServer, b, at), note));
     if (x.flags & 2) way.open(x.seq);
     else way.add({ seq: x.seq, size: x.size, data: x.data, place, t });
@@ -213,7 +218,7 @@ export function inspectNetwork(paths, { at = null } = {}) {
 
   const clock = at === null ? null : Number(at) / 1e9;
   if (clock !== null && (clock < start.t || clock > end.t)) throw Error('The chosen time is outside the recording.');
-  const from = clock === null ? start.t : Math.max(start.t, clock - NETWORK.before), to = clock === null ? end.t : Math.min(end.t, clock + NETWORK.after), history = from - start.t;
+  const from = clock === null ? start.t : clock - Math.min(NETWORK.before, (clock - start.t) / 2), to = clock === null ? end.t : Math.min(end.t, clock + NETWORK.after), history = from - start.t;
   const judged = clock !== null && history >= NETWORK.known, inside = t => t >= from && t <= to, all = [...groups.values()];
 
   // Who gave commands, and since when.
@@ -227,7 +232,12 @@ export function inspectNetwork(paths, { at = null } = {}) {
   // The commands around the event, compared with the recording before.
   const target = g => [g.server, g.unit, g.table, g.address].join(' ');
   const earlier = new Map();
-  if (judged) for (const g of all) g.which.forEach((r, i) => { if (g.times[i] < from) get(earlier, target(g), () => new Set()).add(g.runs[r].text); });
+  if (judged) for (const g of all) g.which.forEach((r, i) => { if (g.times[i] < from) {
+    const e = get(earlier, target(g), () => ({ texts: new Set(), low: [], high: [] })), { text, value } = g.runs[r];
+    if (e.texts.has(text)) return;
+    e.texts.add(text); value?.forEach((v, k) => { e.low[k] = Math.min(v, e.low[k] ?? v); e.high[k] = Math.max(v, e.high[k] ?? v); });
+  } });
+  const fresh = (e, { text, value }) => !e.texts.has(text) && (e.texts.size <= NETWORK.few || !value || value.some((v, k) => { const wide = Math.max(1, e.high[k] - e.low[k]); return !(v >= e.low[k] - wide && v <= e.high[k] + wide); }));
   const commands = [];
   for (const g of all) {
     const around = g.times.map((t, i) => [t, g.which[i]]).filter(([t]) => inside(t));
@@ -237,7 +247,7 @@ export function inspectNetwork(paths, { at = null } = {}) {
     const signs = [];
     if (judged) {
       if (senders.find(s => s.address === g.client).fresh) signs.push('sender');
-      if (!seen) signs.push('target'); else if (runs.some(r => !seen.has(r.text))) signs.push('value');
+      if (!seen) signs.push('target'); else if (runs.some(r => fresh(seen, r))) signs.push(seen.texts.size <= NETWORK.few ? 'value' : 'range');
       if (old && rows.length >= NETWORK.many && rows.length / (rows === early ? clock - from : to - from) > NETWORK.faster * old / history) signs.push('rate');
     }
     const first = runs[0].first.t >= from ? runs[0].first : null;
@@ -261,8 +271,10 @@ export function inspectNetwork(paths, { at = null } = {}) {
   const list = [...links.values()], brief = l => ({ client: l.client, server: l.server, port: l.port, name: REMOTE[l.port], first: l.first, last: l.last });
   const remote = [...list.filter(l => l.port in REMOTE && l.used).reduce((m, l) => { const k = `${l.client} ${l.server} ${l.port}`, x = m.get(k); if (!x) m.set(k, { ...brief(l), times: 1 }); else { x.times++; if (l.last.t > x.last.t) x.last = l.last; } return m; }, new Map()).values()].sort((a, b) => a.first.t - b.first.t);
   const scans = [];
-  for (const client of new Set(list.filter(l => l.tried).map(l => l.client))) {
-    const tries = [...list.filter(l => l.client === client && l.tried).reduce((m, l) => { const k = `${l.server} ${l.port}`; if (!m.has(k)) m.set(k, l); return m; }, new Map()).values()].sort((a, b) => a.first.t - b.first.t);
+  const tried = new Map();                                        // by client, the first try of every port of every device
+  for (const l of list) if (l.tried) { const own = get(tried, l.client, () => new Map()), k = `${l.server} ${l.port}`; if (!own.has(k)) own.set(k, l); }
+  for (const [client, own] of tried) {
+    const tries = [...own.values()].sort((a, b) => a.first.t - b.first.t);
     let run = null;
     for (let i = 0; i + NETWORK.scan <= tries.length; i++) if (tries[i + NETWORK.scan - 1].first.t - tries[i].first.t <= NETWORK.minute) { run ??= [i]; run[1] = i + NETWORK.scan; }
     if (run) scans.push({ client, first: tries[run[0]].first, last: tries[run[1] - 1].first, targets: run[1] - run[0], devices: new Set(tries.slice(...run).map(l => l.server)).size });
@@ -270,11 +282,21 @@ export function inspectNetwork(paths, { at = null } = {}) {
   const doubles = [...macs].filter(([, m]) => m.size > 1).map(([address, m]) => ({ address, macs: [...m].map(([mac, first]) => ({ mac, first })) }));
   const others = {}; for (const l of list) if (l.used && l.port in CONTROL) others[CONTROL[l.port]] = (others[CONTROL[l.port]] ?? 0) + 1;
 
+  // Computers that spoke to a control device for the first time, floods of new addresses, and connections that were cut.
+  const contacts = [...devices].flatMap(([server, d]) => [...d.clients].map(([client, c]) => ({ client, server, ...c, fresh: judged ? c.first.t >= from && c.first.t <= to : null }))).sort((a, b) => a.first.t - b.first.t);
+  const born = [...hosts.values()].map(h => h.first).filter(p => p.t > start.t + NETWORK.minute).sort((a, b) => a.t - b.t), floods = [];
+  for (let i = 0; i + NETWORK.flood <= born.length; i++) if (born[i + NETWORK.flood - 1].t - born[i].t <= NETWORK.minute) {
+    const g = floods.at(-1), stop = i + NETWORK.flood;
+    if (g && i < g.stop) g.stop = stop; else floods.push({ i, stop });
+  }
+  floods.splice(0, Infinity, ...floods.map(({ i, stop }) => ({ first: born[i], last: born[stop - 1], count: stop - i })));
+  const odd = clock !== null && (contacts.some(c => c.fresh) || floods.some(f => f.last.t >= from && f.first.t <= to));
+
   const last = clock === null ? null : commands.filter(c => c.start <= clock);
-  const reading = !messages ? 'no-control' : clock === null ? 'no-moment' : !last.length ? 'none' : !judged ? 'too-short' : last.some(c => c.signs.length) ? 'new' : 'usual';
+  const reading = !messages ? 'no-control' : clock === null ? 'no-moment' : last.some(c => c.signs.some(s => s !== 'range')) ? 'new' : odd ? 'odd' : !last.length ? 'none' : !judged ? 'too-short' : 'usual';
   return { format: 'SECURITE-NETWORK/1', rules: NETWORK, files: files.map(f => ({ name: f.name, bytes: f.bytes, sha256: f.hash.digest('hex'), packets: f.packets, unread: f.unread })),
     start, end, packets: count, messages, moment: clock === null ? null : { at: String(at), t: clock, from, to, history }, reading,
-    senders, commands, devices: [...devices].map(([address, d]) => ({ address, units: [...d.units].sort((a, b) => a - b) })), pauses, silences, remote, scans, doubles, others, notes: note };
+    senders, commands, devices: [...devices].map(([address, d]) => ({ address, units: [...d.units].sort((a, b) => a - b) })), pauses, silences, remote, scans, contacts, floods, cuts, doubles, others, notes: note };
 }
 
 await command(import.meta.url, { out: true, json: false, at: true }, (paths, { out, json, at }) => {
