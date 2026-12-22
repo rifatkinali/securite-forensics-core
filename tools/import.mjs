@@ -1,9 +1,9 @@
 // Prepare logger files for a session comparison. See docs/IMPORT.md.
 // Usage: node tools/import.mjs OUTPUT [--types=GGA,RMC,HDT,THS] [--zone=+00:00] LABEL=PATH...
 import { createHash } from 'node:crypto';
-import { closeSync, mkdirSync, openSync, readSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, readSync, readdirSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { DEFAULT_TYPES, add, blockLength, blockName, command, outputFolder, typePattern, writeReport } from './shared.mjs';
+import { DEFAULT_TYPES, add, blockLength, blockWriter, command, outputFolder, typePattern, writeReport } from './shared.mjs';
 
 const FORMATS = {
   'ISO Z': /^(?<y>\d{4})-(?<m>\d\d)-(?<d>\d\d)T(?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?Z (?<s>.*)$/s,
@@ -171,16 +171,7 @@ export function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null
     if (digest !== file.sha256) throw Error(basename(file.path) + ' changed while it was read. Discard this output.');
   } };
   const queue = sources.map(s => read(s, wanted, shift, check)).map(rows => ({ rows, next: rows.next() }));
-  const blocks = [];
-  let block = null, text = [], index = [];
-  const flush = () => {
-    if (!block) return;
-    const name = blockName(block.key, length);
-    const bytes = Buffer.from(text.join(''), 'latin1');
-    writeFileSync(join(output, name + '.log'), bytes, { flag: 'wx' });
-    writeFileSync(join(output, name + '.index.tsv'), 'source\tline\tbyte\n' + index.join('\n') + '\n', { flag: 'wx' });
-    blocks.push({ name: name + '.log', lines: text.length, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') });
-  };
+  const writer = blockWriter(output, length);
   for (;;) {
     let best = null;
     for (const q of queue) {
@@ -189,13 +180,11 @@ export function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null
       if (!b || a.minute < b.minute || (a.minute === b.minute && a.ns < b.ns)) best = q;
     }
     if (!best) break;
-    const x = best.next.value, key = Math.floor(x.minute / length);
-    if (block?.key !== key) { flush(); block = { key }; text = []; index = []; }
-    text.push(x.text);
-    index.push(`${x.file.id}\t${x.line}\t${x.byte}`);
+    const x = best.next.value;
+    writer.add(x.minute, x.text, `${x.file.id}\t${x.line}\t${x.byte}`);
     best.next = best.rows.next();
   }
-  flush();
+  const blocks = writer.close();
 
   for (const s of sources) {
     const devices = new Set(s.files.flatMap(f => [...f.devices]));

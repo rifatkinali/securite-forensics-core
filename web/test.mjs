@@ -11,7 +11,9 @@ import { importCaptures } from '../tools/capture.mjs';
 import { importLogs } from '../tools/import.mjs';
 import { inspect } from '../tools/report.mjs';
 import { render } from '../tools/report-page.mjs';
+import { importVdr } from '../tools/vdr.mjs';
 import { syntheticEvent } from '../examples/event.mjs';
+import { syntheticVdr } from '../examples/vdr.mjs';
 import { engine, page } from './build.mjs';
 import { recognise } from './engine.mjs';
 import { createHash as shimHash } from './shim.mjs';
@@ -45,7 +47,7 @@ async function compare(files, options, prepare) {
     const check = (place, ref) => {
       if (!ref) return assert.equal(place, null);
       const sentence = lines[ref.line - 1].slice(lines[ref.line - 1].indexOf(': ') + 2), original = files.find(f => f.name === data.files[place.file - 1].name);
-      assert.ok(Buffer.from(original.bytes).toString('latin1', place.byte, place.byte + sentence.length + 80).includes(sentence));
+      assert.ok(Buffer.from(original.bytes).toString('latin1', place.byte, place.byte + sentence.length + 120).includes(sentence));
       places++;
     };
     for (const [i, s] of data.silences.entries()) { check(s.before, direct.silences[i].before); check(s.after, direct.silences[i].after); }
@@ -67,6 +69,7 @@ const logger = (files, labels, zone) => compare(files, { labels, zone }, output 
   })
 }));
 const captures = (files, joined) => compare(files, { join: joined }, output => importCaptures({ output, files: store('in' + folders, files), text: true, join: joined }));
+const recorder = files => compare(files, {}, output => { store('in' + folders, files); return importVdr({ output, folder: join(root, 'in' + folders) }); });
 
 try {
   if (process.argv[2] === '--compare') {
@@ -74,13 +77,13 @@ try {
     const { ask, zone, join: several, parts } = await call({ step: 'start', files }), prepared = recognise(files[0]).kind === 'prepared';
     if (prepared) for (const index of parts.keys())
       assert.equal((await call({ step: 'report', index })).data, JSON.stringify(await inspect([files.find(f => f.name === parts[index])]), null, 1));
-    console.log(prepared ? `${parts.length} reports equal` : ask ? await logger(files, ask.map(a => a.label), zone ? '+00:00' : null) : await captures(files, false));
+    console.log(prepared ? `${parts.length} reports equal` : files.some(f => f.name === 'Track.txt') ? await recorder(files) : ask ? await logger(files, ask.map(a => a.label), zone ? '+00:00' : null) : await captures(files, false));
     if (several) console.log('Joined: ' + await captures(files, true));
   } else {
-    for (const n of [0, 1, 55, 56, 63, 64, 65, 1000]) {
-      const bytes = Uint8Array.from({ length: n }, (_, i) => i * 7), hash = shimHash('sha256');
+    for (const name of ['sha256', 'md5']) for (const n of [0, 1, 55, 56, 63, 64, 65, 1000]) {
+      const bytes = Uint8Array.from({ length: n }, (_, i) => i * 7), hash = shimHash(name);
       for (let i = 0; i < n; i += 37) hash.update(bytes.subarray(i, i + 37));
-      assert.equal(hash.digest(), createHash('sha256').update(bytes).digest('hex'));
+      assert.equal(hash.digest(), createHash(name).update(bytes).digest('hex'));
     }
     const text = rows => new TextEncoder().encode(rows.join('\r\n') + '\r\n'), two = n => String(n).padStart(2, '0');
     const row = (s, late, v) => `07/18/2023,00:${two(Math.floor(s / 60))}:${two(s % 60)}.${late},${msg(`HEHDT,${v.toFixed(1)},T`)}`;
@@ -113,10 +116,24 @@ try {
     result = await call({ step: 'report', index: 0 });
     same(JSON.parse(result.data), JSON.parse(JSON.stringify(await inspect([event]))));
     same(await call({ step: 'sample' }), { parts: [event.name] });
+    result = await call({ step: 'report', index: 0 });
+
+    // A folder of a voyage data recorder gives the report of the same event. The order of the files does not matter.
+    const folder = [...syntheticVdr()].map(([name, bytes]) => ({ name, bytes })).reverse(), plain = JSON.parse(result.data);
+    assert.match(await recorder(folder), /^1 reports equal, [1-9]\d* places/);
+    result = await call({ step: 'report', index: 0 });
+    const values = d => [d.start, d.end, d.series.map(s => [s.header, s.count, s.first, s.last]), d.pairs.map(p => [p.median, p.largest, p.bins, p.repeat])];
+    same(values(JSON.parse(result.data)), values(plain));
+    assert.match(result.page, /All 80 files with messages that are in the list of digests agree with it/);
+    const found = JSON.parse(result.data), named = r => `${found.files[r.file - 1].name} line ${r.line}`;
+    for (const p of found.pairs) if (p.largest) assert.ok(result.page.includes(`${named(p.at.left)}, ${named(p.at.right)}`));
+    for (const x of found.silences) assert.ok(result.page.includes(`${named(x.before)} → ${named(x.after)}`));
+    assert.ok(!result.page.includes('audio0'));
 
     // Files that cannot be used say why.
     const fails = (files, expected, options) => assert.rejects(call({ step: 'start', files, options }), expected);
-    await fails([{ name: 'a.vdr', bytes: text(['VDR']) }], /a\.vdr was not recognised.*voyage data recorder/);
+    await fails([{ name: 'a.vdr', bytes: text(['VDR']) }], /a\.vdr was not recognised.*only the FURUNO export/);
+    await fails([...folder, folder[0]], /one recording only/);
     await fails([event, first], /not both/);
     await fails([{ name: 'a.log', bytes: new Uint8Array() }], /empty/);
     await fails([], /No recording/);

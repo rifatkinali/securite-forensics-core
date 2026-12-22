@@ -16,9 +16,9 @@ a{color:#1757ac}.quiet{color:#5a5a5a;font-size:14px}
 #drop{margin-top:20px;padding:36px 20px;border:2px dashed #9aa4b0;border-radius:10px;background:#fff;text-align:center}
 #drop.over{border-color:#1b64be;background:#eef4fc}
 button,.button{display:inline-block;font:inherit;font-weight:600;padding:9px 16px;border:1px solid #1b64be;border-radius:7px;background:#1b64be;color:#fff;cursor:pointer}
-button.second{background:#fff;color:#1b64be}
-button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,#file:focus-visible+label{outline:3px solid #84b9f3;outline-offset:2px}
-#file{position:absolute;width:1px;height:1px;opacity:0}
+button.second,.button.second{background:#fff;color:#1b64be}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,input[type=file]:focus-visible+label{outline:3px solid #84b9f3;outline-offset:2px}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
 .box{margin-top:18px;padding:18px 20px;border-radius:10px;background:#fff;border:1px solid #dcdfe3}
 #error{border-color:#dc3c3d}
 table{border-collapse:collapse;width:100%}th{text-align:left;font-size:13px;color:#5a5a5a}td,th{padding:5px 12px 5px 0;overflow-wrap:anywhere}
@@ -35,8 +35,8 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
 <p class="quiet">The recording stays on this computer. The page sends nothing and also works without the internet.</p>
 
 <div id="drop">
-  <p><input type="file" id="file" multiple><label class="button" for="file">Choose files</label></p>
-  <p>or drop them here</p>
+  <p><input type="file" id="file" multiple><label class="button" for="file">Choose files</label> <input type="file" id="folder" webkitdirectory><label class="button second" for="folder">Choose a folder</label></p>
+  <p>or drop them or a whole folder here</p>
   <p class="quiet"><button class="second" id="sample">Try a synthetic recording</button></p>
 </div>
 
@@ -67,7 +67,8 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
   <ul>
     <li>Network captures of the bridge network: PCAP and PCAPNG</li>
     <li>Text logs with a time in every line: <code>2024-02-11T00:00:00.100Z $HEHDT,…</code>, <code>02/11/2024,00:00:00.100,$HEHDT,…</code> or <code>NAV 2024/02/11 00:00:00.100 GYRO $HEHDT,…</code></li>
-    <li>Not the files of a voyage data recorder (VDR). Export them with the software of the manufacturer first.</li>
+    <li>The export of a FURUNO voyage data recorder (VDR) that has the file <code>Track.txt</code> and files named <code>serial.1.000000001</code>. Choose the whole folder. Sound and pictures are not read. This layout was checked with a synthetic sample only</li>
+    <li>Not other VDR files. Export them as text with the software of the manufacturer first</li>
   </ul>
   <p>It reads positions (GGA, RMC) and headings (HDT, THS). Long captures and logger files are divided into parts, one report for each. Up to 512 MB at once.</p>
 </details>
@@ -85,6 +86,7 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
 'use strict';
 const $ = id => document.getElementById(id), LIMIT = 512 * 1024 * 1024;
 const worker = new Worker(URL.createObjectURL(new Blob([$('engine').textContent], { type: 'text/javascript' })));
+const NEEDED = /* NEEDED */;               // the only files of a voyage data recorder that are read
 const waiting = new Map();
 let count = 0, chosen = [], options = {}, names = [], shown = null, turn = 0;
 worker.onmessage = ({ data }) => {
@@ -138,13 +140,28 @@ const begin = extra => run(async current => {
   const files = await Promise.all(chosen.map(async f => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })));
   if (current()) await next(await call({ step: 'start', files, options }), current);
 });
-const take = list => { if (list.length) { chosen = [...list]; options = {}; begin({}); } };
+function take(list) {
+  if (!list.length) return;
+  chosen = list.some(f => f.name === 'Track.txt') ? list.filter(f => NEEDED.test(f.name)) : list.filter(f => !f.name.startsWith('.'));
+  options = {};
+  begin({});
+}
+// All files below a dropped folder.
+async function below(entry) {
+  if (entry.isFile) return [await new Promise((yes, no) => entry.file(yes, no))];
+  const reader = entry.createReader(), all = [];
+  for (let some; (some = await new Promise((yes, no) => reader.readEntries(yes, no))).length;) all.push(...some);
+  return (await Promise.all(all.map(below))).flat();
+}
 
-$('file').onchange = event => { take([...event.target.files]); event.target.value = ''; };
+for (const id of ['file', 'folder']) $(id).onchange = event => { take([...event.target.files]); event.target.value = ''; };
 for (const type of ['dragover', 'dragleave', 'drop']) addEventListener(type, event => {
   event.preventDefault();
   $('drop').classList.toggle('over', type === 'dragover');
-  if (type === 'drop') take(event.dataTransfer.files);
+  if (type !== 'drop') return;
+  const files = [...event.dataTransfer.files], entries = [...event.dataTransfer.items].map(i => i.webkitGetAsEntry?.()).filter(Boolean);
+  if (!entries.some(e => e.isDirectory)) return take(files);
+  run(async current => { const all = (await Promise.all(entries.map(below))).flat(); if (current()) take(all); });
 });
 $('sample').onclick = () => run(async current => next(await call({ step: 'sample' }), current));
 $('ask').onsubmit = event => {

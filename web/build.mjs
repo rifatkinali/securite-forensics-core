@@ -2,6 +2,7 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { NEEDED } from '../tools/vdr.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, '..');
 const id = path => relative(root, path).replaceAll('\\', '/');
@@ -37,6 +38,6 @@ export function engine() {
 export function page() {
   const code = engine(), template = readFileSync(join(here, 'page.html'), 'utf8').replaceAll('\r\n', '\n');
   if (/<\/script|<!--/i.test(code)) throw Error('The code would end its own script element.');
-  return template.replace('/* ENGINE */', () => code);
+  return template.replace('/* ENGINE */', () => code).replace('/* NEEDED */', () => String(NEEDED));
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) process.stdout.write(page());

@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [Limitations](LIMITATIONS.md) · [Field checks](FIELD_CHECKS.md)
 
-Two tools prepare recordings that the core does not read directly. Both use Node.js 22 or later, write to a new folder and change no original file. Use the first for text files of a logger and the [second](#network-captures) for network captures.
+Three tools prepare recordings that the core does not read directly. They use Node.js 22 or later, write to a new folder and change no original file. Use the first for text files of a logger, the [second](#network-captures) for network captures and the [third](#voyage-data-recorders) for the export of a voyage data recorder.
 
 ## Logger files
 
@@ -63,7 +63,7 @@ The tool was run on the published recordings of all six cruises in the [field ch
 
 [A synthetic test](../tools/test.mjs) covers time zones, damaged lines, clock steps, division and refusals.
 
-VDR exports and other logger formats were not tested. An unknown format stops the import with a message.
+Other logger formats were not tested. An unknown format stops the import with a message.
 
 ## Network captures
 
@@ -99,3 +99,26 @@ The label holds the sender and receiver with their ports, so each network path s
 - **Synthetic test.** [test-capture.mjs](../tools/test-capture.mjs) covers both formats, byte orders, clock units, sections, interfaces, device headers and damaged files.
 
 The boats are yachts and small craft. No capture from the bridge network of a merchant ship was available. Such a capture can contain traffic that these checks do not cover.
+
+## Voyage data recorders
+
+Every manufacturer exports its recorder (VDR) in its own layout, and most layouts are not published. [vdr.mjs](../tools/vdr.mjs) reads one of them, the FURUNO export with one file per stream. Its folder holds `Track.txt` and files such as `serial.1.000000001`. Other exports are refused. Export those as text with the software of the manufacturer.
+
+~~~sh
+node tools/vdr.mjs ../case-03 ../vdr-export
+~~~
+
+It writes the same files as the other tools: logs within the core limits, an index back to file, line and byte, the lines set aside and a report.
+
+- **Only messages are read.** Sound and pictures stay closed. From the settings only the names of the inputs are used, not the name of the ship.
+- **Each input keeps its own label**, for example `Gyro_1.c9-42`. The end is the number of the input in the recording. An input without a certain name is called `Port`.
+- **The clock is that of the recorder.** `Track.txt` gives the start of every block of 15 s. It decides whether the day or the month comes first in a date. If most times do not fit their block, the import stops. A single line more than 30 s before or 75 s after the start of its block is set aside.
+- **Changes after the export.** The export has a list of MD5 digests, and a check file over this list. The tool compares every file it reads and names those that differ. The recorder software reads files as Windows text, so the bytes after the first `1A` are not covered. MD5 shows accidental changes. Someone who changes a file on purpose can also write a new list.
+
+### How the recorder import was checked
+
+**No recording of a real recorder was available.** The layout was worked out from the synthetic sample of [vdr-review](https://github.com/newqqo/vdr-review) (MIT License) and from its published format notes. Those notes come from real exports. No code was copied and the sample is not included here.
+
+All 990 lines of the sample were read. A separate Python reading gave the same counts and times, and all 56 digests in its list agreed. [A synthetic test](../tools/test-vdr.mjs) writes the event of `examples/event.mjs` in this layout and gets the same log back. It also covers date order, changed files, missing blocks, damaged lines and refusals. A made-up recording of 12 hours was read in a few seconds.
+
+Before relying on a result, compare a few values with the software of the manufacturer. The VR-7000 series can number its inputs differently. The names could then be wrong or missing, while the numbers stay those of the recording.

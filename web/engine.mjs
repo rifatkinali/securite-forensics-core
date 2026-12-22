@@ -1,6 +1,7 @@
 // Turn dropped files into reports. Runs in the background of the page and uses the tools of this repository.
 import { importCaptures } from '../tools/capture.mjs';
 import { importLogs, split } from '../tools/import.mjs';
+import { NEEDED, importVdr } from '../tools/vdr.mjs';
 import { inspect } from '../tools/report.mjs';
 import { render } from '../tools/report-page.mjs';
 import { syntheticEvent } from '../examples/event.mjs';
@@ -28,7 +29,7 @@ export function labelOf(name) {
 }
 
 let parts = [], source = null;
-const plainNote = s => s.replace(' They are in set-aside.tsv and not in the logs.', ' They were left out.').replace(' were written separately. Use --join to compare them in one session.', ' are reported separately.')
+const plainNote = s => s.replace('. They are in set-aside.tsv and not in the logs.', ' and left out.').replace(' were written separately. Use --join to compare them in one session.', ' are reported separately.')
   .replace(' Import each device under its own label.', ' Give each device its own name.');
 
 const plainError = s => s.replace(/^No (sentence|packet with a sentence) of the requested types: .*/, 'No position (GGA, RMC) or heading (HDT, THS) was found in these files.')
@@ -40,11 +41,20 @@ export function start(files, options = {}) {
   parts = []; source = null;
   files = files.filter(f => !OURS.test(f.name));
   if (!files.length) throw Error('No recording was chosen.');
+  if (files.some(f => f.name === 'Track.txt')) {
+    files = files.filter(f => NEEDED.test(f.name));
+    if (new Set(files.map(f => f.name)).size < files.length) throw Error('Choose the folder of one recording only.');
+    for (const f of files) writeFileSync('/in/' + f.name, f.bytes);
+    source = importVdr({ output: '/out', folder: '/in' });
+    files.forEach(f => remove('/in/' + f.name));
+    parts = source.blocks.map(p => ({ name: p.name, prepared: true }));
+    return { parts: parts.map(p => p.name) };
+  }
   const empty = files.filter(f => !f.bytes.length);
   if (empty.length) throw Error(`${empty[0].name} is empty. Leave it out.`);
   const known = files.map(f => ({ ...recognise(f), name: f.name }));
   const unknown = known.find(k => k.kind === 'unknown');
-  if (unknown) throw Error(`${unknown.name} was not recognised. It must be a network capture or a text log with a time in every line. The files of a voyage data recorder must be exported first.`);
+  if (unknown) throw Error(`${unknown.name} was not recognised. It must be a network capture or a text log with a time in every line. Of voyage data recorders only the FURUNO export can be read, as a whole folder with the file Track.txt. Export others as text with the software of the manufacturer.`);
   const kinds = new Set(known.map(k => k.kind));
   if (kinds.size > 1) throw Error('Choose captures or logs, not both at once.');
   const [kind] = kinds;
@@ -82,7 +92,7 @@ export async function report(index) {
   for (const s of [...data.series.flatMap(s => s.silent), ...data.silences]) { s.before = place(s.before); s.after = place(s.after); }
   for (const p of data.pairs) if (p.at) { p.at.left = place(p.at.left); p.at.right = place(p.at.right); }
   for (const r of data.rejected) r.first = place(r.first);
-  const originals = packets ? source.sources : source.sources.flatMap(s => s.files);
+  const originals = source.files ?? (packets ? source.sources : source.sources.flatMap(s => s.files));
   data.files = originals.map(({ name, sha256, bytes }) => ({ name, sha256, bytes }));
   const others = new Map();
   for (const f of originals) for (const [h, n] of Object.entries(f.otherSentences ?? {})) others.set(h, (others.get(h) ?? 0) + n);

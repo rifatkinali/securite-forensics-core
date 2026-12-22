@@ -9,7 +9,7 @@ const clean = path => {
 const found = path => {
   const bytes = files.get(clean(path));
   if (!bytes) throw Error('No such file: ' + path);
-  return bytes;
+  return bytes instanceof Buffer ? bytes : new Buffer(bytes.buffer, bytes.byteOffset, bytes.length);
 };
 export function clear() { files.clear(); folders.clear(); folders.add('/'); }
 export const remove = path => files.delete(clean(path));
@@ -89,7 +89,32 @@ const fraction = (n, root) => {                                   // first 32 bi
   return Number(low & 0xffffffffn);
 };
 const K = Int32Array.from(primes.slice(0, 64), n => fraction(n, 3)), H = Int32Array.from(primes.slice(0, 8), n => fraction(n, 2));
+// MD5 (RFC 1321), only to read the list of digests in the export of a voyage data recorder.
+const SINES = Int32Array.from({ length: 64 }, (_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 32)), TURNS = [[7, 12, 17, 22], [5, 9, 14, 20], [4, 11, 16, 23], [6, 10, 15, 21]];
+function md5(bytes) {
+  const end = new Uint8Array(Math.ceil((bytes.length + 9) / 64) * 64), view = new DataView(end.buffer), h = [0x67452301, 0xefcdab89 | 0, 0x98badcfe | 0, 0x10325476];
+  end.set(bytes);
+  end[bytes.length] = 128;
+  view.setBigUint64(end.length - 8, BigInt(bytes.length) * 8n, true);
+  for (let at = 0; at < end.length; at += 64) {
+    let [a, b, c, d] = h;
+    for (let i = 0; i < 64; i++) {
+      const round = i >> 4, f = [b & c | ~b & d, b & d | c & ~d, b ^ c ^ d, c ^ (b | ~d)][round], word = [i, 5 * i + 1, 3 * i + 5, 7 * i][round] % 16;
+      const x = a + f + SINES[i] + view.getInt32(at + word * 4, true) | 0, n = TURNS[round][i % 4];
+      [a, d, c, b] = [d, c, b, b + (x << n | x >>> 32 - n) | 0];
+    }
+    [a, b, c, d].forEach((x, i) => { h[i] = h[i] + x | 0; });
+  }
+  const out = new DataView(new ArrayBuffer(16));
+  h.forEach((x, i) => out.setInt32(i * 4, x, true));
+  return Array.from(new Uint8Array(out.buffer), b => b.toString(16).padStart(2, '0')).join('');
+}
 export function createHash(name) {
+  if (name === 'md5') {
+    let all = new Uint8Array();
+    const hash = { update(bytes) { all = all.length ? Buffer.concat([all, bytes]) : bytes; return hash; }, digest: () => md5(all) };
+    return hash;
+  }
   if (name !== 'sha256') throw Error('Unknown digest.');
   const h = H.slice(), w = new Int32Array(64), rest = new Uint8Array(64);
   let held = 0, total = 0;

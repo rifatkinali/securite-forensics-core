@@ -17,7 +17,7 @@ This is research software. This version has been checked with synthetic records 
 
 ## See what a recording holds
 
-No installation is needed. Open [docs/index.html](docs/index.html) on GitHub, choose *Download raw file* and open the saved file in a browser. Drop the recording on it. A [one-page report](docs/REPORT.md) lists the devices, the interruptions, the largest differences and the repeats. The recording stays on your computer.
+No installation is needed. Open [docs/index.html](docs/index.html) on GitHub, choose *Download raw file* and open the saved file in a browser. Drop the recording on it. A [one-page report](docs/REPORT.md) lists the devices, the interruptions, the largest differences and the repeats. The recording stays on your computer. The page reads network captures, text logs and one [export of voyage data recorders](docs/IMPORT.md#voyage-data-recorders).
 
 ## Try a comparison
 
@@ -57,7 +57,7 @@ To use your own logger files or network captures, [prepare them](docs/IMPORT.md)
 |---|---|
 | [examples/](examples/README.md) | Executable walkthroughs with assertions and expected results |
 | [docs/](docs/METHODS.md) | Scientific methods, interpretation limits and reproducibility |
-| [tools/](docs/IMPORT.md) | Import of three ship logger formats and of network captures, with an index back to the original bytes. A [search for repeated headings](docs/RELAY.md) across HDT and THS, and a [one-page report](docs/REPORT.md) |
+| [tools/](docs/IMPORT.md) | Import of three ship logger formats, of network captures and of one voyage data recorder export, with an index back to the original bytes. A [search for repeated headings](docs/RELAY.md) across HDT and THS, and a [one-page report](docs/REPORT.md) |
 | [web/](docs/REPORT.md#in-the-browser) | Source of the page in `docs/index.html`, which runs the core and the tools in a browser |
 | [validation/](docs/FIELD_CHECKS.md) | Scripts and results for the checks on published ship recordings |
 | [core/src/](core/src/index.mjs) | ES module entry point for `analyzeSession` and `analyzeTiming` |
