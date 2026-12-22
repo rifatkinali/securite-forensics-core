@@ -19,7 +19,7 @@
 
 ## Input boundaries
 
-- Session comparison supports one ISO Z text log or non-overlapping classic PCAP parts. The [packet reader](../core/src/capture/pcap.mjs) handles Ethernet, up to two VLAN tags and unfragmented IPv4 UDP. It does not support PCAPNG, reassemble fragments or validate network checksums. Unsupported traffic may be skipped.
+- Session comparison supports one ISO Z text log or non-overlapping classic PCAP parts. The separate [import tool](IMPORT.md) converts three logger formats to such logs. The [packet reader](../core/src/capture/pcap.mjs) handles Ethernet, up to two VLAN tags and unfragmented IPv4 UDP. It does not support PCAPNG, reassemble fragments or validate network checksums. Unsupported traffic may be skipped.
 - Comparison is limited to the message families in [Methods](METHODS.md). An inventoried sentence may be ineligible. Presence of an AIS report in a fixture does not imply an AIS comparison capability.
 - The first applicable limit stops processing. See the table below and the [API contract](../core/contracts/README.md).
 - MC1 stores arrival timestamps as integer nanoseconds. TU1 takes millisecond inputs. Timestamp precision does not establish clock accuracy. UTC labels alone cannot establish a common time base.
