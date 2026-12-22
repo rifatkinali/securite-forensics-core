@@ -1,0 +1,243 @@
+{
+ "source": "https://github.com/JunghyunKimKR/realship-data/releases/download/sample-2025-11-15/SampleDataSet_2025-11-15_heavy_sea.zip",
+ "logSha256": "2d30d56a3c9489965a32ad19d2e0d93a4add611ae4ef21ab9e3d2af99d0dedf3",
+ "lines": 25605,
+ "seconds": 274.996,
+ "headingRange": [
+  110.2,
+  114.0
+ ],
+ "coreCounts": {
+  "xorValid": 25605,
+  "eligible": 3936,
+  "rejected": 0
+ },
+ "comparisons": {
+  "HEHDT:INTHS": {
+   "left": 275,
+   "right": 917,
+   "pairs": 275,
+   "difference": {
+    "median": 0.0,
+    "p95": 0.4,
+    "max": 0.5
+   },
+   "repeatReading": "different-formats",
+   "repeatChanges": {
+    "compared": null,
+    "reproduced": null,
+    "longestRun": null
+   }
+  },
+  "HEHDT:EITHS": {
+   "left": 275,
+   "right": 546,
+   "pairs": 275,
+   "difference": {
+    "median": 0.0,
+    "p95": 0.4,
+    "max": 0.5
+   },
+   "repeatReading": "different-formats",
+   "repeatChanges": {
+    "compared": null,
+    "reproduced": null,
+    "longestRun": null
+   }
+  },
+  "INTHS:EITHS": {
+   "left": 917,
+   "right": 546,
+   "pairs": 355,
+   "difference": {
+    "median": 0.0,
+    "p95": 0.1,
+    "max": 0.4
+   },
+   "repeatReading": "partial",
+   "repeatChanges": {
+    "compared": 210,
+    "reproduced": 177,
+    "longestRun": 75
+   }
+  },
+  "GPGGA:INGGA": {
+   "left": 549,
+   "right": 549,
+   "pairs": 232,
+   "difference": {
+    "median": 5.9133,
+    "p95": 6.4358,
+    "max": 6.4359
+   },
+   "repeatReading": "none",
+   "repeatChanges": {
+    "compared": null,
+    "reproduced": null,
+    "longestRun": null
+   }
+  },
+  "GPRMC:INRMC": {
+   "left": 550,
+   "right": 550,
+   "pairs": 229,
+   "difference": {
+    "median": 5.9133,
+    "p95": 6.4358,
+    "max": 6.4359
+   },
+   "repeatReading": "none",
+   "repeatChanges": {
+    "compared": null,
+    "reproduced": null,
+    "longestRun": null
+   }
+  }
+ },
+ "headingTrace": {
+  "INTHS": {
+   "recent": [
+    916,
+    916
+   ],
+   "older": {
+    "10": [
+     63,
+     883
+    ],
+    "20": [
+     62,
+     850
+    ],
+    "30": [
+     41,
+     816
+    ],
+    "40": [
+     38,
+     783
+    ],
+    "50": [
+     26,
+     750
+    ],
+    "60": [
+     20,
+     716
+    ]
+   }
+  },
+  "EITHS": {
+   "recent": [
+    546,
+    546
+   ],
+   "older": {
+    "10": [
+     37,
+     526
+    ],
+    "20": [
+     36,
+     506
+    ],
+    "30": [
+     27,
+     486
+    ],
+    "40": [
+     22,
+     466
+    ],
+    "50": [
+     13,
+     446
+    ],
+    "60": [
+     14,
+     426
+    ]
+   }
+  }
+ },
+ "separateGyros": {
+  "all": {
+   "blocks": 2890,
+   "median": 0.3315,
+   "p95": 0.6199,
+   "max": 0.7865,
+   "allTraced": 0
+  },
+  "swing3": {
+   "blocks": 772,
+   "median": 0.3258,
+   "p95": 0.5543,
+   "max": 0.7865,
+   "allTraced": 0
+  }
+ },
+ "positionTrace": [
+  549,
+  549
+ ],
+ "sameFixDistance": {
+  "GPGGA": {
+   "fixTimes": 274,
+   "median": 9.2662,
+   "p95": 9.6382,
+   "max": 9.8273
+  },
+  "INGGA": {
+   "fixTimes": 274,
+   "median": 0.4759,
+   "p95": 0.8092,
+   "max": 0.9758
+  }
+ },
+ "sentenceTypes": {
+  "PASHR": 2751,
+  "PSBGI": 2750,
+  "INDTM": 1691,
+  "GPDTM": 1634,
+  "INVTG": 1467,
+  "INZDA": 1192,
+  "INVBW": 1192,
+  "INHCR": 917,
+  "INTHS": 917,
+  "INGLL": 917,
+  "INROT": 917,
+  "INVBC": 917,
+  "INVDR": 917,
+  "GPRMC": 550,
+  "INRMC": 550,
+  "GPZDA": 550,
+  "GPVTG": 550,
+  "GPGGA": 549,
+  "INGGA": 549,
+  "EITHS": 546,
+  "EIOSD": 546,
+  "PFEC": 442,
+  "AIVDO": 306,
+  "RARSD": 276,
+  "HEHDT": 275,
+  "HEROT": 275,
+  "VDVBW": 275,
+  "VDVLW": 275,
+  "WIMWV": 275,
+  "RAOSD": 274,
+  "PTKM": 137,
+  "RAHBT": 28,
+  "RAALC": 22,
+  "EIALC": 22,
+  "EIHBT": 22,
+  "GPALR": 19,
+  "GPPOS": 18,
+  "GPHBT": 18,
+  "EICRQ": 18,
+  "EIALF": 18,
+  "INNSR": 11,
+  "AIHBT": 11,
+  "INPOS": 10,
+  "AIALR": 9
+ }
+}
