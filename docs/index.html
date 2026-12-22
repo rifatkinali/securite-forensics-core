@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>SECURITE Forensics · What does this recording hold?</title>
-<meta name="description" content="Drop a recording of ship navigation devices and get a one-page report of devices, interruptions, differences and repeats. Nothing is uploaded.">
+<meta name="description" content="Drop a recording of ship navigation devices and get a one-page report of devices, interruptions, differences, repeats and the minutes around an event. Nothing is uploaded.">
 <style>
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -59,6 +59,11 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
     <button class="second" id="data">Save the data</button>
     <button class="second" id="join">Compare all network interfaces together</button>
   </div>
+  <form id="moment" class="bar">
+    <label>Time of the event <input type="text" id="at" size="26" placeholder="2026-03-14 22:16:00"></label>
+    <label><select id="offset" aria-label="Clock of this time"></select></label>
+    <button>Show the minutes around it</button>
+  </form>
   <iframe id="view" title="Report" sandbox="allow-same-origin allow-modals"></iframe>
 </div>
 
@@ -70,7 +75,7 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
     <li>The export of a FURUNO voyage data recorder (VDR) that has the file <code>Track.txt</code> and files named <code>serial.1.000000001</code>. Choose the whole folder. Sound and pictures are not read. This layout was checked with a synthetic sample only</li>
     <li>Not other VDR files. Export them as text with the software of the manufacturer first</li>
   </ul>
-  <p>It reads positions (GGA, RMC) and headings (HDT, THS). Long captures and logger files are divided into parts, one report for each. Up to 512 MB at once.</p>
+  <p>It reads positions, headings, rudder, steering, engine, thrusters and alarms (GGA, RMC, HDT, THS, RSA, ROR, HTD, ETL, RPM, PRC, TRC, TRD, ALR, ALF). Long captures and logger files are divided into parts, one report for each. Up to 512 MB at once.</p>
 </details>
 <details>
   <summary>What should I keep in mind?</summary>
@@ -88,9 +93,10 @@ $modules["web/engine.mjs"] = ($out, $get) => {
 const { importCaptures } = $get("tools/capture.mjs");
 const { importLogs, split } = $get("tools/import.mjs");
 const { NEEDED, importVdr } = $get("tools/vdr.mjs");
+const { readMoment } = $get("tools/events.mjs");
 const { inspect } = $get("tools/report.mjs");
 const { render } = $get("tools/report-page.mjs");
-const { syntheticEvent } = $get("examples/event.mjs");
+const { syntheticAccident } = $get("examples/accident.mjs");
 const { clear, readFileSync, remove, writeFileSync } = $get("web/shim.mjs");
 
 const CAPTURES = ['0a0d0d0a', 'a1b2c3d4', 'd4c3b2a1', 'a1b23c4d', '4d3cb2a1'];
@@ -118,7 +124,7 @@ let parts = [], source = null;
 const plainNote = s => s.replace('. They are in set-aside.tsv and not in the logs.', ' and left out.').replace(' were written separately. Use --join to compare them in one session.', ' are reported separately.')
   .replace(' Import each device under its own label.', ' Give each device its own name.');
 
-const plainError = s => s.replace(/^No (sentence|packet with a sentence) of the requested types: .*/, 'No position (GGA, RMC) or heading (HDT, THS) was found in these files.')
+const plainError = s => s.replace(/^No (sentence|packet with a sentence) of the requested types: .*/, 'No position, heading, rudder, engine or alarm message was found in these files.')
   .replace(/^(Limit of .*) No partial report\.$/, '$1 Divide the file into shorter ones.');
 
 // First step. Returns what the page must ask, or the list of reports.
@@ -164,10 +170,10 @@ function start(files, options = {}) {
 }
 
 // Second step. The data of one report, with places in the files that were chosen.
-async function report(index) {
-  const part = parts[index];
-  if (!part.prepared) return inspect(part.files);
-  const data = await inspect([{ name: part.name, bytes: new Uint8Array(readFileSync('/out/' + part.name)) }]);
+async function report(index, moment = null) {
+  const part = parts[index], options = { at: moment ? readMoment(moment) : null };
+  if (!part.prepared) return inspect(part.files, options);
+  const data = await inspect([{ name: part.name, bytes: new Uint8Array(readFileSync('/out/' + part.name)) }], options);
   const rows = readFileSync('/out/' + part.name.replace(/\.log$/, '.index.tsv')).toString('latin1').split('\n');
   const packets = source.parts !== undefined;
   const place = ref => {
@@ -179,6 +185,9 @@ async function report(index) {
   for (const p of data.pairs) if (p.at) { p.at.left = place(p.at.left); p.at.right = place(p.at.right); }
   for (const r of data.rejected) r.first = place(r.first);
   for (const j of data.time.senders.flatMap(s => s.jumps)) { j.before.ref = place(j.before.ref); j.after.ref = place(j.after.ref); }
+  for (const c of data.changes.list) for (const p of [c.from, c.to, c.answer]) if (p?.ref) p.ref = place(p.ref);
+  for (const q of data.changes.quantities) { q.first.ref = place(q.first.ref); q.last.ref = place(q.last.ref); }
+  for (const s of data.moment?.state ?? []) s.ref = place(s.ref);
   const originals = source.files ?? (packets ? source.sources : source.sources.flatMap(s => s.files));
   data.files = originals.map(({ name, sha256, bytes }) => ({ name, sha256, bytes }));
   const others = new Map();
@@ -188,10 +197,10 @@ async function report(index) {
   return data;
 }
 
-async function answer({ step, files, options, index }) {
-  if (step === 'sample') return start([syntheticEvent()]);
+async function answer({ step, files, options, index, moment }) {
+  if (step === 'sample') return start([syntheticAccident()]);
   if (step === 'start') return start(files, options);
-  const data = await report(index);
+  const data = await report(index, moment);
   return { page: render(data), data: JSON.stringify(data, null, 1) };
 }
 if (typeof self !== 'undefined') self.onmessage = async ({ data }) => {
@@ -204,12 +213,12 @@ Object.assign($out, { recognise, labelOf, start, report, answer });
 $modules["tools/capture.mjs"] = ($out, $get) => {
 const { Buffer } = $get("web/shim.mjs");
 // Prepare PCAPNG and classic PCAP captures for a session comparison. See docs/IMPORT.md.
-// Usage: node tools/capture.mjs OUTPUT [--types=GGA,RMC,HDT,THS] [--join] [--text] FILE...
+// Usage: node tools/capture.mjs OUTPUT [--types=GGA,HDT,...] [--join] [--text] FILE...
 const { createHash } = $get("web/shim.mjs");
 const { closeSync, mkdirSync, openSync, readSync, statSync, writeFileSync } = $get("web/shim.mjs");
 const { basename, join } = $get("web/shim.mjs");
 const { channelPcap } = $get("core/src/capture/pcap.mjs");
-const { DEFAULT_TYPES, add, blockLength, blockName, command, outputFolder, typePattern, writeReport } = $get("tools/shared.mjs");
+const { DEFAULT_TYPES, add, blockLength, blockName, command, compared, outputFolder, typePattern, writeReport } = $get("tools/shared.mjs");
 
 const SECTION = 0x0a0d0d0a, INTERFACE = 1, OLD_PACKET = 2, SIMPLE = 3, PACKET = 6;
 const CLASSIC = new Map([[0xa1b2c3d4, [false, 1000n]], [0xd4c3b2a1, [true, 1000n]], [0xa1b23c4d, [false, 1n]], [0x4d3cb2a1, [true, 1n]]]);
@@ -360,8 +369,8 @@ function* read(files, wanted, text, note) {
     const hash = createHash('sha256');
     for (const p of packets(file.path, hash, note.blocks(file))) {
       note.packet(file, p);
-      const content = p.data.toString('latin1'), sentences = content.match(wanted)?.length ?? 0;
-      if (!sentences) { note.plain(file); continue; }
+      const content = p.data.toString('latin1'), sentences = compared(content);
+      if (content.search(wanted) < 0) { note.plain(file); continue; }
       const track = `${p.at.link} ${p.at.name || p.at.index}`;
       if (p.ns === null) { note.aside(file, p, 'No time recorded'); continue; }
       if (p.ns < 0n || p.ns >= BILLION << 32n) { note.aside(file, p, 'Time outside 1970 to 2106'); continue; }
@@ -372,7 +381,7 @@ function* read(files, wanted, text, note) {
       if (text && found.binary) note.aside(file, p, 'Sentence with binary bytes left out');
       last.set(track, p.ns);
       const rows = text ? found.lines.map(l => [l.byte, Buffer.from(`${time(p.ns)} ${found.label}: ${l.text}\n`)]) : [[p.byte, Buffer.concat(record(p))]];
-      yield { ...base, rows, data: null, sentences: text ? rows.length : sentences, lines: text ? rows.length : content.split(/[\r\n]/).length };
+      yield { ...base, rows, data: null, sentences: text ? found.lines.reduce((n, l) => n + compared(l.text), 0) : sentences, lines: text ? rows.length : content.split(/[\r\n]/).length };
     }
     note.done(file, hash.digest('hex'));
   }
@@ -501,7 +510,7 @@ function importCaptures({ output, files, types = DEFAULT_TYPES, join: joined = f
 }
 
 command('', { types: true, join: false, text: false }, ([output, ...files], options) => {
-  if (!output || !files.length) throw Error('Usage: node tools/capture.mjs OUTPUT [--types=GGA,RMC,HDT,THS] [--join] [--text] FILE...');
+  if (!output || !files.length) throw Error('Usage: node tools/capture.mjs OUTPUT [--types=GGA,HDT,...] [--join] [--text] FILE...');
   const r = importCaptures({ output, files, ...options });
   for (const t of r.interfaces) console.log(`Interface ${t.id}${t.name ? ' ' + JSON.stringify(t.name) : ''}: ${t.packets} packets, ${t.kept} kept${t.first ? `, ${t.first} to ${t.last}` : ''}`);
   console.log(`${r.parts.length} ${r.text ? 'logs' : 'captures'} written`);
@@ -513,11 +522,11 @@ Object.assign($out, { packets, importCaptures });
 $modules["tools/import.mjs"] = ($out, $get) => {
 const { Buffer } = $get("web/shim.mjs");
 // Prepare logger files for a session comparison. See docs/IMPORT.md.
-// Usage: node tools/import.mjs OUTPUT [--types=GGA,RMC,HDT,THS] [--zone=+00:00] LABEL=PATH...
+// Usage: node tools/import.mjs OUTPUT [--types=GGA,HDT,...] [--zone=+00:00] LABEL=PATH...
 const { createHash } = $get("web/shim.mjs");
 const { closeSync, mkdirSync, openSync, readSync, readdirSync, statSync } = $get("web/shim.mjs");
 const { basename, join } = $get("web/shim.mjs");
-const { DEFAULT_TYPES, add, blockLength, blockWriter, command, outputFolder, typePattern, writeReport } = $get("tools/shared.mjs");
+const { DEFAULT_TYPES, add, blockLength, blockWriter, command, compared, outputFolder, typePattern, writeReport } = $get("tools/shared.mjs");
 
 const FORMATS = {
   'ISO Z': /^(?<y>\d{4})-(?<m>\d\d)-(?<d>\d\d)T(?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?Z (?<s>.*)$/s,
@@ -663,8 +672,9 @@ function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null }) {
     source.longestGap = 0;
     for (const x of read(source, wanted, shift, count)) {
       x.file.kept++;
-      const slot = slots.get(x.minute) ?? { sentences: 0, bytes: 0 };
-      slot.sentences++;
+      const slot = slots.get(x.minute) ?? { sentences: 0, lines: 0, bytes: 0 };
+      slot.sentences += compared(x.text);
+      slot.lines++;
       slot.bytes += x.text.length;
       slots.set(x.minute, slot);
       if (x.leap) continue;
@@ -727,7 +737,7 @@ function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null }) {
 }
 
 command('', { types: true, zone: true }, ([output, ...named], options) => {
-  if (!output || !named.length) throw Error('Usage: node tools/import.mjs OUTPUT [--types=GGA,RMC,HDT,THS] [--zone=+00:00] LABEL=PATH...');
+  if (!output || !named.length) throw Error('Usage: node tools/import.mjs OUTPUT [--types=GGA,HDT,...] [--zone=+00:00] LABEL=PATH...');
   const sources = named.map(n => {
     const at = n.indexOf('=');
     if (at < 1) throw Error('Write each source as LABEL=PATH.');
@@ -743,11 +753,11 @@ Object.assign($out, { split, importLogs });
 };
 $modules["tools/vdr.mjs"] = ($out, $get) => {
 // Prepare the export of a voyage data recorder for a session comparison. See docs/IMPORT.md.
-// Usage: node tools/vdr.mjs OUTPUT [--types=GGA,RMC,HDT,THS] FOLDER
+// Usage: node tools/vdr.mjs OUTPUT [--types=GGA,HDT,...] FOLDER
 const { createHash } = $get("web/shim.mjs");
 const { mkdirSync, readFileSync, readdirSync } = $get("web/shim.mjs");
 const { join } = $get("web/shim.mjs");
-const { DEFAULT_TYPES, add, blockLength, blockWriter, command, outputFolder, typePattern, writeReport } = $get("tools/shared.mjs");
+const { DEFAULT_TYPES, add, blockLength, blockWriter, command, compared, outputFolder, typePattern, writeReport } = $get("tools/shared.mjs");
 
 // The files that are read. Sound, pictures and all other files of the recorder stay closed.
 const NEEDED = /^(?:Track(?:Info)?\.txt|VdrCheck(?:List|File)\.dat|(?:serial|configure)\.\d+\.\d+)$/;
@@ -895,8 +905,9 @@ function importVdr({ output, folder, types = DEFAULT_TYPES }) {
     aside({ file, line, byte, text }, reason) { add(file.aside, reason); asides.push([file.id, line, byte, reason, visible(text)].join('\t')); }
   };
   for (const x of read(folder, blocks, wanted, dayFirst, devices, count)) {
-    const slot = slots.get(x.minute) ?? { sentences: 0, bytes: 0 }, source = sources.get(x.label), time = x.text.slice(0, 24);
-    slot.sentences++;
+    const slot = slots.get(x.minute) ?? { sentences: 0, lines: 0, bytes: 0 }, source = sources.get(x.label), time = x.text.slice(0, 24);
+    slot.sentences += compared(x.text);
+    slot.lines++;
     slot.bytes += x.text.length;
     slots.set(x.minute, slot);
     x.file.kept++;
@@ -940,7 +951,7 @@ function importVdr({ output, folder, types = DEFAULT_TYPES }) {
 }
 
 command('', { types: true }, ([output, folder, ...more], options) => {
-  if (!output || !folder || more.length) throw Error('Usage: node tools/vdr.mjs OUTPUT [--types=GGA,RMC,HDT,THS] FOLDER');
+  if (!output || !folder || more.length) throw Error('Usage: node tools/vdr.mjs OUTPUT [--types=GGA,HDT,...] FOLDER');
   const r = importVdr({ output, folder, ...options });
   for (const s of r.sources) console.log(`${s.label}: ${s.kept} sentences${s.first ? `, ${s.first} to ${s.last}` : ''}`);
   console.log(`${r.blocks.length} logs of up to ${r.blockMinutes} minutes`);
@@ -949,16 +960,222 @@ command('', { types: true }, ([output, folder, ...more], options) => {
 
 Object.assign($out, { NEEDED, textDigest, importVdr });
 };
+$modules["tools/events.mjs"] = ($out, $get) => {
+// List what changed in a recording: rudder, steering, engine, thrusters, alarms, turns and speed. See docs/REPORT.md#what-changed.
+const { channelScan } = $get("core/src/index.mjs");
+const { EVENT_TYPES } = $get("tools/shared.mjs");
+
+// A change is listed from `step`. Values up to `same` apart count as one value, and a new value must stay for `hold` seconds.
+// A share is a part of the largest value of that shaft or thruster in the recording.
+const CHANGES = {
+  rudder: { step: 5, same: 1, hold: 5 }, 'rudder-order': { step: 5, same: 1, hold: 5 }, course: { step: 5, same: 0.5, hold: 5 },
+  heading: { step: 10, same: 2, hold: 15 }, speed: { step: 2, same: 0.5, hold: 60, calm: 10, past: 300 },     // medians of 10 s, because a GPS speed jumps in waves
+  rpm: { share: 0.1, step: 5, sameShare: 0.02, same: 1, hold: 10 }, percent: { step: 10, same: 2, hold: 5 },
+  past: 60,               // seconds before a change that give the usual value
+  answer: 30,             // seconds in which the rudder or the engine room should react to an order
+  gap: 10,                // seconds without a message after which the moment of a change is not known well
+  before: 600, after: 300 // seconds shown around a chosen moment
+};
+const NUMBER = /^[+-]?\d+(\.\d+)?$/, num = s => (NUMBER.test(s ?? '') ? Number(s) : NaN);
+const turn = (a, b, circular) => (circular ? ((a - b) % 360 + 540) % 360 - 180 : a - b);
+
+// The values in one message as [quantity, part, value, unit]. Positive is starboard and ahead. Words are states, numbers are measured.
+function readMessage(type, f) {
+  const out = [], put = (what, part, value, unit = '') => { if (typeof value === 'string' ? value : Number.isFinite(value)) out.push([what, part, value, unit]); };
+  if (type === 'RSA' || type === 'ROR') {
+    const what = type === 'RSA' ? 'rudder' : 'rudder-order';
+    for (const [i, part] of [[1, ''], [3, 'port']]) if (f[i + 1] === 'A' && Math.abs(num(f[i])) <= 90) put(what, part, num(f[i]), '°');
+  } else if (type === 'HTD' && f.length === 18) {
+    if (/^[AV]$/.test(f[1])) put('override', '', f[1]);
+    if (/^[MSHTR]$/.test(f[4])) put('steering', '', f[4]);
+    if (/^[LR]$/.test(f[3]) && num(f[2]) >= 0 && num(f[2]) <= 90) put('rudder-order', '', f[3] === 'L' ? -num(f[2]) : num(f[2]), '°');
+    if (num(f[10]) >= 0 && num(f[10]) <= 360) put('course', '', num(f[10]), '°');
+    for (const [i, what] of [[14, 'rudder-limit'], [15, 'heading-limit'], [16, 'track-limit']]) if (/^[AV]$/.test(f[i])) put(what, '', f[i]);
+  } else if (type === 'ETL' && /^[OA]$/.test(f[2])) {
+    if (/^(0[0-5]|1[1-5])$/.test(f[3])) put(f[2] === 'O' ? 'telegraph-order' : 'telegraph-answer', f[6] ?? '', f[3]);
+    if (/^[234]0$/.test(f[4])) put(f[2] === 'O' ? 'sub-order' : 'sub-answer', f[6] ?? '', f[4]);
+  } else if (type === 'RPM' && f[5] === 'A') {
+    put('rpm', (f[1] === 'E' ? 'engine ' : 'shaft ') + f[2], num(f[3]), ' rpm');
+    put('pitch', (f[1] === 'E' ? 'engine ' : 'shaft ') + f[2], num(f[4]), '%');
+  } else if (type === 'PRC' && f[2] === 'A') put('lever', f.length > 8 ? f[8] : f[7] ?? '', num(f[1]), '%');
+  else if (type === 'TRC' || type === 'TRD') {
+    const what = type === 'TRC' ? 'thruster-order' : 'thruster';
+    if (/^[PR]$/.test(f[3])) put(what, `${f[1]} speed`, num(f[2]), f[3] === 'P' ? '%' : ' rpm');
+    if (/^[PD]$/.test(f[5])) put(what, `${f[1]} pitch`, num(f[4]), f[5] === 'P' ? '%' : '°');
+  } else if (type === 'ALR' && /^[AV]$/.test(f[3]) && /^[AV]$/.test(f[4])) put('alarm', f[2], f[3] + f[4]);
+  else if (type === 'ALF' && f[2] === '1' && /^[ASNOUV]$/.test(f[7])) put('alert', [f[8], f[9], f[10]].join('.'), f[7]);
+  return out;
+}
+const rulesOf = (what, unit, samples) => {
+  if (CHANGES[what] && what !== 'rpm') return CHANGES[what];
+  if (unit === '%' || unit === '°') return CHANGES.percent;
+  const r = CHANGES.rpm, top = samples.reduce((n, s) => Math.max(n, Math.abs(s.v)), 0);
+  return { step: Math.max(r.step, r.share * top), same: Math.max(r.same, r.sameShare * top), hold: r.hold };
+};
+
+// Find the changes of a measured value. Samples are { t: seconds, v, ref }. Returns the index before and after each change.
+function movements(samples, { step, same, hold, past: before = CHANGES.past }, circular = false) {
+  const found = [], off = (a, b) => turn(samples[a].v, samples[b].v, circular);
+  let level = 0;
+  for (let i = 1; i < samples.length; i++) {
+    if (Math.abs(off(i, level)) < step) continue;
+    const sign = Math.sign(off(i, level));
+    let top = i, flat = i, end = null;
+    for (let j = i; end === null && j < samples.length; j++) {
+      if (sign * off(j, top) > 0) top = j;
+      if (sign * off(top, j) > same) { end = top; break; }           // it turned back
+      if (Math.abs(off(j, flat)) > same) flat = j;
+      if (samples[j].t - samples[flat].t >= hold) end = flat;
+    }
+    end ??= top;
+    // The change begins where the value leaves what it was in the time before. In a slow turn this goes back step by step.
+    let first = i, usual;
+    const away = k => Math.abs(turn(samples[k].v, usual, circular)) > same;
+    do {
+      const past = [];
+      for (let k = first - 1; k >= level && (past.length < 1 || samples[first].t - samples[k].t <= before); k--) past.push(off(k, level));
+      usual = samples[level].v + past.sort((a, b) => a - b)[past.length >> 1];
+      if (!away(first)) break;
+      do first--; while (first > level && away(first));
+    } while (first > level);
+    // A slow drift has no clear beginning. It is counted from the last message with the old value.
+    if (sign * off(end, first) < step - same) for (usual = samples[level].v, first = i - 1; first > level && away(first);) first--;
+    found.push([first, end]);
+    level = end;
+    i = end;
+  }
+  return found;
+}
+
+// The same on medians of short parts. The place is then looked up in all messages between the parts.
+function calmMovements(samples, rules) {
+  const parts = [];
+  for (let i = 0; i < samples.length;) {
+    const k = Math.floor(samples[i].t / rules.calm), part = [];
+    while (i < samples.length && Math.floor(samples[i].t / rules.calm) === k) part.push(i++);
+    parts.push(part.sort((a, b) => samples[a].v - samples[b].v || a - b)[part.length >> 1]);
+  }
+  return movements(parts.map(i => samples[i]), rules).map(([a, b]) => {
+    const near = (i, v) => Math.abs(samples[i].v - v) <= rules.same / 2;
+    let first = parts[a + 1], last = parts[b - 1];
+    while (first > parts[a] && !near(first, samples[parts[a]].v)) first--;
+    while (last < parts[b] && !near(last, samples[parts[b]].v)) last++;
+    return first < last ? [first, last] : [parts[a], parts[b]];
+  });
+}
+
+const ns = r => {
+  const [seconds, part = ''] = r.logUTCText ? [Date.parse(r.logUTCText.slice(0, 19) + 'Z') / 1000, r.logUTCText.slice(20, -1)] : String(r.pcapSeconds).split('.');
+  return Number.isFinite(+seconds) ? BigInt(seconds) * 1000000000n + BigInt(part.padEnd(9, '0')) : null;
+};
+
+// Read every message of the types above, and heading and speed from the usable messages of the core.
+function readLog(files, groups) {
+  const log = new Map(), wanted = new RegExp(`^\\$(?!P)[A-Z]{2}(${EVENT_TYPES.join('|')})$`);
+  let unusable = 0;
+  const add = (what, part, unit, header, origin, series, sample) => {
+    const key = JSON.stringify([what, part, unit, header, origin]);
+    if (!log.has(key)) log.set(key, { id: log.size + 1, what, part, unit, header, origin, series, samples: [] });
+    log.get(key).samples.push(sample);
+  };
+  for (const [index, { bytes }] of files.entries()) if (bytes.length) channelScan(bytes, (g, r) => {
+    if (g.state !== 'XOR OK' || !wanted.test(g.address)) return;
+    const [a, z] = r.sentenceRange, f = String.fromCharCode(...bytes.subarray(a, z - 3)).split(','), t = r.logUTCText || r.pcapSeconds ? ns(r) : null;
+    const values = t === null ? [] : readMessage(g.address.slice(3), f), text = /ALR$/.test(g.address) ? f[5] : /ALF$/.test(g.address) ? f[13] : null;
+    if (!values.length) unusable++;
+    for (const [what, part, v, unit] of values) add(what, part, unit, g.address.slice(1), Object.values(g.origin).join(' '), null, {
+      ns: t, v, ref: { file: index + 1, packet: r.packet || null, line: r.line, range: r.range, sentence: r.sentenceRange }, ...(text !== null && { text, priority: f[0].endsWith('ALF') ? f[6] : '' }) });
+  });
+  for (const { meta, data } of groups) for (const x of data) {
+    const f = x.body.split(','), speed = meta.header.endsWith('RMC') ? num(f[6]) : NaN, base = { ns: x.t, ref: x.ref }, origin = Object.values(meta.origin).join(' ');
+    if (meta.kind === 'heading') add('heading', '', '°', meta.header, origin, meta.id, { ...base, v: x.v });
+    else if (speed >= 0) add('speed', '', ' kn', meta.header, origin, meta.id, { ...base, v: speed });
+  }
+  const list = [...log.values()], start = list.reduce((n, q) => (n === null || q.samples[0].ns < n ? q.samples[0].ns : n), null);
+  for (const q of list) for (const s of q.samples) s.t = Number(s.ns - start) / 1e9;
+  return { list, unusable };
+}
+
+const point = s => ({ ns: String(s.ns), v: s.v, ref: s.ref, ...(s.text && { text: s.text, priority: s.priority }) });
+const STATE = new Set(['steering', 'override', 'rudder-limit', 'heading-limit', 'track-limit', 'telegraph-order', 'telegraph-answer', 'sub-order', 'sub-answer', 'alarm', 'alert']);
+
+// All changes in the order of time.
+function findChanges({ list, unusable }) {
+  const changes = [], widest = (samples, a, b) => { let n = 0; for (let i = a + 1; i <= b; i++) n = Math.max(n, samples[i].t - samples[i - 1].t); return n; };
+  for (const q of list) {
+    const { samples } = q;
+    if (STATE.has(q.what)) {
+      const alarm = q.what === 'alarm' || q.what === 'alert';
+      for (let i = alarm ? 0 : 1; i < samples.length; i++) {
+        const before = samples[i - 1];
+        // An alarm that is not active when it is first seen is only a device reporting that all is well.
+        if (before ? before.v !== samples[i].v : /^(A|U$|S$|O$|V$)/.test(samples[i].v)) changes.push({ id: q.id, what: q.what, from: before ? point(before) : null, to: point(samples[i]), gap: null });
+      }
+    } else {
+      const rules = rulesOf(q.what, q.unit, samples), found = rules.calm ? calmMovements(samples, rules) : movements(samples, rules, q.what === 'heading' || q.what === 'course');
+      for (const [a, b] of found) {
+        const gap = widest(samples, a, b);
+        changes.push({ id: q.id, what: q.what, from: point(samples[a]), to: point(samples[b]), gap: gap > CHANGES.gap ? gap : null });
+      }
+    }
+  }
+  // The first reaction to an order, taken from the sender with the most messages.
+  const rudder = list.filter(q => q.what === 'rudder' && !q.part).sort((a, b) => b.samples.length - a.samples.length)[0], seconds = s => Number(s) / 1e9;
+  for (const c of changes) {
+    // The rudder order: the first message that carries the new order, not the last one with the old order.
+    const q = list[c.id - 1], start = q.samples.findIndex(s => String(s.ns) === c.from?.ns) + 1, given = q.samples[start];
+    if (c.what === 'rudder-order' && rudder) {
+      const sign = Math.sign(c.to.v - c.from.v), i = rudder.samples.findLastIndex(s => s.ns <= given.ns), base = rudder.samples[i];
+      if (!base || given.t - base.t > CHANGES.gap || sign * (c.to.v - base.v) <= CHANGES.rudder.same) continue;     // unknown, or already there
+      const later = rudder.samples.slice(i + 1).find(s => s.t - given.t > CHANGES.answer || sign * (s.v - base.v) > CHANGES.rudder.same);
+      if (!later) continue;                                                                    // the recording ends first
+      c.answer = later.t - given.t > CHANGES.answer ? { seconds: null, by: rudder.id } : { seconds: seconds(later.ns - given.ns), by: rudder.id, ...point(later) };
+    }
+    if (c.what === 'telegraph-order') {
+      const reply = list.find(r => r.what === 'telegraph-answer' && r.part === q.part), later = reply?.samples.find(s => s.ns >= BigInt(c.to.ns) && s.v === c.to.v);
+      if (reply && reply.samples.at(-1).ns >= BigInt(c.to.ns)) c.answer = later && seconds(later.ns - BigInt(c.to.ns)) <= CHANGES.answer
+        ? { seconds: seconds(later.ns - BigInt(c.to.ns)), by: reply.id, ...point(later) } : { seconds: null, by: reply.id };
+    }
+  }
+  changes.sort((a, b) => (BigInt(a.from?.ns ?? a.to.ns) < BigInt(b.from?.ns ?? b.to.ns) ? -1 : 1));
+  return {
+    rules: CHANGES, unusable, list: changes,
+    quantities: list.map(({ samples, ...q }) => ({ ...q, count: samples.length, first: point(samples[0]), last: point(samples.at(-1)),
+      ...(!STATE.has(q.what) && q.what !== 'heading' && q.what !== 'course' && { low: samples.reduce((n, s) => Math.min(n, s.v), Infinity), high: samples.reduce((n, s) => Math.max(n, s.v), -Infinity) }) }))
+  };
+}
+
+// What every sender last said before a moment. `at` is recorder time in nanoseconds since 1970.
+function stateAt({ list }, at, start, end) {
+  if (at < start || at > end) throw Error('The chosen time is outside the recording.');
+  const second = 1000000000n, from = at - BigInt(CHANGES.before) * second, to = at + BigInt(CHANGES.after) * second;
+  return {
+    at: String(at), from: String(from < start ? start : from), to: String(to > end ? end : to),
+    state: list.map(q => ({ q, s: q.samples.findLast(s => s.ns <= at) })).filter(x => x.s).map(({ q, s }) => ({ id: q.id, ...point(s), age: Number(at - s.ns) / 1e9 }))
+  };
+}
+
+// Read `2026-03-14T22:16:00Z` or `2026-03-15T01:16+03:00`. The offset must be given.
+function readMoment(text) {
+  const m = /^(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d)(:\d\d)?(Z|[+-]\d\d:\d\d)$/.exec(text.trim()), t = m ? Date.parse(`${m[1]}T${m[2]}${m[3] ?? ':00'}${m[4]}`) : NaN;
+  if (!Number.isFinite(t)) throw Error('Write the time as 2026-03-14T22:16:00Z, or with the offset of the ship as 2026-03-15T01:16:00+03:00.');
+  return BigInt(t) * 1000000n;
+}
+
+Object.assign($out, { CHANGES, readMessage, movements, readLog, findChanges, stateAt, readMoment });
+};
 $modules["tools/report.mjs"] = ($out, $get) => {
 // Write a one-page report of what a recording holds. See docs/REPORT.md.
 // Usage: node tools/report.mjs --out=REPORT.html FILE...   or   node tools/report.mjs --json FILE...
+// Add --at=2026-03-14T22:16:00Z to show the minutes around a moment of recorder time.
 const { readFileSync, writeFileSync } = $get("web/shim.mjs");
 const { basename } = $get("web/shim.mjs");
 const { analyzeSession } = $get("core/src/index.mjs");
 const { clockCheck } = $get("tools/clock.mjs");
+const { findChanges, readLog, readMoment, stateAt } = $get("tools/events.mjs");
 const { findRelays } = $get("tools/relay.mjs");
 const { render } = $get("tools/report-page.mjs");
-const { command, outside } = $get("tools/shared.mjs");
+const { COMPARED, EVENT_TYPES, command, outside } = $get("tools/shared.mjs");
 
 const RULES = {
   windowMs: 500,          // two arrivals up to this far apart are compared
@@ -971,7 +1188,7 @@ const RULES = {
 const REPEATS = { sustained: 'repeats', partial: 'partial', none: 'not-found', coincident: 'not-found', 'too-few-changes': 'too-few-changes' };
 
 // All results of the page as plain data. Times are nanoseconds since 1970 as text.
-async function inspect(files) {
+async function inspect(files, { at = null } = {}) {
   const { view } = await analyzeSession({ files }), { summary, groups } = view;
   const times = summary.files.filter(f => f.firstNs !== null).flatMap(f => [BigInt(f.firstNs), BigInt(f.lastNs)]);
   const start = times.reduce((a, b) => (b < a ? b : a), times[0] ?? 0n), end = times.reduce((a, b) => (b > a ? b : a), start);
@@ -1044,22 +1261,24 @@ async function inspect(files) {
     for (const g of touched) linked.splice(linked.indexOf(g), 1);
     linked.push({ kind: p.kind, ids: new Set([p.left, p.right, ...touched.flatMap(g => [...g.ids])]) });
   }
+  const log = readLog(files, groups), known = new RegExp(`^(?!P)[A-Z]{2}(${[...COMPARED, ...EVENT_TYPES].join('|')})$`);
   return {
     format: 'SECURITE-REPORT/1', rules: RULES, clock: summary.clock,
     files: summary.files.map(({ name, sha256, bytes }) => ({ name, sha256, bytes })),
     start: String(start), end: String(end), seconds: span / 1e9, series, silences, pairs, time: clockCheck(groups),
+    changes: findChanges(log), moment: at === null ? null : stateAt(log, at, start, end),
     groups: linked.map(g => ({ kind: g.kind, ids: [...g.ids].sort((x, y) => x - y) })),
     weak: relays.notes.some(n => n.includes('shorter')),
     rejected: summary.excluded.map(({ reason, count, first }) => ({ reason, count, header: first.header, first })),
     unread: summary.counts.reviewLines,
-    others: Object.entries(summary.headers).map(([h, n]) => [h.replace(/^\w+:/, ''), n]).filter(([h]) => !/^(?!P)[A-Z]{2}(RMC|GGA|HDT|THS)$/.test(h)).sort((x, y) => y[1] - x[1])
+    others: Object.entries(summary.headers).map(([h, n]) => [h.replace(/^\w+:/, ''), n]).filter(([h]) => !known.test(h)).sort((x, y) => y[1] - x[1])
   };
 }
 
-command('', { out: true, json: false }, (paths, { out, json }) => {
-  if (!paths.length || !out === !json) throw Error('Usage: node tools/report.mjs --out=REPORT.html FILE...');
+command('', { out: true, json: false, at: true }, (paths, { out, json, at }) => {
+  if (!paths.length || !out === !json) throw Error('Usage: node tools/report.mjs --out=REPORT.html [--at=2026-03-14T22:16:00Z] FILE...');
   const target = json ? null : outside(out);
-  inspect(paths.map(p => ({ name: basename(p), bytes: readFileSync(p) }))).then(data => {
+  inspect(paths.map(p => ({ name: basename(p), bytes: readFileSync(p) })), { at: at ? readMoment(at) : null }).then(data => {
     if (json) return console.log(JSON.stringify(data, null, 1));
     writeFileSync(target, render(data), { flag: 'wx' });
     console.log('Written: ' + target);
@@ -1078,7 +1297,7 @@ const t = {
   unknown: 'Sender', kinds: { heading: 'heading', position: 'position' }, count: 'Messages', rate: 'Average interval', when: 'Present in the recording',
   inventory: 'What was recorded', inventoryNote: 'Names come from the sender code in the message. They are not checked against the ship.',
   silences: 'Interruptions', silencesNote: n => `No usable position or heading for more than ${n} seconds. Slow senders are allowed five of their usual intervals.`,
-  all: 'Whole recording', from: 'From', to: 'To', length: 'Length', place: 'Last and next message', none: 'None.', more: n => `${n} more in the data (--json).`,
+  all: 'Whole recording', from: 'From', to: 'To', length: 'Length', place: 'Last and next message', place2: 'Place', none: 'None.', more: n => `${n} more in the data (--json).`,
   pairs: 'Where the senders differ', pairsNote: ms => `Messages that arrived within ${ms} ms of each other are compared. A moving ship travels a few metres in that time, and a receiver that sends late appears behind. In a turn a late repeat also differs.`,
   compared: 'Compared', median: 'Typical', largest: 'Largest', over: 'Difference over time', at: 'Largest at', repeat: 'Repeat of the other?',
   readings: { repeats: 'Yes', partial: 'In part', 'not-found': 'Not found', 'too-few-changes': 'Too few changes to tell', 'too-steady': 'Course too steady to tell', 'not-tested': 'Not tested' },
@@ -1087,9 +1306,22 @@ const t = {
   checked: 'Checked', band: '90% of the messages', first: 'At the start', last: 'At the end', changes: 'Sudden change', moment: 'At', seen: 'Seen in', of: (n, all) => `${n} of ${all}`,
   overflow: names => `${names}: the date is 1,024 weeks off, a known counter overflow of GPS receivers. It was left out of the difference.`,
   notChecked: 'It could not be checked. That needs 30 usable positions of one sender.',
+  changed: 'What changed', changesNote: 'Changes of the rudder, engine, course, heading and speed above fixed limits, and every change of a steering mode, telegraph or alarm.', noChanges: 'No change above the limits was found.',
+  quantity: 'Quantity', listed: 'Changes', range: 'Lowest … highest', lastValue: 'Last',
+  atMoment: x => `At ${x}`, stateNote: 'The last message before this moment.', value: 'Value', age: 'Age of the message', minutes: 'The minutes around it',
+  minutesNote: (a, b) => `From ${a} to ${b}. The list gives the order in time. It does not say that one thing caused the other.`, whole: 'In the order of time', what: 'What', time2: 'Time',
+  things: { rudder: 'Rudder', 'rudder-order': 'Rudder order', course: 'Course set', heading: 'Heading', speed: 'Speed over ground', rpm: 'Speed of', pitch: 'Pitch of', lever: 'Engine lever', 'thruster-order': 'Order to thruster', thruster: 'Thruster',
+    steering: 'Steering mode', override: 'Steering override', 'rudder-limit': 'Rudder limit', 'heading-limit': 'Off-heading limit', 'track-limit': 'Off-track limit',
+    'telegraph-order': 'Telegraph order', 'telegraph-answer': 'Telegraph answer', 'sub-order': 'Sub-telegraph order', 'sub-answer': 'Sub-telegraph answer', alarm: 'Alarm', alert: 'Alert' },
+  steering: { M: 'manual', S: 'heading control', H: 'heading control with an external course', T: 'track control', R: 'rudder set by another device' }, override: { A: 'in use', V: 'not in use' }, limit: { A: 'within', V: 'reached' },
+  telegraph: { '00': 'stop', '01': 'dead slow ahead', '02': 'slow ahead', '03': 'half ahead', '04': 'full ahead', '05': 'navigation full ahead', 11: 'dead slow astern', 12: 'slow astern', 13: 'half astern', 14: 'full astern', 15: 'crash astern', 20: 'stand-by', 30: 'full away', 40: 'finished with engine' },
+  alarm: { AV: 'active, not acknowledged', AA: 'active, acknowledged', VV: 'ended, not acknowledged', VA: 'ended, acknowledged' },
+  alert: { V: 'V, not acknowledged', S: 'S, silenced', A: 'A, acknowledged or active', O: 'O, responsibility transferred', U: 'U, ended, not acknowledged', N: 'N, normal' }, priorities: { E: 'emergency alarm', A: 'alarm', W: 'warning', C: 'caution' },
+  side: ['port', 'starboard'], firstSeen: 'first seen', engineNo: 'engine', silent: 'No usable message', back: 'Messages again', set: 'Difference to the recorder clock changes', whenGap: s => `No message for ${s} in between`,
+  answered: (s, who) => `${who} followed after ${s}`, notAnswered: (s, who) => `${who} did not follow within ${s}`, rudderWord: 'The rudder', answerWord: 'The answer', notRead: n => `${n} messages of these types had no valid value.`,
   aside: 'Set aside and not analysed', notes: 'Remarks on the files', rejected: 'Not usable', unread: n => `${n} lines without a valid message, for example with a wrong checksum`, others: 'Other message types, only counted',
   limits: 'What this page does not say', limitList: ['It does not name a cause and does not assign fault.', 'It does not show which device was right.',
-    '“Not found” does not show that two devices measured separately.', 'It covers positions (GGA, RMC) and headings (HDT, THS) only.'],
+    '“Not found” does not show that two devices measured separately.', 'It covers positions, headings, rudder, steering, engine, thrusters and alarms, as far as they were recorded in standard messages. Sound, radar pictures and AIS are not read.', 'A rudder sensor is not always exact. Its value is shown as recorded.'],
   times: checked => (checked ? 'Times are those of the recorder. They were not corrected.' : 'Times are those of the recorder. Its clock was not checked.'),
   weak: 'The recording is shorter than two hours and the headings are coarse. Separate instruments can look like repeats here. Check a longer recording.',
   line: 'line', packet: 'packet', file: 'file', start: 'start', end: 'end', by: 'SECURITE Forensics, research software. Keep the original recording unchanged. The digest identifies the file that was read.',
@@ -1104,6 +1336,8 @@ const t = {
     differs: (x, ahead) => `The clock of the recorder is typically ${x} ${ahead ? 'ahead of' : 'behind'} the time in the position messages. Correct the times before comparing with another recording.`,
     varies: (a, b) => `The clock of the recorder differs from the time in the position messages by ${a} to ${b} during the recording. Correct the times before comparing with another recording.`,
     mixed: (a, b) => `The senders disagree about the time. The recorder differs from them by ${a} to ${b}.`,
+    moment: (x, list) => `At ${x} the last messages gave ${list}.`, last: { speed: x => `a speed of ${x}`, heading: x => `a heading of ${x}`, rudder: x => `a rudder angle of ${x}` },
+    changes: (n, m) => `${n === 1 ? 'One change' : `${n} changes`} of course, speed, steering, engine or alarms ${n === 1 ? 'was' : 'were'} found in the whole recording.${m ? '' : ' Give the time of an event to see the minutes around it.'}`,
     zone: 'The difference is close to whole or half hours. The time zone may be wrong.',
     jump: (n, x, t, who) => `The difference to the recorder clock changes suddenly${n > 1 ? ` ${n} times. The largest change is` : ' by'} ${x} at ${t}${who}`,
     jumpAll: ', in all senders. The recorder clock was probably set.', jumpOne: names => `, only in ${names}. This sender or its connection probably changed.`,
@@ -1151,6 +1385,50 @@ function render(data) {
       `<rect x="${(i * step + 0.5).toFixed(1)}" y="${(25 - v / top * 24).toFixed(1)}" width="${(step - 1).toFixed(1)}" height="${Math.max(v / top * 24, 0.5).toFixed(1)}" fill="#257de0"/>`).join('')}</svg>`;
   };
 
+  // Names and values of what changed.
+  const quantities = new Map(data.changes.quantities.map(q => [q.id, q]));
+  const thing = q => (q.series ? `${t.things[q.what]}, ${name(q.series)}` : [t.things[q.what], ['telegraph-order', 'telegraph-answer', 'sub-order', 'sub-answer', 'lever'].includes(q.what) ? q.part && `${t.engineNo} ${q.part}` : ['alarm', 'alert'].includes(q.what) ? q.part : q.part].filter(Boolean).join(' '));
+  const value = (q, p) => {
+    const v = p.v;
+    if (q.what === 'alarm' || q.what === 'alert') return t[q.what][v];
+    if (q.what === 'steering' || q.what === 'override') return t[q.what][v];
+    if (q.what.endsWith('limit')) return t.limit[v];
+    if (/^(telegraph|sub)/.test(q.what)) return t.telegraph[v];
+    if (q.what === 'heading' || q.what === 'course') return `${number(v, 1)}°`;
+    if (q.what.startsWith('rudder')) return `${number(Math.abs(v), 1)}°${Math.abs(v) < 0.05 ? '' : ' ' + t.side[+(v > 0)]}`;
+    return `${v < 0 ? '−' : ''}${number(Math.abs(v), 1)}${q.unit}`;
+  };
+  const label = p => (p.text ? `“${p.text}”${t.priorities[p.priority] ? `, ${t.priorities[p.priority]}` : ''}: ` : '');
+  const change = c => {
+    const q = quantities.get(c.id), notes = [], a = c.answer;
+    if (c.gap) notes.push(t.whenGap(duration(c.gap)));
+    if (a) notes.push(a.seconds === null ? t.notAnswered(`${data.changes.rules.answer} s`, c.what === 'rudder-order' ? t.rudderWord : t.answerWord) : t.answered(`${number(a.seconds, 1)} s`, c.what === 'rudder-order' ? t.rudderWord : t.answerWord));
+    const one = !c.from || !('low' in q || q.what === 'heading' || q.what === 'course');
+    return { ns: one ? c.to.ns : c.from.ns, time: one ? clock(c.to.ns) : `${clock(c.from.ns)} → ${clock(c.to.ns).slice(oneDay ? 0 : 11)}`, what: thing(q),
+      text: `${label(c.to)}${c.from ? `${value(q, c.from)} → ${value(q, c.to)}` : `${value(q, c.to)}, ${t.firstSeen}`}${notes.length ? `. ${notes.join('. ')}` : ''}`,
+      place: [c.from, c.to].filter(Boolean).map(p => ref(p.ref)).join(' → ') };
+  };
+  const timeline = (from, to) => [
+    ...data.changes.list.filter(c => BigInt(c.to.ns) >= from && BigInt(c.from?.ns ?? c.to.ns) <= to && (BigInt(c.to.ns) <= to || BigInt(c.from.ns) >= from)).map(change),
+    ...data.silences.flatMap(g => [[g.from, g.before, t.silent], [g.to, g.after, t.back]].filter(([ns, , w]) => BigInt(ns) >= from && BigInt(ns) <= to && ns !== data.start && ns !== data.end)
+      .map(([ns, r, what]) => ({ ns, time: clock(ns), what: g.id ? name(g.id) : t.all, text: what + (what === t.silent ? `, ${duration(g.seconds)}` : ''), place: r ? ref(r) : '' }))),
+    ...data.time.jumps.filter(j => BigInt(j.ns) >= from && BigInt(j.ns) <= to).map(j => ({ ns: j.ns, time: clock(j.ns), what: t.time, text: `${t.set}, ${signed(j.seconds)}`, place: ref(data.time.senders.find(s => s.id === j.ids[0]).jumps.find(x => x.after.ns === j.ns).after.ref) }))
+  ].sort((a, b) => (BigInt(a.ns) < BigInt(b.ns) ? -1 : 1));
+  const listing = rows => (rows.length ? table([[t.time2], [t.what], [t.value], [t.place2]], rows.map(r => row([cell(r.time), cell(escape(r.what)), cell(escape(r.text)), `<td class="small">${r.place}</td>`]))) : `<p>${t.noChanges}</p>`);
+  const ORDER = Object.keys(t.things), ranked = list => [...list].sort((a, b) => ORDER.indexOf(a.what) - ORDER.indexOf(b.what) || a.id - b.id);
+  const WHOLE = 20, m = data.moment;
+  const around = () => {
+    if (!m) { const all = data.changes.list.length ? timeline(start, BigInt(data.end)) : []; return !all.length ? '' : all.length > WHOLE ? '' : `<h2>${t.whole}</h2>${listing(all)}`; }
+    const age = s => (s < 60 ? `${number(s, 1)} s` : duration(s)), state = ranked(m.state.map(s => ({ ...s, what: quantities.get(s.id).what }))).filter(s => !(s.what.endsWith('limit') && s.v === 'A') && !(s.what === 'override' && s.v === 'V') && !s.what.startsWith('sub-'));
+    return `<h2>${t.atMoment(clock(m.at))}</h2><p class="note">${t.stateNote}</p>${table([[t.quantity], [t.value], [t.age, 1], [t.place2]], state.map(s => row([cell(escape(thing(quantities.get(s.id)))), cell(escape(label(s) + value(quantities.get(s.id), s))), cell(age(s.age), 1), `<td class="small">${ref(s.ref)}</td>`])))}
+<h2>${t.minutes}</h2><p class="note">${t.minutesNote(clock(m.from), clock(m.to))}</p>${listing(timeline(BigInt(m.from), BigInt(m.to)))}`;
+  };
+  const summary = () => {
+    const rows = ranked(data.changes.quantities).map(q => [q, data.changes.list.filter(c => c.id === q.id).length]);
+    return `<h2>${t.changed}</h2><p class="note">${t.changesNote}</p>${table([[t.quantity], [t.path], [t.count, 1], [t.listed, 1], [t.range], [t.lastValue]], rows.map(([q, n]) => row([cell(escape(thing(q))), `<td class="path">${escape(q.series ? q.origin : `${q.origin} ${q.header}`)}</td>`, cell(number(q.count), 1), cell(number(n), 1),
+      cell('low' in q ? `${value(q, { v: q.low })} … ${value(q, { v: q.high })}` : ''), cell(escape(label(q.last) + value(q, q.last)))])))}${data.changes.unusable ? `<p class="small">${t.notRead(number(data.changes.unusable))}</p>` : ''}`;
+  };
+
   const said = [t.said.span(duration(data.seconds), full(data.start), full(data.end))];
   if (!data.series.length) said.push(t.said.nothing);
   else {
@@ -1175,6 +1453,12 @@ function render(data) {
     }
   }
 
+  if (m) {
+    const last = ['speed', 'heading', 'rudder'].map(what => m.state.filter(s => quantities.get(s.id).what === what && s.age <= data.changes.rules.gap).sort((a, b) => quantities.get(b.id).count - quantities.get(a.id).count)[0]).filter(Boolean);
+    if (last.length) said.push(t.said.moment(clock(m.at), last.map(s => t.said.last[quantities.get(s.id).what](value(quantities.get(s.id), s))).join(', ')));
+  }
+  if (data.changes.list.length) said.push(t.said.changes(data.changes.list.length, Boolean(m)));
+
   const SHOWN = 8, more = list => (list.length > SHOWN ? `<p class="small">${t.more(list.length - SHOWN)}</p>` : '');
   const crowded = data.pairs.filter(p => p.crowded);
   return `<!DOCTYPE html>
@@ -1182,6 +1466,7 @@ function render(data) {
 <h1>${t.title}</h1>
 ${data.files.slice(0, 3).map((f, i) => `<p class="small">${t.record}${data.files.length > 1 ? ' ' + (i + 1) : ''}: <b>${escape(f.name)}</b>, ${number(f.bytes)} B<br><span class="hash">SHA-256 ${f.sha256}</span></p>`).join('')}${data.files.length > 3 ? `<p class="small">${t.more(data.files.length - 3)}</p>` : ''}
 <div class="glance"><h2>${t.glance}</h2><ul>${said.map(s => `<li>${escape(s)}</li>`).join('')}</ul></div>
+${m ? around() : ''}
 <h2>${t.inventory}</h2><p class="note">${t.inventoryNote}</p>
 ${table([['#'], [t.unknown], [t.path], [t.count, 1], [t.rate, 1], [t.when]], data.series.map(s => row([cell(s.id), cell(`${t.talkers[s.header.slice(0, 2)] ?? t.unknown} ${s.header}, ${t.kinds[s.kind]}`),
     `<td class="path">${escape(s.origin)}</td>`, cell(number(s.count), 1), cell(`${number(s.averageMs / 1000, 1)} s`, 1), cell(presence(s))])))}
@@ -1194,6 +1479,7 @@ ${data.pairs.length ? table([[t.unknown], [t.compared, 1], [t.median, 1], [t.lar
     cell(p.largest ? `${clock(p.at.ns)}<br><span class="small">${ref(p.at.left)}, ${ref(p.at.right)}</span>` : ''),
     cell(t.readings[p.repeat.reading] + (p.repeat.compared ? `<br><span class="small">${number(p.repeat.matched)} / ${number(p.repeat.compared)}</span>` : ''))]))) + more(data.pairs) : `<p>${t.said.alone}</p>`}
 ${crowded.length ? `<p class="small">${[...new Set(crowded.flatMap(p => [p.left, p.right]))].sort((a, b) => a - b).map(name).join(', ')}: ${t.crowded}</p>` : ''}
+${data.changes.quantities.length ? summary() + (m ? '' : around()) : ''}
 <h2>${t.time}</h2>
 ${data.time.senders.length ? `<p class="note">${t.timeNote}</p>` + table([[t.unknown], [t.checked, 1], [t.median, 1], [t.band, 1], [t.first, 1], [t.last, 1]], data.time.senders.slice(0, SHOWN).map(s => row([cell(name(s.id)), cell(number(s.count), 1),
     cell(signed(s.typical), 1), cell(`${signed(s.low)} … ${signed(s.high)}`, 1), cell(signed(s.start), 1), cell(signed(s.end), 1)]))) + more(data.time.senders) : `<p>${t.notChecked}</p>`}
@@ -1215,32 +1501,40 @@ ${data.notes?.length ? `<h2>${t.notes}</h2><p>${data.notes.map(escape).join('<br
 
 Object.assign($out, { render });
 };
-$modules["examples/event.mjs"] = ($out, $get) => {
-// Twenty synthetic minutes before an event. GPS 2 drifts away for four minutes, GPS 1 is silent for 45 s,
-// the second gyro runs off by 4 degrees and the ECDIS sends the heading of the first gyro again.
+$modules["examples/accident.mjs"] = ($out, $get) => {
+// Forty synthetic minutes with a grounding. Not a real ship. The ship steers a track, the watch changes to manual steering and
+// orders starboard rudder and half ahead. The rudder and the engine follow. The ship stops within half a minute.
 const msg = s => '$' + s + '*' + [...s].reduce((a, x) => a ^ x.charCodeAt(0), 0).toString(16).toUpperCase().padStart(2, '0');
-function syntheticEvent() {
-  let seed = 5;
-  const random = () => (seed = seed * 48271 % 2147483647) / 2147483647, error = size => size * (random() - 0.5), START = Date.UTC(2026, 0, 1, 2);
-  const time = ms => new Date(START + ms).toISOString(), pad = (v, n) => String(v).padStart(n, '0');
-  const course = s => 214 + 3 * Math.sin(s / 40) + 0.6 * Math.sin(s / 7);
-  const angle = (v, n) => pad(Math.floor(v), n) + pad(((v % 1) * 60).toFixed(4), 7);
-  const rmc = (ms, north, east) => msg(`GPRMC,${time(ms).slice(11, 19).replaceAll(':', '')}.00,A,${angle(40 + north / 111195, 2)},N,${angle(28.9 + east / 85180, 3)},E,9.7,214.0,010126,,,A`);
-  const lines = [], send = (ms, label, sentence) => lines.push([ms, `${time(ms)} ${label}: ${sentence}`]);
-  for (let s = 0; s < 1200; s++) {
-    const ms = s * 1000, north = -4.1 * s, east = -2.8 * s;
-    const drift = s < 700 || s >= 940 ? 0 : (s - 700) * 1.5, off = s < 900 ? 0 : Math.min(4, (s - 900) / 20);
-    const gyro = (course(s) + error(0.4)).toFixed(1);
-    send(ms, 'GYRO1', msg(`HEHDT,${gyro},T`));
-    send(ms + 200, 'ECDIS', msg(`EITHS,${gyro},A`));
-    send(ms + 350, 'GYRO2', msg(`HEHDT,${(course(s) + off + error(0.4)).toFixed(1)},T`));
-    if (s < 300 || s >= 345) send(ms + 50, 'GPS1', rmc(ms, north + error(3), east + error(3)));
-    send(ms + 100, 'GPS2', rmc(ms, north + error(3), east + drift + error(3)));
+const ACCIDENT = { start: Date.UTC(2026, 0, 1, 3), aground: 1500 };        // seconds after the start
+function syntheticAccident() {
+  let seed = 11;
+  const random = () => (seed = seed * 48271 % 2147483647) / 2147483647, error = size => size * (random() - 0.5), { start, aground } = ACCIDENT;
+  const time = ms => new Date(start + ms).toISOString(), utc = s => time(s * 1000).slice(11, 19).replaceAll(':', '') + '.00', between = (x, a, b) => Math.max(a, Math.min(b, x));
+  const angle = (v, n) => String(Math.floor(v)).padStart(n, '0') + ((v % 1) * 60).toFixed(4).padStart(7, '0');
+  const lines = [], send = (ms, label, body) => lines.push([ms, `${time(ms)} ${label}: ${msg(body)}`]);
+  let north = 0, east = 0;
+  for (let s = 0; s < 2400; s++) {
+    const ms = s * 1000, manual = s >= 1430, order = s < 1436 ? 0.8 * Math.sin(s / 9) : s < aground + 120 ? 20 : 0;
+    // The rudder moves 4 degrees a second and starts one second after the order.
+    const rudder = s < 1437 ? 0.8 * Math.sin((s - 1) / 9) : s < aground + 121 ? between((s - 1436) * 4, 0, 20) : between(20 - (s - aground - 120) * 4, 0, 20);
+    const heading = 48 + between((s - 1440) * 0.6, 0, 36) + error(0.4), speed = s < aground ? 12.4 : Math.max(0, 12.4 - (s - aground) * 0.5);
+    const lever = s < 1445 ? '05' : s < aground + 40 ? '03' : '00', answer = s < 1449 ? '05' : s < aground + 43 ? '03' : '00';
+    const rpm = s < 1449 ? 92 : s < aground + 43 ? Math.max(60, 92 - (s - 1449) * 2) : Math.max(0, 60 - (s - aground - 43) * 3);
+    north += speed * 0.5144 * Math.cos(heading * Math.PI / 180);
+    east += speed * 0.5144 * Math.sin(heading * Math.PI / 180);
+    send(ms + 80, 'GYRO', `HEHDT,${heading.toFixed(1)},T`);
+    send(ms + 300, 'GPS', `GPRMC,${utc(s)},A,${angle(38 + north / 111195, 2)},N,${angle(20 + east / 87620, 3)},E,${speed.toFixed(1)},${heading.toFixed(1)},010126,,,A`);
+    send(ms + 420, 'STEERING', `AGHTD,V,${Math.abs(order).toFixed(1)},${order < 0 ? 'L' : 'R'},${manual ? 'M' : 'T'},N,35.0,10.0,,,48.0,,,T,A,${Math.abs(heading - 48) > 10 ? 'V' : 'A'},,${heading.toFixed(1)}`);
+    send(ms + 450, 'STEERING', `AGRSA,${rudder.toFixed(1)},A,,V`);
+    if (s % 2 === 0) send(ms + 600, 'ENGINE', `ERRPM,S,1,${rpm.toFixed(1)},100.0,A`);
+    if (s % 10 === 0 || s === 1445 || s === aground + 40) send(ms + 700, 'ENGINE', `RCETL,${utc(s)},O,${lever},30,B,1`);
+    if (s % 10 === 0 || s === 1449 || s === aground + 43) send(ms + 720, 'ENGINE', `RCETL,${utc(s)},A,${answer},30,B,1`);
+    if (s >= 1410 && (s % 30 === 0 || s === 1424 || s === aground + 200)) send(ms + 800, 'SOUNDER', `SDALR,${utc(1410)},003,${s < aground + 200 ? 'A' : 'V'},${s < 1424 ? 'V' : 'A'},DEPTH BELOW LIMIT`);
   }
-  return { name: 'synthetic-event.txt', bytes: new TextEncoder().encode(lines.sort((x, y) => x[0] - y[0]).map(x => x[1]).join('\n')) };
+  return { name: 'synthetic-accident.txt', bytes: new TextEncoder().encode(lines.sort((x, y) => x[0] - y[0]).map(x => x[1]).join('\n')) };
 }
 
-Object.assign($out, { syntheticEvent });
+Object.assign($out, { ACCIDENT, syntheticAccident });
 };
 $modules["web/shim.mjs"] = ($out, $get) => {
 // The few Node.js functions that the tools use, on files in memory. The page has no access to a real file system.
@@ -1497,8 +1791,14 @@ const ROOT = realpathSync(join(dirname(fileURLToPath('')), '..'));
 const LIMITS = { sentences: 99000, lines: 240000, bytes: 31 * 1024 * 1024 };
 const LENGTHS = [1440, 720, 480, 360, 240, 180, 120, 60, 30, 10, 5, 1];                       // minutes
 
-const DEFAULT_TYPES = ['GGA', 'RMC', 'HDT', 'THS'];
+const COMPARED = ['GGA', 'RMC', 'HDT', 'THS'];                                      // the types that the core compares
+const EVENT_TYPES = ['RSA', 'ROR', 'HTD', 'ETL', 'RPM', 'PRC', 'TRC', 'TRD', 'ALR', 'ALF'];   // read by events.mjs
+const DEFAULT_TYPES = [...COMPARED, ...EVENT_TYPES];
 const add = (map, key, n = 1) => map.set(key, (map.get(key) ?? 0) + n);
+
+// Only these sentences count towards the limit of the core for comparisons.
+const COUNTED = new RegExp('\\$[A-Z]{2}(?:' + COMPARED.join('|') + '),', 'g');
+const compared = text => text.match(COUNTED)?.length ?? 0;
 
 function typePattern(types, flags = '') {
   if (!types.length || types.some(t => !/^([A-Z]{2})?[A-Z]{3}$/.test(t))) throw Error('Types are three letters, or five with the talker.');
@@ -1589,7 +1889,7 @@ function command(url, valued, main) {
   }
 }
 
-Object.assign($out, { DEFAULT_TYPES, add, typePattern, outside, outputFolder, blockLength, blockName, blockWriter, writeReport, command });
+Object.assign($out, { COMPARED, EVENT_TYPES, DEFAULT_TYPES, add, compared, typePattern, outside, outputFolder, blockLength, blockName, blockWriter, writeReport, command });
 };
 $modules["core/src/index.mjs"] = ($out, $get) => {
 const { compareSession } = $get("core/src/mc1/session.mjs");
@@ -3990,8 +4290,8 @@ async function next(result, current) {
   $('join').hidden = !result.join;
   await open(0, current);
 }
-async function open(index, current) {
-  const result = await call({ step: 'report', index });
+async function open(index, current, moment = null) {
+  const result = await call({ step: 'report', index, moment });
   if (!current()) return;
   shown = { ...result, name: names[index].replace(/\.[^.]*$/, '') };
   $('view').srcdoc = result.page;
@@ -4031,6 +4331,15 @@ $('ask').onsubmit = event => {
   event.preventDefault();
   begin({ labels: [...$('names').querySelectorAll('input')].map(i => i.value), zone: $('clock').hidden ? null : $('zone').value });
 };
+// The time is recorder time. A wrong entry keeps the report on the page.
+$('moment').onsubmit = event => {
+  event.preventDefault();
+  const text = $('at').value.trim();
+  run(async current => {
+    try { await open(+$('part').value, current, text && text.replace(' ', 'T') + $('offset').value); }
+    catch (error) { if (current()) { $('error').textContent = error.message; show('error', 'result'); } }
+  });
+};
 $('part').onchange = event => run(current => open(+event.target.value, current));
 $('join').onclick = () => begin({ join: true });
 $('view').onload = () => { const d = $('view').contentDocument; $('view').style.height = '0'; if (d?.body) $('view').style.height = d.documentElement.scrollHeight + 4 + 'px'; };
@@ -4046,9 +4355,10 @@ $('save').onclick = () => save(shown.page, 'text/html', '-report.html');
 $('data').onclick = () => save(shown.data, 'application/json', '-report.json');
 
 $('zone').append(new Option('Choose …', ''), new Option('UTC', '+00:00'));
+$('offset').append(new Option('UTC, as in the report', '+00:00'));
 for (let m = -720; m <= 840; m += 30) if (m) {
   const a = Math.abs(m), z = (m < 0 ? '-' : '+') + String(Math.floor(a / 60)).padStart(2, '0') + ':' + String(a % 60).padStart(2, '0');
-  $('zone').append(new Option('UTC' + z, z));
+  for (const id of ['zone', 'offset']) $(id).append(new Option(id === 'zone' ? 'UTC' + z : `ship's time, UTC${z}`, z));
 }
 </script>
 </body>

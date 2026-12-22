@@ -99,6 +99,8 @@ GYRO1 and ECDIS | repeats
 
 `node examples/report.mjs --html` prints the [one-page report](../docs/REPORT.md) of the same record.
 
+`node examples/report.mjs --accident` prints the report of a [synthetic grounding](accident.mjs) with [the minutes around it](../docs/REPORT.md#what-changed).
+
 ## Preserve results
 
 Use `result.mc1.bytes` and, when present, `result.si1.bytes` and `result.mapCoverage.bytes` for exact exports. Timing results provide `tu1.bytes`. Keep the matching `sha256` values and the original inputs together in a separate evidence location. Reformatting JSON changes its digest. The in-memory view contains BigInt values and cannot be directly serialized with ordinary JSON.stringify.

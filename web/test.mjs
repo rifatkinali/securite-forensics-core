@@ -12,6 +12,7 @@ import { importLogs } from '../tools/import.mjs';
 import { inspect } from '../tools/report.mjs';
 import { render } from '../tools/report-page.mjs';
 import { importVdr } from '../tools/vdr.mjs';
+import { ACCIDENT, syntheticAccident } from '../examples/accident.mjs';
 import { syntheticEvent } from '../examples/event.mjs';
 import { syntheticVdr } from '../examples/vdr.mjs';
 import { engine, page } from './build.mjs';
@@ -38,11 +39,14 @@ async function compare(files, options, prepare) {
   same(parts, (made.parts ?? made.blocks).map(p => p.name));
   let places = 0;
   for (const [index, name] of parts.entries()) {
-    const { page: shown, data: text } = await call({ step: 'report', index }), data = JSON.parse(text);
-    const direct = await inspect([{ name, bytes: readFileSync(join(output, name)) }]);
+    // Once with the whole recording and once with the minutes around its middle.
+    const plain = JSON.parse((await call({ step: 'report', index })).data), ms = (BigInt(plain.start) + BigInt(plain.end)) / 2000000000n * 1000n, moment = new Date(Number(ms)).toISOString().slice(0, 19) + 'Z';
+    const input = [{ name, bytes: readFileSync(join(output, name)) }], at = ms * 1000000n < BigInt(plain.start) ? null : ms * 1000000n;
+    const { page: shown, data: text } = await call({ step: 'report', index, moment: at === null ? null : moment }), data = JSON.parse(text), direct = await inspect(input, { at });
+    same({ ...plain, moment: 0 }, { ...data, moment: 0 });
     for (const key of ['start', 'end', 'groups', 'weak', 'unread']) same(data[key], direct[key]);
-    const bare = x => JSON.stringify(x, (k, v) => (['before', 'after', 'at', 'first', 'left', 'right'].includes(k) && v && typeof v === 'object' ? undefined : v));
-    for (const key of ['series', 'silences', 'pairs', 'rejected']) assert.equal(bare(data[key]), bare(direct[key]));
+    const bare = x => JSON.stringify(x, (k, v) => (['before', 'after', 'at', 'left', 'right', 'ref'].includes(k) && v && typeof v === 'object' || k === 'first' && v?.line !== undefined ? undefined : v));
+    for (const key of ['series', 'silences', 'pairs', 'rejected', 'changes', 'moment']) assert.equal(bare(data[key]), bare(direct[key]));
     const lines = readFileSync(join(output, name), 'latin1').split('\n');
     const check = (place, ref) => {
       if (!ref) return assert.equal(place, null);
@@ -53,6 +57,9 @@ async function compare(files, options, prepare) {
     for (const [i, s] of data.silences.entries()) { check(s.before, direct.silences[i].before); check(s.after, direct.silences[i].after); }
     for (const [i, p] of data.pairs.entries()) if (p.at) { check(p.at.left, direct.pairs[i].at.left); check(p.at.right, direct.pairs[i].at.right); }
     for (const [i, s] of data.time.senders.entries()) for (const [k, j] of s.jumps.entries()) for (const side of ['before', 'after']) check(j[side].ref, direct.time.senders[i].jumps[k][side].ref);
+    for (const [i, c] of data.changes.list.entries()) for (const side of ['from', 'to', 'answer']) if (c[side]?.ref) check(c[side].ref, direct.changes.list[i][side].ref);
+    for (const [i, q] of data.changes.quantities.entries()) for (const side of ['first', 'last']) check(q[side].ref, direct.changes.quantities[i][side].ref);
+    for (const [i, s] of (data.moment?.state ?? []).entries()) check(s.ref, direct.moment.state[i].ref);
     for (const f of data.files) assert.equal(f.sha256, createHash('sha256').update(files.find(x => x.name === f.name).bytes).digest('hex'));
     assert.equal(shown, render(data));
   }
@@ -96,7 +103,7 @@ try {
     // Logger files: the page asks for the devices and the clock.
     let result = await call({ step: 'start', files: [first, second, other] });
     same(result, { ask: [{ name: first.name, label: 'GYRO-1' }, { name: second.name, label: 'GYRO-1' }, { name: other.name, label: 'bridge' }], zone: true });
-    assert.match(await logger([second, other, first], ['GYRO-1', 'B', 'GYRO-1'], '+03:00'), /^1 reports equal, 3 places/);   // the pause of the whole recording has no place
+    assert.match(await logger([second, other, first], ['GYRO-1', 'B', 'GYRO-1'], '+03:00'), /^1 reports equal, 9 places/);   // the pause of the whole recording has no place
     await call({ step: 'start', files: [first, other], options: { labels: ['A', 'B'], zone: '+00:00' } });
     result = await call({ step: 'report', index: 0 });
     assert.match(result.page, /Other message types, only counted: GPZDA 1\./);
@@ -116,6 +123,19 @@ try {
     await call({ step: 'start', files: [other, gps], options: { labels: ['B', 'GPS'], zone: '+00:00' } });
     assert.match((await call({ step: 'report', index: 0 })).page, /\+4\.00 s<.*file 2 line 120 → file 2 line 121/s);
 
+    // One file for each device of the accident. The minutes around it lead to the lines of these files.
+    const devices = new Map();
+    for (const l of new TextDecoder().decode(syntheticAccident().bytes).split('\n')) { const [time, label] = l.split(' '); devices.set(label, [...(devices.get(label) ?? []), `${time} ${l.slice(time.length + label.length + 2)}`]); }
+    const split = [...devices].map(([label, rows]) => ({ name: label.slice(0, -1) + '.txt', bytes: text(rows) }));
+    assert.match(await logger(split, split.map(f => f.name.slice(0, -4)), null), /^1 reports equal/);
+    await call({ step: 'start', files: split, options: { labels: split.map(f => f.name.slice(0, -4)) } });
+    result = await call({ step: 'report', index: 0, moment: '2026-01-01T06:25:00+03:00' });
+    assert.match(result.page, /At 03:25:00 the last messages gave a speed of 12\.4 kn/);
+    assert.match(result.page, /The rudder followed after 1\.0 s<.*?STEERING\.txt line \d+ → STEERING\.txt line \d+/s);
+    await assert.rejects(call({ step: 'report', index: 0, moment: '2026-01-02T06:25:00+03:00' }), /outside the recording/);
+    await assert.rejects(call({ step: 'report', index: 0, moment: 'soon+00:00' }), /Write the time as/);
+    assert.equal(ACCIDENT.start + ACCIDENT.aground * 1000, Date.parse('2026-01-01T03:25:00Z'));
+
     // Captures, prepared logs and the synthetic sample.
     const frames = numbers.map(i => [1700000000 + (i >> 1), i % 2 * 1e8, 1000 + i % 2, msg(`HEHDT,${value(i >> 1).toFixed(1)},T`)]);
     assert.match(await captures([{ name: 'a.pcap', bytes: new Uint8Array(capture(...frames)) }], false), /^1 reports equal/);
@@ -123,8 +143,8 @@ try {
     same(await call({ step: 'start', files: [event, { name: 'x.index.tsv', bytes: text(['a']) }] }), { parts: [event.name] });
     result = await call({ step: 'report', index: 0 });
     same(JSON.parse(result.data), JSON.parse(JSON.stringify(await inspect([event]))));
-    same(await call({ step: 'sample' }), { parts: [event.name] });
-    result = await call({ step: 'report', index: 0 });
+    same(await call({ step: 'sample' }), { parts: [syntheticAccident().name] });
+    assert.match((await call({ step: 'report', index: 0 })).page, /Rudder order/);
 
     // A folder of a voyage data recorder gives the report of the same event. The order of the files does not matter.
     const folder = [...syntheticVdr()].map(([name, bytes]) => ({ name, bytes })).reverse(), plain = JSON.parse(result.data);

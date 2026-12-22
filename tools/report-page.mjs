@@ -7,7 +7,7 @@ const t = {
   unknown: 'Sender', kinds: { heading: 'heading', position: 'position' }, count: 'Messages', rate: 'Average interval', when: 'Present in the recording',
   inventory: 'What was recorded', inventoryNote: 'Names come from the sender code in the message. They are not checked against the ship.',
   silences: 'Interruptions', silencesNote: n => `No usable position or heading for more than ${n} seconds. Slow senders are allowed five of their usual intervals.`,
-  all: 'Whole recording', from: 'From', to: 'To', length: 'Length', place: 'Last and next message', none: 'None.', more: n => `${n} more in the data (--json).`,
+  all: 'Whole recording', from: 'From', to: 'To', length: 'Length', place: 'Last and next message', place2: 'Place', none: 'None.', more: n => `${n} more in the data (--json).`,
   pairs: 'Where the senders differ', pairsNote: ms => `Messages that arrived within ${ms} ms of each other are compared. A moving ship travels a few metres in that time, and a receiver that sends late appears behind. In a turn a late repeat also differs.`,
   compared: 'Compared', median: 'Typical', largest: 'Largest', over: 'Difference over time', at: 'Largest at', repeat: 'Repeat of the other?',
   readings: { repeats: 'Yes', partial: 'In part', 'not-found': 'Not found', 'too-few-changes': 'Too few changes to tell', 'too-steady': 'Course too steady to tell', 'not-tested': 'Not tested' },
@@ -16,9 +16,22 @@ const t = {
   checked: 'Checked', band: '90% of the messages', first: 'At the start', last: 'At the end', changes: 'Sudden change', moment: 'At', seen: 'Seen in', of: (n, all) => `${n} of ${all}`,
   overflow: names => `${names}: the date is 1,024 weeks off, a known counter overflow of GPS receivers. It was left out of the difference.`,
   notChecked: 'It could not be checked. That needs 30 usable positions of one sender.',
+  changed: 'What changed', changesNote: 'Changes of the rudder, engine, course, heading and speed above fixed limits, and every change of a steering mode, telegraph or alarm.', noChanges: 'No change above the limits was found.',
+  quantity: 'Quantity', listed: 'Changes', range: 'Lowest … highest', lastValue: 'Last',
+  atMoment: x => `At ${x}`, stateNote: 'The last message before this moment.', value: 'Value', age: 'Age of the message', minutes: 'The minutes around it',
+  minutesNote: (a, b) => `From ${a} to ${b}. The list gives the order in time. It does not say that one thing caused the other.`, whole: 'In the order of time', what: 'What', time2: 'Time',
+  things: { rudder: 'Rudder', 'rudder-order': 'Rudder order', course: 'Course set', heading: 'Heading', speed: 'Speed over ground', rpm: 'Speed of', pitch: 'Pitch of', lever: 'Engine lever', 'thruster-order': 'Order to thruster', thruster: 'Thruster',
+    steering: 'Steering mode', override: 'Steering override', 'rudder-limit': 'Rudder limit', 'heading-limit': 'Off-heading limit', 'track-limit': 'Off-track limit',
+    'telegraph-order': 'Telegraph order', 'telegraph-answer': 'Telegraph answer', 'sub-order': 'Sub-telegraph order', 'sub-answer': 'Sub-telegraph answer', alarm: 'Alarm', alert: 'Alert' },
+  steering: { M: 'manual', S: 'heading control', H: 'heading control with an external course', T: 'track control', R: 'rudder set by another device' }, override: { A: 'in use', V: 'not in use' }, limit: { A: 'within', V: 'reached' },
+  telegraph: { '00': 'stop', '01': 'dead slow ahead', '02': 'slow ahead', '03': 'half ahead', '04': 'full ahead', '05': 'navigation full ahead', 11: 'dead slow astern', 12: 'slow astern', 13: 'half astern', 14: 'full astern', 15: 'crash astern', 20: 'stand-by', 30: 'full away', 40: 'finished with engine' },
+  alarm: { AV: 'active, not acknowledged', AA: 'active, acknowledged', VV: 'ended, not acknowledged', VA: 'ended, acknowledged' },
+  alert: { V: 'V, not acknowledged', S: 'S, silenced', A: 'A, acknowledged or active', O: 'O, responsibility transferred', U: 'U, ended, not acknowledged', N: 'N, normal' }, priorities: { E: 'emergency alarm', A: 'alarm', W: 'warning', C: 'caution' },
+  side: ['port', 'starboard'], firstSeen: 'first seen', engineNo: 'engine', silent: 'No usable message', back: 'Messages again', set: 'Difference to the recorder clock changes', whenGap: s => `No message for ${s} in between`,
+  answered: (s, who) => `${who} followed after ${s}`, notAnswered: (s, who) => `${who} did not follow within ${s}`, rudderWord: 'The rudder', answerWord: 'The answer', notRead: n => `${n} messages of these types had no valid value.`,
   aside: 'Set aside and not analysed', notes: 'Remarks on the files', rejected: 'Not usable', unread: n => `${n} lines without a valid message, for example with a wrong checksum`, others: 'Other message types, only counted',
   limits: 'What this page does not say', limitList: ['It does not name a cause and does not assign fault.', 'It does not show which device was right.',
-    '“Not found” does not show that two devices measured separately.', 'It covers positions (GGA, RMC) and headings (HDT, THS) only.'],
+    '“Not found” does not show that two devices measured separately.', 'It covers positions, headings, rudder, steering, engine, thrusters and alarms, as far as they were recorded in standard messages. Sound, radar pictures and AIS are not read.', 'A rudder sensor is not always exact. Its value is shown as recorded.'],
   times: checked => (checked ? 'Times are those of the recorder. They were not corrected.' : 'Times are those of the recorder. Its clock was not checked.'),
   weak: 'The recording is shorter than two hours and the headings are coarse. Separate instruments can look like repeats here. Check a longer recording.',
   line: 'line', packet: 'packet', file: 'file', start: 'start', end: 'end', by: 'SECURITE Forensics, research software. Keep the original recording unchanged. The digest identifies the file that was read.',
@@ -33,6 +46,8 @@ const t = {
     differs: (x, ahead) => `The clock of the recorder is typically ${x} ${ahead ? 'ahead of' : 'behind'} the time in the position messages. Correct the times before comparing with another recording.`,
     varies: (a, b) => `The clock of the recorder differs from the time in the position messages by ${a} to ${b} during the recording. Correct the times before comparing with another recording.`,
     mixed: (a, b) => `The senders disagree about the time. The recorder differs from them by ${a} to ${b}.`,
+    moment: (x, list) => `At ${x} the last messages gave ${list}.`, last: { speed: x => `a speed of ${x}`, heading: x => `a heading of ${x}`, rudder: x => `a rudder angle of ${x}` },
+    changes: (n, m) => `${n === 1 ? 'One change' : `${n} changes`} of course, speed, steering, engine or alarms ${n === 1 ? 'was' : 'were'} found in the whole recording.${m ? '' : ' Give the time of an event to see the minutes around it.'}`,
     zone: 'The difference is close to whole or half hours. The time zone may be wrong.',
     jump: (n, x, t, who) => `The difference to the recorder clock changes suddenly${n > 1 ? ` ${n} times. The largest change is` : ' by'} ${x} at ${t}${who}`,
     jumpAll: ', in all senders. The recorder clock was probably set.', jumpOne: names => `, only in ${names}. This sender or its connection probably changed.`,
@@ -80,6 +95,50 @@ export function render(data) {
       `<rect x="${(i * step + 0.5).toFixed(1)}" y="${(25 - v / top * 24).toFixed(1)}" width="${(step - 1).toFixed(1)}" height="${Math.max(v / top * 24, 0.5).toFixed(1)}" fill="#257de0"/>`).join('')}</svg>`;
   };
 
+  // Names and values of what changed.
+  const quantities = new Map(data.changes.quantities.map(q => [q.id, q]));
+  const thing = q => (q.series ? `${t.things[q.what]}, ${name(q.series)}` : [t.things[q.what], ['telegraph-order', 'telegraph-answer', 'sub-order', 'sub-answer', 'lever'].includes(q.what) ? q.part && `${t.engineNo} ${q.part}` : ['alarm', 'alert'].includes(q.what) ? q.part : q.part].filter(Boolean).join(' '));
+  const value = (q, p) => {
+    const v = p.v;
+    if (q.what === 'alarm' || q.what === 'alert') return t[q.what][v];
+    if (q.what === 'steering' || q.what === 'override') return t[q.what][v];
+    if (q.what.endsWith('limit')) return t.limit[v];
+    if (/^(telegraph|sub)/.test(q.what)) return t.telegraph[v];
+    if (q.what === 'heading' || q.what === 'course') return `${number(v, 1)}°`;
+    if (q.what.startsWith('rudder')) return `${number(Math.abs(v), 1)}°${Math.abs(v) < 0.05 ? '' : ' ' + t.side[+(v > 0)]}`;
+    return `${v < 0 ? '−' : ''}${number(Math.abs(v), 1)}${q.unit}`;
+  };
+  const label = p => (p.text ? `“${p.text}”${t.priorities[p.priority] ? `, ${t.priorities[p.priority]}` : ''}: ` : '');
+  const change = c => {
+    const q = quantities.get(c.id), notes = [], a = c.answer;
+    if (c.gap) notes.push(t.whenGap(duration(c.gap)));
+    if (a) notes.push(a.seconds === null ? t.notAnswered(`${data.changes.rules.answer} s`, c.what === 'rudder-order' ? t.rudderWord : t.answerWord) : t.answered(`${number(a.seconds, 1)} s`, c.what === 'rudder-order' ? t.rudderWord : t.answerWord));
+    const one = !c.from || !('low' in q || q.what === 'heading' || q.what === 'course');
+    return { ns: one ? c.to.ns : c.from.ns, time: one ? clock(c.to.ns) : `${clock(c.from.ns)} → ${clock(c.to.ns).slice(oneDay ? 0 : 11)}`, what: thing(q),
+      text: `${label(c.to)}${c.from ? `${value(q, c.from)} → ${value(q, c.to)}` : `${value(q, c.to)}, ${t.firstSeen}`}${notes.length ? `. ${notes.join('. ')}` : ''}`,
+      place: [c.from, c.to].filter(Boolean).map(p => ref(p.ref)).join(' → ') };
+  };
+  const timeline = (from, to) => [
+    ...data.changes.list.filter(c => BigInt(c.to.ns) >= from && BigInt(c.from?.ns ?? c.to.ns) <= to && (BigInt(c.to.ns) <= to || BigInt(c.from.ns) >= from)).map(change),
+    ...data.silences.flatMap(g => [[g.from, g.before, t.silent], [g.to, g.after, t.back]].filter(([ns, , w]) => BigInt(ns) >= from && BigInt(ns) <= to && ns !== data.start && ns !== data.end)
+      .map(([ns, r, what]) => ({ ns, time: clock(ns), what: g.id ? name(g.id) : t.all, text: what + (what === t.silent ? `, ${duration(g.seconds)}` : ''), place: r ? ref(r) : '' }))),
+    ...data.time.jumps.filter(j => BigInt(j.ns) >= from && BigInt(j.ns) <= to).map(j => ({ ns: j.ns, time: clock(j.ns), what: t.time, text: `${t.set}, ${signed(j.seconds)}`, place: ref(data.time.senders.find(s => s.id === j.ids[0]).jumps.find(x => x.after.ns === j.ns).after.ref) }))
+  ].sort((a, b) => (BigInt(a.ns) < BigInt(b.ns) ? -1 : 1));
+  const listing = rows => (rows.length ? table([[t.time2], [t.what], [t.value], [t.place2]], rows.map(r => row([cell(r.time), cell(escape(r.what)), cell(escape(r.text)), `<td class="small">${r.place}</td>`]))) : `<p>${t.noChanges}</p>`);
+  const ORDER = Object.keys(t.things), ranked = list => [...list].sort((a, b) => ORDER.indexOf(a.what) - ORDER.indexOf(b.what) || a.id - b.id);
+  const WHOLE = 20, m = data.moment;
+  const around = () => {
+    if (!m) { const all = data.changes.list.length ? timeline(start, BigInt(data.end)) : []; return !all.length ? '' : all.length > WHOLE ? '' : `<h2>${t.whole}</h2>${listing(all)}`; }
+    const age = s => (s < 60 ? `${number(s, 1)} s` : duration(s)), state = ranked(m.state.map(s => ({ ...s, what: quantities.get(s.id).what }))).filter(s => !(s.what.endsWith('limit') && s.v === 'A') && !(s.what === 'override' && s.v === 'V') && !s.what.startsWith('sub-'));
+    return `<h2>${t.atMoment(clock(m.at))}</h2><p class="note">${t.stateNote}</p>${table([[t.quantity], [t.value], [t.age, 1], [t.place2]], state.map(s => row([cell(escape(thing(quantities.get(s.id)))), cell(escape(label(s) + value(quantities.get(s.id), s))), cell(age(s.age), 1), `<td class="small">${ref(s.ref)}</td>`])))}
+<h2>${t.minutes}</h2><p class="note">${t.minutesNote(clock(m.from), clock(m.to))}</p>${listing(timeline(BigInt(m.from), BigInt(m.to)))}`;
+  };
+  const summary = () => {
+    const rows = ranked(data.changes.quantities).map(q => [q, data.changes.list.filter(c => c.id === q.id).length]);
+    return `<h2>${t.changed}</h2><p class="note">${t.changesNote}</p>${table([[t.quantity], [t.path], [t.count, 1], [t.listed, 1], [t.range], [t.lastValue]], rows.map(([q, n]) => row([cell(escape(thing(q))), `<td class="path">${escape(q.series ? q.origin : `${q.origin} ${q.header}`)}</td>`, cell(number(q.count), 1), cell(number(n), 1),
+      cell('low' in q ? `${value(q, { v: q.low })} … ${value(q, { v: q.high })}` : ''), cell(escape(label(q.last) + value(q, q.last)))])))}${data.changes.unusable ? `<p class="small">${t.notRead(number(data.changes.unusable))}</p>` : ''}`;
+  };
+
   const said = [t.said.span(duration(data.seconds), full(data.start), full(data.end))];
   if (!data.series.length) said.push(t.said.nothing);
   else {
@@ -104,6 +163,12 @@ export function render(data) {
     }
   }
 
+  if (m) {
+    const last = ['speed', 'heading', 'rudder'].map(what => m.state.filter(s => quantities.get(s.id).what === what && s.age <= data.changes.rules.gap).sort((a, b) => quantities.get(b.id).count - quantities.get(a.id).count)[0]).filter(Boolean);
+    if (last.length) said.push(t.said.moment(clock(m.at), last.map(s => t.said.last[quantities.get(s.id).what](value(quantities.get(s.id), s))).join(', ')));
+  }
+  if (data.changes.list.length) said.push(t.said.changes(data.changes.list.length, Boolean(m)));
+
   const SHOWN = 8, more = list => (list.length > SHOWN ? `<p class="small">${t.more(list.length - SHOWN)}</p>` : '');
   const crowded = data.pairs.filter(p => p.crowded);
   return `<!DOCTYPE html>
@@ -111,6 +176,7 @@ export function render(data) {
 <h1>${t.title}</h1>
 ${data.files.slice(0, 3).map((f, i) => `<p class="small">${t.record}${data.files.length > 1 ? ' ' + (i + 1) : ''}: <b>${escape(f.name)}</b>, ${number(f.bytes)} B<br><span class="hash">SHA-256 ${f.sha256}</span></p>`).join('')}${data.files.length > 3 ? `<p class="small">${t.more(data.files.length - 3)}</p>` : ''}
 <div class="glance"><h2>${t.glance}</h2><ul>${said.map(s => `<li>${escape(s)}</li>`).join('')}</ul></div>
+${m ? around() : ''}
 <h2>${t.inventory}</h2><p class="note">${t.inventoryNote}</p>
 ${table([['#'], [t.unknown], [t.path], [t.count, 1], [t.rate, 1], [t.when]], data.series.map(s => row([cell(s.id), cell(`${t.talkers[s.header.slice(0, 2)] ?? t.unknown} ${s.header}, ${t.kinds[s.kind]}`),
     `<td class="path">${escape(s.origin)}</td>`, cell(number(s.count), 1), cell(`${number(s.averageMs / 1000, 1)} s`, 1), cell(presence(s))])))}
@@ -123,6 +189,7 @@ ${data.pairs.length ? table([[t.unknown], [t.compared, 1], [t.median, 1], [t.lar
     cell(p.largest ? `${clock(p.at.ns)}<br><span class="small">${ref(p.at.left)}, ${ref(p.at.right)}</span>` : ''),
     cell(t.readings[p.repeat.reading] + (p.repeat.compared ? `<br><span class="small">${number(p.repeat.matched)} / ${number(p.repeat.compared)}</span>` : ''))]))) + more(data.pairs) : `<p>${t.said.alone}</p>`}
 ${crowded.length ? `<p class="small">${[...new Set(crowded.flatMap(p => [p.left, p.right]))].sort((a, b) => a - b).map(name).join(', ')}: ${t.crowded}</p>` : ''}
+${data.changes.quantities.length ? summary() + (m ? '' : around()) : ''}
 <h2>${t.time}</h2>
 ${data.time.senders.length ? `<p class="note">${t.timeNote}</p>` + table([[t.unknown], [t.checked, 1], [t.median, 1], [t.band, 1], [t.first, 1], [t.last, 1]], data.time.senders.slice(0, SHOWN).map(s => row([cell(name(s.id)), cell(number(s.count), 1),
     cell(signed(s.typical), 1), cell(`${signed(s.low)} … ${signed(s.high)}`, 1), cell(signed(s.start), 1), cell(signed(s.end), 1)]))) + more(data.time.senders) : `<p>${t.notChecked}</p>`}

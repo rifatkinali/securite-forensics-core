@@ -25,6 +25,12 @@ node tools/report.mjs --out=../case-01/report.html ../case-01/2024-02-11T0000.lo
 
 Give it one log or the captures of one session. [Prepare](IMPORT.md) other formats first. For the export of a voyage data recorder see [which one can be read](IMPORT.md#voyage-data-recorders). The report contains names and times from the recording, so it must be written outside the repository. An existing file is never replaced. `--json` prints all results instead of the page.
 
+Add the time of an event to see the minutes around it. The time is recorder time, in UTC with `Z` or with the offset of the ship. In the browser there is a field for it above the report.
+
+~~~sh
+node tools/report.mjs --out=../case-01/event.html --at=2024-02-11T03:25:00+03:00 ../case-01/2024-02-11T0000.log
+~~~
+
 ![A report on a synthetic recording of 20 minutes](figures/report.png)
 
 *A synthetic recording. One GPS stops for 46 s and the other drifts away by 360 m. The second gyro runs off by 4 degrees. The ECDIS only repeats the first gyro. Run `node examples/report.mjs --html` to print this page.*
@@ -37,11 +43,41 @@ Give it one log or the captures of one session. [Prepare](IMPORT.md) other forma
 | What was recorded | Every series of positions (GGA, RMC) and headings (HDT, THS). White parts of the strip have no usable message |
 | Interruptions | More than 10 s without a usable message, also at the start and the end. A slow sender is allowed five of the interval that 90% of its messages keep. A pause of the whole recording is listed once |
 | Where the senders differ | One comparison for every two senders. A sender is a talker code on one recorded path. If a sender has two message types, the type that both share is used. Each strip has its own scale |
+| What changed | Changes of rudder, steering, engine, thrusters, alarms, heading and speed. See [below](#what-changed) |
 | Repeat of the other? | For headings the [relay search](RELAY.md), for positions the repeat search of the [core](METHODS.md#6-assess-independence--si1) |
 | The clock of the recorder | Recorder time minus the UTC inside the position messages, for every sender. See [below](#the-clock) |
 | Set aside | Unusable messages with their reason and the first place, and other message types with their count |
 
 The report sets no alarm. It shows the largest difference and where it is, not whether it matters.
+
+## What changed
+
+![The minutes around a synthetic grounding](figures/timeline.png)
+
+*A synthetic grounding at 03:25:00. Run `node examples/report.mjs --accident` to print this page.*
+
+With `--at` the page starts with two tables. The first gives what every sender last said before the moment, with the age of that message. The second lists every change from 10 minutes before to 5 minutes after, together with interruptions and steps of the recorder clock. The list gives the order in time. It does not say that one thing caused the other.
+
+| Quantity | Messages | Listed as a change |
+|---|---|---|
+| Rudder and rudder order | RSA, ROR, HTD | 5° or more |
+| Heading | HDT, THS | 10° or more |
+| Course set on the autopilot | HTD | 5° or more |
+| Speed over ground | RMC | 2 knots or more, on medians of 10 s |
+| Shaft and engine speed | RPM | 10% of the largest value, at least 5 rpm |
+| Pitch, engine lever, thrusters | RPM, PRC, TRC, TRD | 10% or 10° (thruster speed in rpm as for shafts) |
+| Steering mode, override, limits, telegraph | HTD, ETL | Every change |
+| Alarms and alerts | ALR, ALF | Every change of state, and the first message of an active one |
+
+[events.mjs](../tools/events.mjs) holds the rules.
+
+- **Beginning and end.** A change begins where the value leaves what was usual in the minute before (5 minutes for speed). It ends where the new value stays or turns back. The two messages named in the list are near these points, so their difference can be a little below the limit. A slow drift has no clear beginning, so its time is only rough. A turn slower than about 8° a minute is listed in steps of 10°.
+- **Reaction to an order.** The report gives the time from a rudder order to the first movement of more than 1° in that direction, and from a telegraph order to the same answer. If nothing followed within 30 s, it says so. Both times are those of the recorder. Messages sent once a second make them uncertain by about a second.
+- **“Did not follow” is not a failure of the steering gear.** The sensor, its cable or the recorder can cause it as well.
+- **Rudder angle.** The standard does not promise that a rudder sensor is exact to the degree.
+- **Alert letters.** Manuals give the state letters of ALF different meanings. In a FURUNO manual A means acknowledged, in an Icom manual it means not acknowledged. The report uses the first reading and always prints the letter. Check the manual of the device.
+- **Alarm times.** The time inside an alarm message is not used. On a ship recording it did not agree with the clock.
+- **Not read.** Sound, radar pictures, AIS, tracked targets, doors, fire and water alarms.
 
 ## The clock
 
@@ -65,6 +101,8 @@ Every position message carries the UTC of its fix. The report compares it with t
 ## How it was checked
 
 A separate Python program calculated the counts, interruptions, differences and their places again from the text of 50 prepared logs of the [field checks](FIELD_CHECKS.md) and of the merchant ship log. All were equal. The clock check was run on 253 prepared logs with positions from five research vessels. A separate Python program gave the same differences and changes for all 506 series. In three of them it counted one damaged message more, which the core had excluded. On four vessels the typical difference stayed between −0.01 and +1.7 s and no change was found. On the fifth, TN420, the logger clock fell up to 3 s behind and was set forward five times by 2.2 to 3.3 s. Both receivers showed every step at the same moment. The rule for a changing difference was added after this run. The repeat gave the same values and changes. It now reports six more logs of TN420, in which the clock was more than 2 s behind for a part of the time. The [field checks](FIELD_CHECKS.md#clock-offsets-on-the-ships) had found the drift before. The same logs can appear in several comparisons, so these are not 253 independent recordings.
+
+The list of changes was compared with known events in synthetic recordings. No open recording of a ship with rudder and engine messages was found, so these were checked with synthetic data only. Alarms were read from a short log of a merchant ship. Heading and speed were checked on ship recordings. The rules were adjusted on 53 prepared logs from research vessels, and one small correction followed after 100 more. They then ran unchanged on 59 logs that had not been used. A separate Python program found all 527 changes of these logs at the named messages. It also searched 29,091 intervals of three minutes for a change of more than 1.5 times the limit and found none that was missing. Two gyros on one ship gave 126 and 127 changes. This shows that the list follows the messages. It does not show that the limits are the best ones for an accident.
 
 The repeat results have their own [check](RELAY.md#how-it-was-checked). [A synthetic test](../tools/test-report.mjs) covers late starts, early ends, slow senders, unusable messages, packets and refusals. The report has not been used on the recording of a real accident.
 

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>SECURITE Forensics · What does this recording hold?</title>
-<meta name="description" content="Drop a recording of ship navigation devices and get a one-page report of devices, interruptions, differences and repeats. Nothing is uploaded.">
+<meta name="description" content="Drop a recording of ship navigation devices and get a one-page report of devices, interruptions, differences, repeats and the minutes around an event. Nothing is uploaded.">
 <style>
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -59,6 +59,11 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
     <button class="second" id="data">Save the data</button>
     <button class="second" id="join">Compare all network interfaces together</button>
   </div>
+  <form id="moment" class="bar">
+    <label>Time of the event <input type="text" id="at" size="26" placeholder="2026-03-14 22:16:00"></label>
+    <label><select id="offset" aria-label="Clock of this time"></select></label>
+    <button>Show the minutes around it</button>
+  </form>
   <iframe id="view" title="Report" sandbox="allow-same-origin allow-modals"></iframe>
 </div>
 
@@ -70,7 +75,7 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
     <li>The export of a FURUNO voyage data recorder (VDR) that has the file <code>Track.txt</code> and files named <code>serial.1.000000001</code>. Choose the whole folder. Sound and pictures are not read. This layout was checked with a synthetic sample only</li>
     <li>Not other VDR files. Export them as text with the software of the manufacturer first</li>
   </ul>
-  <p>It reads positions (GGA, RMC) and headings (HDT, THS). Long captures and logger files are divided into parts, one report for each. Up to 512 MB at once.</p>
+  <p>It reads positions, headings, rudder, steering, engine, thrusters and alarms (GGA, RMC, HDT, THS, RSA, ROR, HTD, ETL, RPM, PRC, TRC, TRD, ALR, ALF). Long captures and logger files are divided into parts, one report for each. Up to 512 MB at once.</p>
 </details>
 <details>
   <summary>What should I keep in mind?</summary>
@@ -127,8 +132,8 @@ async function next(result, current) {
   $('join').hidden = !result.join;
   await open(0, current);
 }
-async function open(index, current) {
-  const result = await call({ step: 'report', index });
+async function open(index, current, moment = null) {
+  const result = await call({ step: 'report', index, moment });
   if (!current()) return;
   shown = { ...result, name: names[index].replace(/\.[^.]*$/, '') };
   $('view').srcdoc = result.page;
@@ -168,6 +173,15 @@ $('ask').onsubmit = event => {
   event.preventDefault();
   begin({ labels: [...$('names').querySelectorAll('input')].map(i => i.value), zone: $('clock').hidden ? null : $('zone').value });
 };
+// The time is recorder time. A wrong entry keeps the report on the page.
+$('moment').onsubmit = event => {
+  event.preventDefault();
+  const text = $('at').value.trim();
+  run(async current => {
+    try { await open(+$('part').value, current, text && text.replace(' ', 'T') + $('offset').value); }
+    catch (error) { if (current()) { $('error').textContent = error.message; show('error', 'result'); } }
+  });
+};
 $('part').onchange = event => run(current => open(+event.target.value, current));
 $('join').onclick = () => begin({ join: true });
 $('view').onload = () => { const d = $('view').contentDocument; $('view').style.height = '0'; if (d?.body) $('view').style.height = d.documentElement.scrollHeight + 4 + 'px'; };
@@ -183,9 +197,10 @@ $('save').onclick = () => save(shown.page, 'text/html', '-report.html');
 $('data').onclick = () => save(shown.data, 'application/json', '-report.json');
 
 $('zone').append(new Option('Choose …', ''), new Option('UTC', '+00:00'));
+$('offset').append(new Option('UTC, as in the report', '+00:00'));
 for (let m = -720; m <= 840; m += 30) if (m) {
   const a = Math.abs(m), z = (m < 0 ? '-' : '+') + String(Math.floor(a / 60)).padStart(2, '0') + ':' + String(a % 60).padStart(2, '0');
-  $('zone').append(new Option('UTC' + z, z));
+  for (const id of ['zone', 'offset']) $(id).append(new Option(id === 'zone' ? 'UTC' + z : `ship's time, UTC${z}`, z));
 }
 </script>
 </body>

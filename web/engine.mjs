@@ -2,9 +2,10 @@
 import { importCaptures } from '../tools/capture.mjs';
 import { importLogs, split } from '../tools/import.mjs';
 import { NEEDED, importVdr } from '../tools/vdr.mjs';
+import { readMoment } from '../tools/events.mjs';
 import { inspect } from '../tools/report.mjs';
 import { render } from '../tools/report-page.mjs';
-import { syntheticEvent } from '../examples/event.mjs';
+import { syntheticAccident } from '../examples/accident.mjs';
 import { clear, readFileSync, remove, writeFileSync } from './shim.mjs';
 
 const CAPTURES = ['0a0d0d0a', 'a1b2c3d4', 'd4c3b2a1', 'a1b23c4d', '4d3cb2a1'];
@@ -32,7 +33,7 @@ let parts = [], source = null;
 const plainNote = s => s.replace('. They are in set-aside.tsv and not in the logs.', ' and left out.').replace(' were written separately. Use --join to compare them in one session.', ' are reported separately.')
   .replace(' Import each device under its own label.', ' Give each device its own name.');
 
-const plainError = s => s.replace(/^No (sentence|packet with a sentence) of the requested types: .*/, 'No position (GGA, RMC) or heading (HDT, THS) was found in these files.')
+const plainError = s => s.replace(/^No (sentence|packet with a sentence) of the requested types: .*/, 'No position, heading, rudder, engine or alarm message was found in these files.')
   .replace(/^(Limit of .*) No partial report\.$/, '$1 Divide the file into shorter ones.');
 
 // First step. Returns what the page must ask, or the list of reports.
@@ -78,10 +79,10 @@ export function start(files, options = {}) {
 }
 
 // Second step. The data of one report, with places in the files that were chosen.
-export async function report(index) {
-  const part = parts[index];
-  if (!part.prepared) return inspect(part.files);
-  const data = await inspect([{ name: part.name, bytes: new Uint8Array(readFileSync('/out/' + part.name)) }]);
+export async function report(index, moment = null) {
+  const part = parts[index], options = { at: moment ? readMoment(moment) : null };
+  if (!part.prepared) return inspect(part.files, options);
+  const data = await inspect([{ name: part.name, bytes: new Uint8Array(readFileSync('/out/' + part.name)) }], options);
   const rows = readFileSync('/out/' + part.name.replace(/\.log$/, '.index.tsv')).toString('latin1').split('\n');
   const packets = source.parts !== undefined;
   const place = ref => {
@@ -93,6 +94,9 @@ export async function report(index) {
   for (const p of data.pairs) if (p.at) { p.at.left = place(p.at.left); p.at.right = place(p.at.right); }
   for (const r of data.rejected) r.first = place(r.first);
   for (const j of data.time.senders.flatMap(s => s.jumps)) { j.before.ref = place(j.before.ref); j.after.ref = place(j.after.ref); }
+  for (const c of data.changes.list) for (const p of [c.from, c.to, c.answer]) if (p?.ref) p.ref = place(p.ref);
+  for (const q of data.changes.quantities) { q.first.ref = place(q.first.ref); q.last.ref = place(q.last.ref); }
+  for (const s of data.moment?.state ?? []) s.ref = place(s.ref);
   const originals = source.files ?? (packets ? source.sources : source.sources.flatMap(s => s.files));
   data.files = originals.map(({ name, sha256, bytes }) => ({ name, sha256, bytes }));
   const others = new Map();
@@ -102,10 +106,10 @@ export async function report(index) {
   return data;
 }
 
-export async function answer({ step, files, options, index }) {
-  if (step === 'sample') return start([syntheticEvent()]);
+export async function answer({ step, files, options, index, moment }) {
+  if (step === 'sample') return start([syntheticAccident()]);
   if (step === 'start') return start(files, options);
-  const data = await report(index);
+  const data = await report(index, moment);
   return { page: render(data), data: JSON.stringify(data, null, 1) };
 }
 if (typeof self !== 'undefined') self.onmessage = async ({ data }) => {
