@@ -42,6 +42,8 @@ export class Buffer extends Uint8Array {
   readBigInt64BE(i = 0) { return this.#view.getBigInt64(i); }
   writeUInt16LE(v, i = 0) { this.#view.setUint16(i, v, true); return i + 2; }
   writeUInt32LE(v, i = 0) { this.#view.setUint32(i, v, true); return i + 4; }
+  writeUInt16BE(v, i = 0) { this.#view.setUint16(i, v); return i + 2; }
+  writeUInt32BE(v, i = 0) { this.#view.setUint32(i, v); return i + 4; }
 }
 
 // node:fs

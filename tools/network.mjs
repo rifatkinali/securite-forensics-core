@@ -290,7 +290,8 @@ export function inspectNetwork(paths, { at = null } = {}) {
     if (g && i < g.stop) g.stop = stop; else floods.push({ i, stop });
   }
   floods.splice(0, Infinity, ...floods.map(({ i, stop }) => ({ first: born[i], last: born[stop - 1], count: stop - i })));
-  const odd = clock !== null && (contacts.some(c => c.fresh) || floods.some(f => f.last.t >= from && f.first.t <= to));
+  const near = (first, last = first) => last.t >= from && first.t <= to;
+  const odd = clock !== null && (contacts.some(c => c.fresh) || floods.some(f => near(f.first, f.last)) || scans.some(s => near(s.first, s.last)) || doubles.some(x => near(x.macs[1].first)));
 
   const last = clock === null ? null : commands.filter(c => c.start <= clock);
   const reading = !messages ? 'no-control' : clock === null ? 'no-moment' : last.some(c => c.signs.some(s => s !== 'range')) ? 'new' : odd ? 'odd' : !last.length ? 'none' : !judged ? 'too-short' : 'usual';

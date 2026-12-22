@@ -1,11 +1,14 @@
 // Turn dropped files into reports. Runs in the background of the page and uses the tools of this repository.
 import { importCaptures } from '../tools/capture.mjs';
 import { importLogs, split } from '../tools/import.mjs';
+import { inspectNetwork } from '../tools/network.mjs';
+import { renderNetwork } from '../tools/network-page.mjs';
 import { NEEDED, importVdr } from '../tools/vdr.mjs';
 import { readMoment } from '../tools/events.mjs';
 import { inspect } from '../tools/report.mjs';
 import { render } from '../tools/report-page.mjs';
 import { syntheticAccident } from '../examples/accident.mjs';
+import { syntheticNetwork } from '../examples/control.mjs';
 import { clear, readFileSync, remove, writeFileSync } from './shim.mjs';
 
 const CAPTURES = ['0a0d0d0a', 'a1b2c3d4', 'd4c3b2a1', 'a1b23c4d', '4d3cb2a1'];
@@ -33,7 +36,7 @@ let parts = [], source = null;
 const plainNote = s => s.replace('. They are in set-aside.tsv and not in the logs.', ' and left out.').replace(' were written separately. Use --join to compare them in one session.', ' are reported separately.')
   .replace(' Import each device under its own label.', ' Give each device its own name.');
 
-const plainError = s => s.replace(/^No (sentence|packet with a sentence) of the requested types: .*/, 'No position, heading, rudder, engine or alarm message was found in these files.')
+const plainError = s => s.replace(/^No (sentence|packet with a sentence) of the requested types: .*/, 'No position, heading, rudder, engine, alarm or control message was found in these files.')
   .replace(/^(Limit of .*) No partial report\.$/, '$1 Divide the file into shorter ones.');
 
 // First step. Returns what the page must ask, or the list of reports.
@@ -71,11 +74,18 @@ export function start(files, options = {}) {
     writeFileSync(path, f.bytes, { flag: 'wx' });
     return path;
   });
-  source = kind === 'capture' ? importCaptures({ output: '/out', files: buffers, text: true, join: Boolean(options.join) })
-    : importLogs({ output: '/out', zone: options.zone ?? null, sources: [...new Set(options.labels)].map(label => ({ label, path: '/in/' + label })) });
+  if (kind === 'capture') {
+    // Captures can hold navigation messages, control messages or both. Each gets its own report.
+    const data = inspectNetwork(buffers), control = data.messages || Object.keys(data.others).length;
+    try { source = importCaptures({ output: '/out', files: buffers, text: true, join: Boolean(options.join) }); }
+    catch (error) { if (!control || !/^No packet with a sentence/.test(error.message)) throw error; }
+    parts = [...(source?.parts ?? []).map(p => ({ name: p.name, prepared: true })), ...(control ? [{ name: 'Network commands', network: buffers, data }] : [])];
+    return { parts: parts.map(p => p.name), join: Boolean(source) && !options.join && source.interfaces.filter(i => i.kept).length > 1 };
+  }
+  source = importLogs({ output: '/out', zone: options.zone ?? null, sources: [...new Set(options.labels)].map(label => ({ label, path: '/in/' + label })) });
   buffers.forEach(remove);
-  parts = (source.parts ?? source.blocks).map(p => ({ name: p.name, prepared: true }));
-  return { parts: parts.map(p => p.name), join: kind === 'capture' && !options.join && source.interfaces.filter(i => i.kept).length > 1 };
+  parts = source.blocks.map(p => ({ name: p.name, prepared: true }));
+  return { parts: parts.map(p => p.name) };
 }
 
 // Second step. The data of one report, with places in the files that were chosen.
@@ -102,13 +112,19 @@ export async function report(index, moment = null) {
   const others = new Map();
   for (const f of originals) for (const [h, n] of Object.entries(f.otherSentences ?? {})) others.set(h, (others.get(h) ?? 0) + n);
   data.others = [...others].sort((a, b) => b[1] - a[1]);
-  data.notes = [...(parts.length > 1 ? [`This report covers part ${index + 1} of ${parts.length}. The remarks below cover the whole recording.`] : []), ...source.warnings.map(plainNote)];
+  const own = parts.filter(p => !p.network).length;
+  data.notes = [...(own > 1 ? [`This report covers part ${index + 1} of ${own}. The remarks below cover the whole recording.`] : []), ...source.warnings.map(plainNote)];
   return data;
 }
 
 export async function answer({ step, files, options, index, moment }) {
-  if (step === 'sample') return start([syntheticAccident()]);
+  if (step === 'sample') return start([options?.network ? { name: 'synthetic-network.pcap', bytes: syntheticNetwork('stranger') } : syntheticAccident()]);
   if (step === 'start') return start(files, options);
+  const part = parts[index];
+  if (part.network) {
+    const found = moment ? inspectNetwork(part.network, { at: readMoment(moment) }) : part.data;
+    return { page: renderNetwork(found), data: JSON.stringify(found, null, 1) };
+  }
   const data = await report(index, moment);
   return { page: render(data), data: JSON.stringify(data, null, 1) };
 }

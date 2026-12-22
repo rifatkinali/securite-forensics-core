@@ -57,8 +57,9 @@ export function renderNetwork(d) {
     glance.push(fresh.length ? `${list(fresh.map(s => s.address))} gave ${fresh.length === 1 ? 'its' : 'their'} first command in this time.${fresh.some(s => s.arrived) ? ` ${list(fresh.filter(s => s.arrived).map(s => s.address))} had not appeared in the recording before.` : ''}` : 'They came from a computer that had also given commands before.');
   }
   for (const f of floods.slice(0, 2)) glance.push(`${number(f.count)} new addresses appeared from ${time(f.first.t)} to ${time(f.last.t)}. A tool that floods a network with false addresses can do that, and so can a network that is joined to another one.`);
-  const unknown = fresh2.filter(c => !d.senders.some(s => s.fresh && s.address === c.client));
-  if (unknown.length) glance.push(`${list(unknown.map(c => c.client))} spoke to a control device for the first time in the recording, from ${time(unknown[0].first.t)}. It only asked for values.`);
+  const unknown = fresh2.filter(c => !d.senders.some(s => s.address === c.client && s.devices.includes(c.server))), later = m ? d.senders.filter(s => s.fresh && s.first.t > m.t && s.first.t <= m.to) : [];
+  if (unknown.length) glance.push(`${list(unknown.map(c => c.client))} spoke to ${list(unknown.map(c => c.server))} for the first time in the recording, from ${time(unknown[0].first.t)}. No command was seen between them.`);
+  if (later.length) glance.push(`${list(later.map(s => s.address))} gave ${later.length === 1 ? 'its' : 'their'} first command after ${time(m.t)}, at ${time(Math.min(...later.map(s => s.first.t)))}.`);
   if (away.length) glance.push(`${plural(away.length, 'changing value')} left ${away.length === 1 ? 'its' : 'their'} earlier range. The process itself can do that.`);
   const near = m ? d.silences.filter(s => s.from >= m.from && s.from <= m.to) : d.silences, big = [...near].sort((a, b) => b.devices.length - a.devices.length)[0];
   if (big) glance.push(big.devices.length > 1 ? `${number(big.devices.length)} devices stopped answering within ${d.rules.together} s of each other, at ${time(big.from)}. A loss of power or of the network${floods.length ? ', or the flood of new addresses,' : ''} can do that.` : `${escape(big.devices[0].address)} stopped answering at ${time(big.from)}.`);
@@ -69,6 +70,8 @@ export function renderNetwork(d) {
   if (cuts.length) glance.push(`${plural(cuts.length, 'connection')} to control devices ${cuts.length === 1 ? 'was' : 'were'} cut by a reset${m ? ` around the event, ${old ? number(old) : 'none'} before` : ''}. A restart, a program and an outsider can all do that.`);
   const remote = d.remote.filter(inside), scans = d.scans.filter(inside);
   if (scans.length) glance.push(`${list(scans.map(s => s.client))} tried many devices or ports in a short time.`);
+  const doubles = d.doubles.filter(x => !m || x.macs[1].first.t >= m.from && x.macs[1].first.t <= m.to);
+  if (doubles.length) glance.push(`Two network cards claimed the address ${list(doubles.map(x => x.address))}. A wrong setting, a replaced device and an outsider can all do that.`);
   if (remote.length) glance.push(`Remote access was used${m ? ' around the event' : ''}: ${escape([...new Set(remote.map(r => r.name))].join(', '))}.`);
 
   const parts = [];
@@ -99,7 +102,7 @@ export function renderNetwork(d) {
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${TITLE}</title><style>${STYLE}</style></head><body>
 <h1>${TITLE}</h1>
 ${d.files.slice(0, 3).map((f, i) => `<p class="small">Recording${d.files.length > 1 ? ' ' + (i + 1) : ''}: <b>${escape(f.name)}</b>, ${number(f.bytes)} B, ${number(f.packets)} packets<br><span class="hash">SHA-256 ${f.sha256}</span></p>`).join('')}${more(d.files, 3)}
-<div class="glance"><h2>At a glance</h2><ul>${glance.map(x => `<li>${x}</li>`).join('')}</ul></div>
+<div class="glance"><h2>At a glance</h2><ul>${glance.map(x => `<li>${x.replace(/^one /, 'One ')}</li>`).join('')}</ul></div>
 ${parts.join('\n')}
 <h2>What this page does not say</h2><ul class="limits">${LIMITS.map(x => `<li>${x}</li>`).join('')}</ul>
 <p class="small">SECURITE Forensics, research software. Keep the original recording unchanged. The digest identifies the file that was read.</p>
