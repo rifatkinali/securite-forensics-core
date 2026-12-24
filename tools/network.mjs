@@ -1,16 +1,16 @@
 // Read control commands (Modbus TCP), connections and silent devices from a network capture. See docs/NETWORK.md.
 // Usage: node tools/network.mjs --out=REPORT.html [--at=2026-03-14T22:16:00Z] [--ship=LIST.txt] CAPTURE...   (--json prints the data)
-// Add --log=PREPARED.log to put the changes of rudder, engine and alarms on the same time line. --list prints a list of the ship to fill in.
+// Add --log=PREPARED.log to put the changes of rudder, engine and alarms on the same time line. Repeat it for each log and each part. --list prints a list of the ship to fill in.
 import { createHash } from 'node:crypto';
-import { readFileSync, statSync, writeFileSync } from 'node:fs';
-import { basename } from 'node:path';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { packets } from './capture.mjs';
 import { readMoment } from './events.mjs';
 import { renderNetwork } from './network-page.mjs';
 import { inspect } from './report.mjs';
 import { command, outside } from './shared.mjs';
 import { compareShip, readShip, shipTemplate } from './ship.mjs';
-import { combine, readClock } from './timeline.mjs';
+import { combineAll, readClock } from './timeline.mjs';
 
 export const NETWORK = {
   before: 600, after: 300,       // seconds around the event. A short recording is divided in two halves before the event
@@ -19,61 +19,85 @@ export const NETWORK = {
   together: 5,                   // devices that stop within 5 s are listed together
   steady: 60,                    // active seconds after which the silence of a device without commands is judged
   faster: 5, many: 10,           // a command counts as more frequent at five times its earlier rate and at least ten times
-  few: 3,                        // a place with up to three earlier values is a switch, any other value is new. A value that always changes is only marked when it leaves its earlier range by the full width
+  few: 3,                        // a register with up to three earlier values is a switch, any other value is new. A value that always changes is only marked when it leaves its earlier range by the full width. An output is always a switch
   scan: 10, minute: 60,          // ten different ports or devices tried within a minute
   busy: 10,                      // a switch that changes more often than this around the event is a pulse and not listed one by one
+  again: 30, cycle: 120,         // an equal command is a repeat within 30 s, or within 120 s from the fourth on, or when the device was read in between and still had the value
+  wait: 3,                       // seconds that a connection waits for a missing packet
+  back: 1 << 20, idle: 300,      // a packet up to 1 MB behind is a repeat, unless its direction was quiet for 5 minutes. Anything else begins a new connection
   flood: 50                      // fifty new addresses within a minute, not counting the first minute of the recording
 };
 const WRITES = new Set([5, 6, 15, 16, 21, 22, 23]), ASKS = new Set([1, 2, 3, 4, 7, 11, 12, 17, 20, 24, 43]);
 const REMOTE = { 20: 'FTP', 21: 'FTP', 22: 'SSH', 23: 'Telnet', 69: 'TFTP', 135: 'Windows RPC', 139: 'Windows shares', 445: 'Windows shares', 3389: 'Remote Desktop', 5800: 'VNC', 5900: 'VNC', 5938: 'TeamViewer', 5985: 'Windows remote management', 5986: 'Windows remote management' };
-const CONTROL = { 102: 'S7', 2222: 'EtherNet/IP', 2404: 'IEC 60870-5-104', 4840: 'OPC UA', 9600: 'FINS', 20000: 'DNP3', 34962: 'PROFINET', 34963: 'PROFINET', 34964: 'PROFINET', 44818: 'EtherNet/IP', 47808: 'BACnet' };
+const CONTROL = { 102: 'S7', 2222: 'EtherNet/IP', 802: 'Modbus with encryption', 2404: 'IEC 60870-5-104', 4840: 'OPC UA', 9600: 'FINS', 20000: 'DNP3', 34962: 'PROFINET', 34963: 'PROFINET', 34964: 'PROFINET', 44818: 'EtherNet/IP', 47808: 'BACnet' };
+// Packets that hold no Internet part or no connection. They are counted and cannot hide a Modbus TCP message.
+const PLAIN = { 0x8808: 'flow control', 0x8809: 'link control', 0x8892: 'PROFINET', 0x888e: 'network login', 0x88a4: 'EtherCAT', 0x88ab: 'POWERLINK', 0x88b8: 'GOOSE', 0x88ba: 'sampled values', 0x88cc: 'LLDP', 0x88e3: 'ring control', 0x88f7: 'time protocol', 0x88fb: 'ring control', 0x9000: 'line test' };
+const SILENT = new Set([1, 2, 58, 88, 89, 103, 112]), TUNNEL = { 4: 'IP inside IP', 41: 'IPv6 inside IP', 47: 'tunnel (GRE)', 50: 'encrypted (IPsec)', 51: 'IPsec' }, CARRIER = { 4789: 'tunnel (VXLAN)', 6081: 'tunnel (Geneve)', 8472: 'tunnel (VXLAN)', 37008: 'tunnel (TZSP)' };
 const MODBUS = 502, get = (map, key, make) => { let v = map.get(key); if (v === undefined) map.set(key, v = make()); return v; };
 
-// The Internet part of one packet, or null.
+// The Internet part of one packet. `closed` says why a packet could not be opened, `plain` names one that holds no Internet part.
 function dissect(b, link) {
-  let i, type;
-  if (link === 1) { type = b.length >= 14 ? b.readUInt16BE(12) : 0; i = 14; }
-  else if (link === 113) { type = b.length >= 16 ? b.readUInt16BE(14) : 0; i = 16; }
-  else if (link === 276) { type = b.length >= 20 ? b.readUInt16BE(0) : 0; i = 20; }
+  let i, type, vlan = '';
+  if (link === 1) { type = b.length >= 14 ? b.readUInt16BE(12) : -1; i = 14; }
+  else if (link === 113) { type = b.length >= 16 ? b.readUInt16BE(14) : -1; i = 16; }
+  else if (link === 276) { type = b.length >= 20 ? b.readUInt16BE(0) : -1; i = 20; }
   else if (link === 101 || link === 12 || link === 228 || link === 229) { type = b[0] >> 4 === 6 ? 0x86dd : 0x800; i = 0; }
-  else return null;
-  while ((type === 0x8100 || type === 0x88a8) && b.length >= i + 4) { type = b.readUInt16BE(i + 2); i += 4; }
-  if (type === 0x806 && b.length >= i + 28 && b.readUInt16BE(i + 2) === 0x800)
-    return { arp: true, mac: Array.from(b.subarray(i + 8, i + 14), x => x.toString(16).padStart(2, '0')).join(':'), src: Array.from(b.subarray(i + 14, i + 18)).join('.') };
+  else return { closed: `link type ${link}` };
+  for (let size; (size = type === 0x892f ? 6 : [0x8100, 0x88a8, 0x9100].includes(type) ? 4 : 0) && b.length >= i + size; i += size) { if (size === 4 && b.readUInt16BE(i) & 4095) vlan += `${vlan && ' in '}${b.readUInt16BE(i) & 4095}`; type = b.readUInt16BE(i + size - 2); }   // VLAN tags and the tag of a ring network (HSR)
+  if (type === 0x806) return b.length >= i + 28 && b.readUInt16BE(i + 2) === 0x800
+    ? { arp: true, mac: Array.from(b.subarray(i + 8, i + 14), x => x.toString(16).padStart(2, '0')).join(':'), src: Array.from(b.subarray(i + 14, i + 18)).join('.') } : { plain: 'address messages' };
+  const short = { closed: 'incomplete or damaged header' };
   let protocol, src, dst, end, next;
   if (type === 0x800) {
-    if (b.length < i + 20 || b[i] >> 4 !== 4) return null;
+    if (b.length < i + 20 || b[i] >> 4 !== 4) return short;
     const head = (b[i] & 15) * 4, total = b.readUInt16BE(i + 2);
-    if (head < 20 || b.length < i + head) return null;
+    if (head < 20 || b.length < i + head) return short;
     protocol = b[i + 9]; src = Array.from(b.subarray(i + 12, i + 16)).join('.'); dst = Array.from(b.subarray(i + 16, i + 20)).join('.');
     if (b.readUInt16BE(i + 6) & 0x3fff) return { src, dst, piece: true };
     next = i + head; end = total ? i + total : b.length;             // 0 when the network card divides the packet later
   } else if (type === 0x86dd) {
-    if (b.length < i + 40) return null;
+    if (b.length < i + 40) return short;
     const name = at => { const p = []; for (let k = 0; k < 16; k += 2) p.push(b.readUInt16BE(at + k).toString(16)); return p.join(':'); };
     protocol = b[i + 6]; src = name(i + 8); dst = name(i + 24); next = i + 40; end = next + b.readUInt16BE(i + 4);
-  } else return null;
-  const x = { src, dst };
-  if (protocol === 17 && b.length >= next + 8) return { ...x, udp: true, sp: b.readUInt16BE(next), dp: b.readUInt16BE(next + 2), data: b.subarray(next + 8, Math.min(end, b.length)) };
-  if (protocol !== 6 || b.length < next + 20) return x;
+    while ([0, 43, 44, 60].includes(protocol) && b.length >= next + 8) {                 // headers between the addresses and the data
+      if (protocol === 44 && b.readUInt16BE(next + 2) & 0xfff9) return { src, dst, piece: true };
+      const size = protocol === 44 ? 8 : (b[next + 1] + 1) * 8;
+      protocol = b[next]; next += size;
+    }
+  } else if (type < 0) return short;
+  else if (type < 0x600) return b.length >= i + 6 && b.readUInt32BE(i) === 0xaaaa0300 && !b.readUInt16BE(i + 4) ? { closed: 'old Ethernet form (SNAP)' } : { plain: 'spanning tree and similar' };
+  else return PLAIN[type] ? { plain: PLAIN[type] } : { closed: `Ethernet type 0x${type.toString(16).padStart(4, '0')}` };
+  const x = { src, dst, vlan };
+  if (protocol === 17 && b.length >= next + 8) {
+    const dp = b.readUInt16BE(next + 2);
+    return CARRIER[dp] ? { ...x, closed: CARRIER[dp] } : { ...x, udp: true, sp: b.readUInt16BE(next), dp, data: b.subarray(next + 8, Math.min(end, b.length)) };
+  }
+  if (protocol !== 6 && protocol !== 17) return SILENT.has(protocol) ? x : { ...x, closed: TUNNEL[protocol] ?? `Internet protocol ${protocol}` };
+  if (protocol === 17 || b.length < next + 20) return { ...x, ...short };
   const start = next + (b[next + 12] >> 4) * 4;
   return { ...x, tcp: true, sp: b.readUInt16BE(next), dp: b.readUInt16BE(next + 2), seq: b.readUInt32BE(next + 4), flags: b[next + 13],
     size: Math.max(0, end - start), data: b.subarray(Math.min(start, b.length), Math.min(end, b.length)) };
 }
 
-// Put the bytes of one direction in order. `emit(bytes, place)` receives whole Modbus messages.
-function stream(emit, note) {
-  let next = null, held = [], bytes = null;
+// Put the bytes of one direction in order. `emit(bytes, place)` receives whole Modbus messages, `miss(kind, t, since)` everything that could not be read. A loss lies somewhere between `since` and `t`.
+function stream(emit, miss) {
+  let next = null, held = [], bytes = null, last = null, read = null;               // `read` is the time of the last segment in order
   const accept = (data, place, size) => {
-    next = (next + size) >>> 0;
-    let b = bytes?.length ? Buffer.concat([bytes, data]) : data;
-    if (data.length < size) { note.cut++; b = b.subarray(b.length); }                  // the capture kept only the start of the packet
+    next = (next + size) >>> 0; read = place.t;
+    let rest = Boolean(bytes?.length), b = rest ? Buffer.concat([bytes, data]) : data;
+    if (data.length < size) { miss('cut', place.t); b = b.subarray(b.length); }          // the capture kept only the start of the packet
     while (b.length >= 8) {
       const length = b.readUInt16BE(4);
-      if (b.readUInt16BE(2) !== 0 || length < 2 || length > 254) { note.unread++; b = b.subarray(b.length); break; }
+      if (b.readUInt16BE(2) !== 0 || length < 2 || length > 254) {
+        miss('unread', place.t);
+        b = rest ? data : b.subarray(b.length);                                        // what was left over did not fit, so try again at the start of this packet
+        rest = false;
+        continue;
+      }
       if (b.length < 6 + length) break;
       emit(b.subarray(0, 6 + length), place);
       b = b.subarray(6 + length);
+      rest = false;
     }
     bytes = Buffer.from(b);
   };
@@ -86,18 +110,24 @@ function stream(emit, note) {
   const release = () => { for (let again = true; again;) { again = false; held = held.filter(x => (offer(x) ? ((again = true), false) : true)); } };
   const skip = () => {                                                                  // a segment is missing in the capture
     held.sort((a, b) => (a.seq - b.seq) | 0);
-    note.lost++; bytes = null; next = held[0].seq; release();
+    miss('lost', held[0].t, read ?? held[0].t); bytes = null; next = held[0].seq; release();
   };
+  const finish = () => { while (held.length) skip(); if (bytes?.length) miss('half', last); bytes = null; };     // the rest of a message never came
   return {
-    open(seq) { while (held.length) skip(); next = (seq + 1) >>> 0; bytes = null; },
+    waiting: () => held.length > 0,
+    open(seq, t) { finish(); next = (seq + 1) >>> 0; last = read = t; },
+    expire(t) { while (held.length && t - held[0].t > NETWORK.wait) skip(); },
     add(x) {
-      if (!x.size) return;
+      if (!x.size || next === null && x.size === 1) return;                             // one byte at the start is the sign of life of an idle connection
       next ??= x.seq;
+      const behind = (next - x.seq) | 0;
+      if (behind > NETWORK.back || behind > 1 && last !== null && x.t - last > NETWORK.idle) { while (held.length) skip(); miss('lost', x.t, last); next = x.seq; bytes = null; }
+      last = x.t;
       if (offer(x)) { if (held.length) release(); return; }
       held.push({ ...x, data: Buffer.from(x.data) });
-      while (held.length > 64 || held.length && x.t - held[0].t > 3) skip();
+      while (held.length > 64 || held.length && x.t - held[0].t > NETWORK.wait) skip();
     },
-    close() { while (held.length) skip(); }
+    close: finish
   };
 }
 
@@ -120,16 +150,46 @@ export function readRequest(p) {
   if (code === 16) return { table: 'register', address: u16(1), count: u16(3), value: words(6, u16(3) ?? 0) };
   if (code === 22) return { table: 'register', address: u16(1), count: 1, value: words(3, 2), mask: true };
   if (code === 23) return { table: 'register', address: u16(5), count: u16(7), value: words(10, u16(7) ?? 0) };
-  if (code === 21) return { table: 'file', address: u16(5), count: null, value: null };
+  if (code === 21) return { table: 'file', file: u16(3), address: u16(5), count: u16(7), value: p[1] === p.length - 2 ? words(9, u16(7) ?? 0) : null };      // one record. Several in one message are compared as a whole
   if (code === 8) return { table: 'device', address: u16(1), count: null, value: null };    // sub-function 1 restarts, 4 silences the device
   if (code <= 4) return { table: code < 3 ? 'coil' : 'register', address: u16(1), count: u16(3), value: null };
-  return { table: 'device', address: null, count: null, value: null };
+  // The kind of a message that the standard does not define. In code 90 a byte for the session comes first, then the function. In a CANopen message (43/13) the byte after the kind tells reading from writing.
+  if (code === 43 && p[1] !== 13) return { table: 'device', address: null, count: null, value: null };
+  return { table: 'device', address: null, count: null, value: null, part: p[code === 90 || code === 43 ? 2 : 1] ?? null };
 }
-const isCommand = (code, r) => WRITES.has(code) || code === 8 && [1, 4].includes(r.address) || code > 0 && code < 128 && code !== 8 && !ASKS.has(code);
+const ORDER = ['sender', 'target', 'kind', 'place', 'accepted', 'value', 'rate', 'range'];     // the signs of something new. `range` alone is not unusual
+const isCommand = (code, r) => WRITES.has(code) || code === 8 && [1, 4].includes(r.address) || code === 43 && r.part !== undefined || code > 0 && code < 128 && code !== 8 && !ASKS.has(code);
+const hex = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join(' ');
+// A whole Modbus TCP message, for connections on other ports.
+const looksLikeModbus = b => b.length >= 8 && b.readUInt16BE(2) === 0 && b.readUInt16BE(4) === b.length - 6 && b.length <= 260 && (WRITES.has(b[7] & 127) || ASKS.has(b[7] & 127) || b[7] === 8 || b[7] === 90);
+
+// What a capture showed about one register or output, in the order of time. `read` is the last time a computer read this value.
+function remember(table, address, t, v, read) {
+  const list = get(table, address, () => []), last = list.at(-1);
+  if (last && last.v === v && t >= last.t) { if (read) last.read = t; return; }
+  list.push({ t, v, read: read ? t : null });
+  if (last && t < last.t) list.sort((a, b) => a.t - b.t);
+  if (list.length > 8) list.shift();
+}
+const recall = (table, address, t) => { const list = table.get(address); if (list) for (let i = list.length - 1; i >= 0; i--) if (list[i].t <= t) return list[i].v === null ? null : list[i]; return null; };
+
+// Put packets right that stand up to a second too late in the file, as in captures of two network cards.
+function* settled(rows) {
+  const held = [];
+  for (const p of rows) {
+    if (p.ns === null) { yield p; continue; }
+    if (held.length && held.at(-1).ns - p.ns > 1000000000n) { yield* held; held.length = 0; }          // the clock was set back
+    let i = held.length;
+    while (i && held[i - 1].ns > p.ns) i--;
+    held.splice(i, 0, p);
+    if (held.length > 64) yield held.shift();
+  }
+  yield* held;
+}
 
 // All packets of one session in the order of time.
 function* inOrder(files, note) {
-  const queue = files.map((f, file) => ({ f, rows: packets(f.path, f.hash, { tail: n => { f.unread += n; }, other: () => {} }), file }));
+  const queue = files.map((f, file) => ({ f, rows: settled(packets(f.path, f.hash, { tail: n => { f.unread += n; }, other: () => {} })), file }));
   for (const q of queue) q.now = q.rows.next();
   for (;;) {
     let best = null;
@@ -156,8 +216,9 @@ function silencesOf(times, end) {
 
 export function inspectNetwork(paths, { at = null, ship = null } = {}) {
   const files = paths.map(path => ({ path, name: basename(path), bytes: statSync(path).size, hash: createHash('sha256'), packets: 0, unread: 0 }));
-  const note = { untimed: 0, pieces: 0, cut: 0, lost: 0, unread: 0, odd: 0 };
-  const hosts = new Map(), links = new Map(), streams = new Map(), groups = new Map(), values = new Map(), devices = new Map(), macs = new Map(), alive = [], cuts = [], timers = new Map();
+  const note = { untimed: 0, pieces: 0, cut: 0, lost: 0, unread: 0, half: 0, alone: 0, odd: 0 }, dark = new Set(), spans = [];     // `dark` holds the seconds with something that could not be read, `spans` the times in which a packet was missed
+  const miss = (kind, t, since = t) => { note[kind]++; if (t - since > 1) spans.push([since, t]); else dark.add(Math.floor(since)).add(Math.floor(t)); };
+  const hosts = new Map(), links = new Map(), streams = new Map(), groups = new Map(), values = new Map(), devices = new Map(), macs = new Map(), alive = [], cuts = [], timers = new Map(), closed = new Map(), plain = new Map(), elsewhere = new Map(), waiting = new Set();
   let start = null, end = null, count = 0, messages = 0;
   const tick = (list, t) => { if (!list.length || t - list.at(-1) >= 1) list.push(t); };
 
@@ -167,18 +228,21 @@ export function inspectNetwork(paths, { at = null, ship = null } = {}) {
     if (request) get(device.clients, link.client, () => ({ first: place, messages: 0 })).messages++;
     const memory = get(values, `${link.server} ${unit}`, () => ({ coil: new Map(), register: new Map() }));
     if (request) {
-      const r = readRequest(pdu), asked = { ...r, code };
+      const r = readRequest(pdu), asked = { ...r, code, place };
       device.units.add(unit); tick(device.asked, place.t);
       if (isCommand(code, r)) {
-        const g = get(groups, [link.client, link.server, unit, code, r.address, r.count].join(' '), () => ({ client: link.client, server: link.server, unit, code, table: r.table, address: r.address, count: r.count, mask: Boolean(r.mask), times: [], runs: [], which: [] }));
-        const text = r.value ? r.value.join(' ') : '', last = g.runs.at(-1);
-        if (!last || last.text !== text) {
-          const old = r.value && !r.mask && memory[r.table] ? r.value.map((_, k) => memory[r.table].get(r.address + k) ?? null) : null;
-          g.runs.push({ text, value: r.value, was: old?.some(v => v !== null) ? old : null, first: place, last: place, sent: 0, done: 0, refused: 0 });
-        }
-        const run = g.runs.at(-1);
-        run.sent++; run.last = place; g.times.push(place.t); g.which.push(g.runs.length - 1);
-        asked.run = run;
+        const g = get(groups, [link.client, link.server, unit, code, r.file, r.address, r.count, r.part].join(' '), () => ({ client: link.client, server: link.server, unit, code, table: r.table, address: r.address, count: r.count, mask: Boolean(r.mask),
+          ...(r.file != null && { file: r.file }), ...(r.part != null && { part: r.part }), times: [], which: [], nth: [], held: [], state: [], places: [], runs: [] }));
+        const known = r.value && !r.mask && memory[r.table] ? r.value.map((_, k) => recall(memory[r.table], r.address + k, place.t)) : null, raw = r.value ? null : hex(code === 90 ? pdu.subarray(2) : pdu.subarray(1));
+        const text = r.value ? r.value.join(' ') : raw, now = known?.some(Boolean) ? known.map(x => x?.v ?? null) : null;
+        let run = g.runs.at(-1);
+        // Equal commands are one run as long as the place keeps the value.
+        if (!run || run.text !== text || run.done && now?.some((v, k) => v !== null && v !== r.value[k]))
+          g.runs.push(run = { text, value: r.value, ...(raw !== null && { bytes: hex(pdu.subarray(0, 24)) + (pdu.length > 24 ? ' …' : '') }), was: now, first: place, last: place, accepted: null, sent: 0, done: 0, refused: 0 });
+        g.held.push(known?.every((x, k) => x && x.v === r.value[k] && x.read !== null && (!run.sent || x.read > run.last.t)) ? 1 : 0);
+        g.times.push(place.t); g.places.push(place); g.which.push(g.runs.length - 1); g.nth.push(run.sent); g.state.push(0);
+        run.sent++; run.last = place;
+        Object.assign(asked, { run, g, i: g.times.length - 1 });
       }
       if (link.open.size > 256) link.open.delete(link.open.keys().next().value);
       link.open.set(`${id} ${unit}`, asked);
@@ -186,24 +250,37 @@ export function inspectNetwork(paths, { at = null, ship = null } = {}) {
     }
     const asked = link.open.get(`${id} ${unit}`);
     tick(device.answers, place.t);
-    if (!asked) return;
+    if (!asked) { const c = code & 127; if (WRITES.has(c) || c && c !== 8 && !ASKS.has(c)) miss('alone', place.t); return; }
     link.open.delete(`${id} ${unit}`);
-    if (code & 128) { if (asked.run) asked.run.refused++; return; }
+    const judge = state => { if (asked.run) { asked.run[state === 1 ? 'done' : 'refused']++; asked.g.state[asked.i] = state; if (state === 1) asked.run.accepted ??= asked.place; } };
+    if (code & 128) { judge(2); return; }
     if (asked.code !== code) { note.odd++; return; }
-    if (asked.run) asked.run.done++;
-    const table = memory[asked.table];
+    judge(1);
+    const table = memory[asked.table], keep = (k, v, read) => remember(table, asked.address + k, place.t, v, read);
     if (!table) return;
-    if (asked.run && asked.value && !asked.mask) asked.value.forEach((v, k) => table.set(asked.address + k, v));
-    else if (code === 3 && pdu.length === 2 + 2 * asked.count) for (let k = 0; k < asked.count; k++) table.set(asked.address + k, pdu.readUInt16BE(2 + 2 * k));
-    else if (code === 1 && pdu.length === 2 + Math.ceil(asked.count / 8)) for (let k = 0; k < asked.count; k++) table.set(asked.address + k, pdu[2 + (k >> 3)] >> (k & 7) & 1);
+    if (asked.mask) { const old = recall(table, asked.address, place.t); keep(0, old && asked.value ? (old.v & asked.value[0] | asked.value[1] & ~asked.value[0]) & 65535 : null, false); }
+    else if (asked.run) asked.value?.forEach((v, k) => keep(k, v, false));
+    else if (code === 3 && pdu.length === 2 + 2 * asked.count) for (let k = 0; k < asked.count; k++) keep(k, pdu.readUInt16BE(2 + 2 * k), true);
+    else if (code === 1 && pdu.length === 2 + Math.ceil(asked.count / 8)) for (let k = 0; k < asked.count; k++) keep(k, pdu[2 + (k >> 3)] >> (k & 7) & 1, true);
+  }
+  // While one direction waits for a missing packet, the other one waits too. Otherwise an answer would come before its question.
+  function settle(link, force) {
+    if (!link.pending.length || !force && link.ways.some(w => w.waiting())) return;
+    const list = link.pending;
+    link.pending = []; waiting.delete(link);
+    if (list.length > 1) list.sort((a, b) => a.place.t - b.place.t || a.place.file - b.place.file || a.place.packet - b.place.packet);
+    for (const m of list) modbus(link, m.request, m.b, m.place);
   }
 
   for (const p of inOrder(files, note)) {
-    const t = Number(p.ns) / 1e9, x = dissect(p.data, p.at.link), place = { t, ns: String(p.ns), file: p.file, packet: p.number };
+    const t = Number(p.ns) / 1e9, x = dissect(p.data, p.at.link & 0xffff), place = { t, ns: String(p.ns), file: p.file, packet: p.number };
     start ??= place; end = place; count++; tick(alive, t);
-    if (!x) continue;
+    for (const l of waiting) { for (const w of l.ways) w.expire(t); settle(l); }
+    if (x.closed) { closed.set(x.closed, (closed.get(x.closed) ?? 0) + 1); dark.add(Math.floor(t)); }
+    if (x.plain) plain.set(x.plain, (plain.get(x.plain) ?? 0) + 1);
+    if (!x.arp && !x.src) continue;
     if (x.arp) { if (x.src !== '0.0.0.0') { const m = get(macs, x.src, () => new Map()); if (!m.has(x.mac)) m.set(x.mac, place); } continue; }
-    if (x.piece) { note.pieces++; continue; }
+    if (x.piece) { miss('pieces', t); continue; }
     const host = get(hosts, x.src, () => ({ first: place, seconds: [] }));
     host.last = place; tick(host.seconds, t);
     if (!x.tcp && !x.udp) continue;
@@ -214,21 +291,30 @@ export function inspectNetwork(paths, { at = null, ship = null } = {}) {
     let link = links.get(forward), toServer = true;
     if (!link && (link = links.get(back))) toServer = false;
     if (!link) {
-      toServer = syn || !reply && (known(x.dp) || !known(x.sp) && x.dp <= x.sp);
+      toServer = syn || !reply && ((x.dp === MODBUS) !== (x.sp === MODBUS) ? x.dp === MODBUS : known(x.dp) || !known(x.sp) && x.dp <= x.sp);
       const [client, server, port] = toServer ? [x.src, x.dst, x.dp] : [x.dst, x.src, x.sp];
-      links.set(toServer ? forward : back, link = { client, server, port, udp: Boolean(x.udp), first: place, tried: false, used: false, messages: 0, open: new Map() });
+      links.set(toServer ? forward : back, link = { client, server, port, udp: Boolean(x.udp), first: place, tried: false, used: false, messages: 0, open: new Map(), pending: [], ways: [], vlans: new Set() });
     }
     link.last = place;
     if (syn) link.tried = true;
     if (x.udp || x.size) link.used = true;
-    if (link.port !== MODBUS || !x.tcp) continue;
-    if (x.flags & 4 && link.messages && !link.cut) { link.cut = true; cuts.push({ client: link.client, server: link.server, by: x.src, ...place }); }
+    if (link.port !== MODBUS || !x.tcp) {
+      if (looksLikeModbus(x.data)) { const e = get(elsewhere, `${link.client} ${link.server} ${link.port} ${link.udp}`, () => ({ client: link.client, server: link.server, port: link.port, udp: link.udp, messages: 0, first: place })); e.messages++; e.last = place; dark.add(Math.floor(t)); }
+      continue;
+    }
+    if (x.flags & 4 && (link.messages || link.pending.length) && !link.cut) { link.cut = true; cuts.push({ client: link.client, server: link.server, by: x.src, ...place }); }
     if (x.flags & 2) link.cut = false;
-    const way = get(streams, forward, () => stream((b, at) => modbus(link, toServer, b, at), note));
-    if (x.flags & 2) way.open(x.seq);
+    const way = get(streams, forward, () => { const w = stream((b, at) => link.pending.push({ request: toServer, b, place: at }), miss); link.ways.push(w); return w; });
+    if (x.vlan) link.vlans.add(x.vlan);
+    if (x.flags & 2) way.open(x.seq, t);
     else way.add({ seq: x.seq, size: x.size, data: x.data, place, t });
+    settle(link);
+    if (link.pending.length) waiting.add(link);
   }
   for (const s of streams.values()) s.close();
+  for (const l of links.values()) settle(l, true);
+  // Two connections of one computer can come up to a few seconds out of order when one of them waited.
+  for (const g of groups.values()) if (g.times.some((t, i) => i && t < g.times[i - 1])) { const order = g.times.map((_, i) => i).sort((a, b) => g.times[a] - g.times[b] || a - b); for (const k of ['times', 'which', 'nth', 'held', 'state', 'places']) g[k] = order.map(i => g[k][i]); }
   if (!count) throw Error('No packet with a time was found in these files.');
 
   const clock = at === null ? null : Number(at) / 1e9;
@@ -238,54 +324,117 @@ export function inspectNetwork(paths, { at = null, ship = null } = {}) {
 
   // Who gave commands, and since when.
   const senders = [...new Set(all.map(g => g.client))].map(client => {
-    const own = all.filter(g => g.client === client), first = own.map(g => g.runs[0].first).sort((a, b) => a.t - b.t)[0];
+    const own = all.filter(g => g.client === client), first = own.map(g => g.places.reduce((a, b) => (b.t < a.t ? b : a))).sort((a, b) => a.t - b.t)[0];
     const times = own.flatMap(g => g.times);
     return { address: client, seen: hosts.get(client).first, first, devices: [...new Set(own.map(g => g.server))], commands: times.length, before: clock === null ? null : times.filter(t => t >= from && t <= clock).length,
       fresh: judged ? first.t >= from : null, arrived: judged ? hosts.get(client).first.t >= from : null };
   }).sort((a, b) => Number(b.fresh) - Number(a.fresh) || b.commands - a.commands);
 
-  // The commands around the event, compared with the recording before.
-  const target = g => [g.server, g.unit, g.table, g.address].join(' ');
-  const earlier = new Map();
-  if (judged) for (const g of all) g.which.forEach((r, i) => { if (g.times[i] < from) {
-    const e = get(earlier, target(g), () => ({ texts: new Set(), low: [], high: [] })), { text, value } = g.runs[r];
-    if (e.texts.has(text)) return;
-    e.texts.add(text); value?.forEach((v, k) => { e.low[k] = Math.min(v, e.low[k] ?? v); e.high[k] = Math.max(v, e.high[k] ?? v); });
-  } });
-  const fresh = (e, { text, value }) => !e.texts.has(text) && (e.texts.size <= NETWORK.few || !value || value.some((v, k) => { const wide = Math.max(1, e.high[k] - e.low[k]); return !(v >= e.low[k] - wide && v <= e.high[k] + wide); }));
-  const commands = [];
-  for (const g of all) {
-    const around = g.times.map((t, i) => [t, g.which[i]]).filter(([t]) => inside(t));
-    if (!around.length) continue;
-    const early = around.filter(([t]) => clock !== null && t <= clock), rows = early.length ? early : around;     // later ones do not change what came before
-    const runs = [...new Set(rows.map(r => r[1]))].map(i => g.runs[i]), old = g.times.filter(t => t < from).length, seen = earlier.get(target(g));
-    const signs = [];
-    if (judged) {
-      if (senders.find(s => s.address === g.client).fresh) signs.push('sender');
-      if (!seen) signs.push('target'); else if (runs.some(r => fresh(seen, r))) signs.push(seen.texts.size <= NETWORK.few ? 'value' : 'range');
-      if (old && rows.length >= NETWORK.many && rows.length / (rows === early ? clock - from : to - from) > NETWORK.faster * old / history) signs.push('rate');
+  // What was given up to a moment, for every single register and output, and for whole messages where no value can be read. `ok` holds the values that were not refused.
+  const whole = g => `${g.server} ${g.unit} ${g.code} ${g.part ?? ''} ${g.address}`, family = g => `${g.server} ${g.unit} ${g.code}`;
+  const maker = g => g.table === 'device' && g.code !== 8, cellOf = (g, k) => `${g.server} ${g.unit} ${g.mask ? 'bits' : g.table} ${g.file ?? ''} ${g.address + k}`, valued = (g, r) => r.value !== null && !g.mask;
+  const past = when => {
+    const cells = new Map(), kinds = new Map(), sets = new Map();
+    for (const g of all) {
+      const seen = new Uint8Array(g.runs.length), own = [];
+      g.times.forEach((t, i) => { if (when(t)) seen[g.which[i]] |= g.state[i] === 2 ? 2 : 1; });
+      if (!seen.some(Boolean)) continue;
+      get(kinds, family(g), () => new Set()).add(g.part);
+      const put = (e, v, how) => { e.by.add(g.client); if (how & 1) { e.ok.add(v); if (v < e.low) e.low = v; if (v > e.high) e.high = v; } else e.no.add(v); }, make = () => ({ ok: new Set(), no: new Set(), low: Infinity, high: -Infinity, by: new Set() });
+      g.runs.forEach((r, n) => {
+        if (!seen[n]) return;
+        if (valued(g, r) && g.count > 1 && seen[n] & 1) get(sets, cellOf(g, 0), () => new Set()).add(r.text);
+        if (valued(g, r)) r.value.forEach((v, k) => put(own[k] ??= get(cells, cellOf(g, k), make), v, seen[n])); else put(get(cells, whole(g), make), r.text, seen[n]);
+      });
     }
-    const first = runs[0].first.t >= from ? runs[0].first : null;
-    commands.push({ client: g.client, server: g.server, unit: g.unit, code: g.code, table: g.table, address: g.address, count: g.count, mask: g.mask, signs, times: rows.length, start: rows[0][0], stop: rows.at(-1)[0], first, low: g.count === 1 && !g.mask ? Math.min(...runs.filter(r => r.value).map(r => r.value[0])) : null, high: g.count === 1 && !g.mask ? Math.max(...runs.filter(r => r.value).map(r => r.value[0])) : null, runs: runs.slice(0, 50).map(({ text, ...r }) => r), kinds: runs.length,
-      done: runs.reduce((n, r) => n + r.done, 0), refused: runs.reduce((n, r) => n + r.refused, 0), sent: runs.reduce((n, r) => n + r.sent, 0) });
+    return { cells, kinds, sets };
+  };
+  // Compare one command with that. Returns [sign, element] for what is new, whether a part was only compared roughly, and whether known values came in a new combination.
+  const compare = (g, r, accepted, { cells, kinds, sets }) => {
+    const signs = [], mixed = g.count > 1 && valued(g, r) && !sets.get(cellOf(g, 0))?.has(r.text);
+    let rough = false;
+    const look = (e, v, k, strict, loose) => {
+      if (!e.by.has(g.client)) signs.push(['place', k]);
+      if (e.ok.has(v)) { if (mixed && e.ok.size > NETWORK.few) rough = true; return; }     // known alone, but not in this combination
+      if (e.no.has(v)) { if (accepted) signs.push(['accepted', k]); return; }
+      if (strict || !loose && e.ok.size <= NETWORK.few) { signs.push(['value', k]); return; }
+      rough = true;
+      const wide = Math.max(1, e.high - e.low);
+      if (!loose && !(v >= e.low - wide && v <= e.high + wide)) signs.push(['range', k]);
+    };
+    if (valued(g, r)) r.value.forEach((v, k) => { const e = cells.get(cellOf(g, k)); if (e) look(e, v, k, g.table === 'coil', false); else signs.push(['target', k]); });
+    else {
+      const e = cells.get(whole(g)), before = kinds.get(family(g));
+      if (e) look(e, r.text, 0, false, maker(g) || e.ok.size > NETWORK.few);
+      else if (maker(g) && g.code !== 90 && before?.size > NETWORK.few) rough = true;      // the first byte always changes, so it does not name a kind
+      else signs.push(['kind', 0]);
+    }
+    return { signs, rough, mixed };
+  };
+  const sure = judged ? past(t => t < from) : null, later = judged ? past(t => t <= clock) : null, commands = [], COUNTS = s => s !== 'range';
+  for (const g of all) {
+    const around = g.times.map((t, i) => i).filter(i => inside(g.times[i]));
+    if (!around.length) continue;
+    // Before and after the event are two rows. The second one is compared with everything before the event.
+    for (const [rows, base, since] of clock === null ? [[around, null, from]] : [[around.filter(i => g.times[i] <= clock), sure, from], [around.filter(i => g.times[i] > clock), later, clock]]) {
+      if (!rows.length) continue;
+      const runs = [...new Set(rows.map(i => g.which[i]))].map(i => g.runs[i]), old = g.times.filter(t => t < since).length, signs = new Set(), marks = [];
+      let rough = false, mixed = false;
+      if (judged) {
+        const by = new Map();
+        for (const i of rows) get(by, g.runs[g.which[i]], () => []).push(i);
+        const first = senders.find(s => s.address === g.client).first.t;
+        if (base === sure ? first >= from : first > clock) signs.add('sender');
+        for (const r of runs) {
+          const own = by.get(r), done = own.find(i => g.state[i] === 1), found = compare(g, r, done !== undefined, base);
+          rough ||= found.rough; mixed ||= found.mixed;
+          const real = found.signs.filter(([s]) => !(s === 'place' && signs.has('sender')));
+          r.marks = new Set([...r.marks ?? [], ...found.signs.map(x => x[1])]);
+          for (const [sign, k] of real) { signs.add(sign); if (sign !== 'place' || !real.some(x => x[1] === k && x[0] !== 'place')) marks.push({ sign, address: g.address === null ? null : g.address + k, value: r.value?.[k] ?? null, was: r.was?.[k] ?? null, ...g.places[sign === 'accepted' ? done : own[0]], ...(sign !== 'accepted' && g.state[own[0]] === 2 && done !== undefined && { accepted: g.places[done] }) }); }
+        }
+        if (old && rows.length >= NETWORK.many && rows.length / (base === sure ? clock - from : to - clock) > NETWORK.faster * old / (since - start.t)) signs.add('rate');
+      }
+      const kinds = runs.filter((r, i) => r.text !== runs[i - 1]?.text), kept = new Set([kinds.length - 1, ...kinds.flatMap((r, i) => (r.marks?.size ? [i] : [])).slice(0, 24), ...kinds.keys()].slice(0, 50)), states = [0, 0, 0];
+      for (const i of rows) states[g.state[i]]++;
+      const numbers = g.count === 1 && !g.mask ? runs.filter(r => r.value).map(r => r.value[0]) : [], edge = f => (numbers.length ? numbers.reduce((a, b) => f(a, b)) : null);
+      commands.push({ client: g.client, server: g.server, unit: g.unit, code: g.code, table: g.table, ...(g.file !== undefined && { file: g.file }), address: g.address, count: g.count, mask: g.mask, ...(g.part !== undefined && { part: g.part }), signs: ORDER.filter(s => signs.has(s)), rough, mixed,
+        marks: [...marks.filter(m => COUNTS(m.sign)), ...marks.filter(m => !COUNTS(m.sign))].slice(0, 20), marked: marks.length, times: rows.length, start: g.times[rows[0]], stop: g.times[rows.at(-1)], first: g.places[rows[0]], low: edge(Math.min), high: edge(Math.max),
+        runs: kinds.filter((r, i) => kept.has(i)).map(({ text, marks, ...r }) => (r.first.t < g.times[rows[0]] ? { ...r, was: null } : r)), kinds: kinds.length, done: states[1], refused: states[2], sent: rows.length });
+    }
   }
   commands.sort((a, b) => a.start - b.start);
 
-  // Every switch that was changed around the event. Values that always change, pulses and values that were already set are left out, unless the command is new here.
-  const switches = [];
-  for (const g of all) {
-    const marked = commands.some(c => c.signs.some(s => s !== 'range') && c.client === g.client && c.server === g.server && c.unit === g.unit && c.code === g.code && c.address === g.address && c.count === g.count);
-    const near = g.runs.filter(r => inside(r.first.t) && (marked || !(r.was && r.value && r.was.join(' ') === r.text))), steady = new Set(g.runs.map(r => r.text)).size > NETWORK.few || near.length > NETWORK.busy;
-    if (steady && !marked) continue;
-    for (const r of steady ? near.slice(0, 1) : near) switches.push({ client: g.client, server: g.server, unit: g.unit, code: g.code, table: g.table, address: g.address, count: g.count, mask: g.mask, ...r.first, was: r.was, value: r.value, done: r.done, refused: r.refused, sent: r.sent });
+  // How often every register, output or kind of message changed. One with more than a few values, or many changes around the event, always changes.
+  const changing = new Map(), slot = () => ({ values: new Set(), changes: 0 }), moved = (g, n, k) => (g.runs[n].was?.[k] ?? g.runs[n - 1]?.value?.[k] ?? null) !== g.runs[n].value[k];
+  const slots = g => (g.slots ??= Array.from({ length: g.table === 'device' || g.mask ? 1 : Math.min(g.count ?? 1, 2000) }, (_, k) => get(changing, g.table === 'device' || g.mask ? whole(g) : cellOf(g, k), slot)));
+  for (const g of all) for (const [n, r] of g.runs.entries()) {
+    const near = inside(r.first.t), own = valued(g, r) ? r.value : [r.text];
+    own.forEach((v, k) => { const x = slots(g)[k] ?? slots(g)[0]; if (x.values.size <= NETWORK.few) x.values.add(v); if (near && (!valued(g, r) || moved(g, n, k))) x.changes++; });
   }
-  switches.sort((a, b) => a.t - b.t);
-  const places = [...new Map(all.filter(g => g.address !== null && g.table !== 'device' && g.table !== 'file').flatMap(g => Array.from({ length: Math.min(g.count ?? 1, 64) }, (_, k) => [`${g.server} ${g.table} ${g.address + k}`, { server: g.server, table: g.table, address: g.address + k }]))).values()]
-    .sort((a, b) => (a.server < b.server ? -1 : a.server > b.server ? 1 : a.table < b.table ? -1 : a.table > b.table ? 1 : a.address - b.address));
+  // The equal command before each one, without those that were refused.
+  for (const g of all) { let last = -1; g.prev = g.times.map((_, i) => { const p = last >= 0 && g.which[last] === g.which[i] ? last : -1; if (g.state[i] !== 2) last = i; return p; }); }
+  const steady = x => x.values.size > NETWORK.few || x.changes > NETWORK.busy;
+  // One command as `switch`, `setting` for a place that always changes, or `repeat`. `keys` are the elements to show.
+  const describe = (g, i) => {
+    const n = g.which[i], r = g.runs[n], old = g.prev[i], gap = old < 0 ? Infinity : g.times[i] - g.times[old], elements = valued(g, r) ? r.value.map((_, k) => k) : [0];
+    const marks = [...r.marks ?? []].filter(k => !steady(slots(g)[k]) || !g.runs[n - 1]?.marks?.has(k)), fresh = old >= 0 ? elements : elements.filter(k => !valued(g, r) || moved(g, n, k)), calm = fresh.filter(k => !steady(slots(g)[k] ?? slots(g)[0]));
+    const kind = marks.length && old < 0 ? 'switch' : g.held[i] || gap <= (g.nth[i] >= 3 ? NETWORK.cycle : NETWORK.again) ? 'repeat' : calm.length ? 'switch' : 'setting', keys = marks.length ? marks : calm.length ? calm : fresh.length ? fresh : elements;
+    return { client: g.client, server: g.server, unit: g.unit, code: g.code, table: g.table, ...(g.file !== undefined && { file: g.file }), address: g.address, count: g.count, mask: g.mask, ...(g.part !== undefined && { part: g.part }), ...g.places[i], kind, keys, was: old < 0 ? r.was : null, value: r.value, ...(r.bytes && { bytes: r.bytes }), again: old >= 0, state: ['none', 'done', 'refused'][g.state[i]] };
+  };
+  const between = (a, b, wanted) => {
+    const found = [];
+    for (const g of all) for (let i = 0; i < g.times.length; i++) if (g.times[i] >= a && g.times[i] <= b) { const x = describe(g, i); if (!wanted || x.kind === wanted) found.push(x); }
+    return found.sort((x, y) => x.t - y.t);
+  };
+  // Every switch that was changed around the event. Repeats, values that always change and pulses are left out, unless they are new here.
+  const switches = between(from, to, 'switch');
+  const places = [...new Map(all.filter(g => g.address !== null && g.table !== 'device' && g.table !== 'file').flatMap(g => Array.from({ length: Math.min(g.count ?? 1, 64) }, (_, k) => [`${g.server} ${g.unit} ${g.table} ${g.address + k}`, { server: g.server, unit: g.unit, table: g.table, address: g.address + k }]))).values()]
+    .sort((a, b) => (a.server < b.server ? -1 : a.server > b.server ? 1 : a.unit !== b.unit ? a.unit - b.unit : a.table < b.table ? -1 : a.table > b.table ? 1 : a.address - b.address));
   const clocks = [...timers].map(([address, x]) => { const s = [...x.all].sort((a, b) => a - b); return { address, count: s.length, offset: s[s.length >> 1], low: s[0], high: s.at(-1), first: x.first }; }).sort((a, b) => b.count - a.count);
   const sent = new Map(senders.map(s => [s.address, all.filter(g => g.client === s.address).flatMap(g => g.times).sort((a, b) => a - b)]));
+  const present = new Set([...hosts.keys(), ...macs.keys(), ...[...links.values()].flatMap(l => [l.client, l.server])]);
   const listed = ship && { sha256: ship.sha256, computers: [...ship.computers].map(([address, x]) => ({ address, ...x })), devices: [...ship.devices].map(([address, x]) => ({ address, ...x })), places: [...ship.places].map(([key, name]) => ({ key, name })), works: ship.works,
-    senders: compareShip(ship, sent, from, to) };
+    senders: compareShip(ship, sent, from, to), unseen: [...new Set([...ship.computers.keys(), ...ship.devices.keys()])].filter(a => !present.has(a)) };
 
   // Devices that stopped, together or alone. A pause of the whole capture is listed once.
   const pauses = silencesOf(alive, end.t), paused = s => pauses.some(p => Math.abs(p.from - s.from) <= NETWORK.together), single = [];
@@ -310,6 +459,7 @@ export function inspectNetwork(paths, { at = null, ship = null } = {}) {
     for (let i = 0; i + NETWORK.scan <= tries.length; i++) if (tries[i + NETWORK.scan - 1].first.t - tries[i].first.t <= NETWORK.minute) { run ??= [i]; run[1] = i + NETWORK.scan; }
     if (run) scans.push({ client, first: tries[run[0]].first, last: tries[run[1] - 1].first, targets: run[1] - run[0], devices: new Set(tries.slice(...run).map(l => l.server)).size });
   }
+  const counted = map => [...map].map(([what, count]) => ({ what, count })).sort((a, b) => b.count - a.count);
   const doubles = [...macs].filter(([, m]) => m.size > 1).map(([address, m]) => ({ address, macs: [...m].map(([mac, first]) => ({ mac, first })) }));
   const others = {}; for (const l of list) if (l.used && l.port in CONTROL) others[CONTROL[l.port]] = (others[CONTROL[l.port]] ?? 0) + 1;
 
@@ -324,15 +474,22 @@ export function inspectNetwork(paths, { at = null, ship = null } = {}) {
   const near = (first, last = first) => last.t >= from && first.t <= to;
   const odd = clock !== null && (contacts.some(c => c.fresh) || floods.some(f => near(f.first, f.last)) || scans.some(s => near(s.first, s.last)) || doubles.some(x => near(x.macs[1].first)));
 
+  // What passed between two times, for the time line. `gap` says why something may be missing there.
+  const looked = (a, b) => {
+    let blind = false;
+    for (let s = Math.floor(a); s <= b && !blind; s++) blind = dark.has(s);
+    return { commands: between(a, b), gap: a < start.t || b > end.t || pauses.some(p => p.from < b && (p.to ?? Infinity) > a) ? 'capture' : blind ? 'unread' : spans.some(s => s[0] < b && s[1] > a) ? 'lost' : null };
+  };
   const last = clock === null ? null : commands.filter(c => c.start <= clock);
   const reading = !messages ? 'no-control' : clock === null ? 'no-moment' : last.some(c => c.signs.some(s => s !== 'range')) ? 'new' : odd ? 'odd' : !last.length ? 'none' : !judged ? 'too-short' : 'usual';
   return { format: 'SECURITE-NETWORK/1', rules: NETWORK, files: files.map(f => ({ name: f.name, bytes: f.bytes, sha256: f.hash.digest('hex'), packets: f.packets, unread: f.unread })),
-    start, end, packets: count, messages, moment: clock === null ? null : { at: String(at), t: clock, from, to, history }, reading,
-    ship: listed, clocks, senders, commands, switches, places, devices: [...devices].map(([address, d]) => ({ address, units: [...d.units].sort((a, b) => a - b) })), pauses, silences, remote, scans, contacts, floods, cuts, doubles, others, notes: note };
+    start, end, packets: count, messages, moment: clock === null ? null : { at: String(at), t: clock, from, to, history, unread: [...dark].filter(s => s >= Math.floor(from) && s <= to).length, missed: spans.filter(s => s[0] < to && s[1] > from).length }, reading,
+    ship: listed, clocks, senders, commands, switches, places, devices: [...devices].map(([address, d]) => ({ address, units: [...d.units].sort((a, b) => a - b) })), pauses, silences, remote, scans, contacts, floods, cuts, doubles, others, notes: note,
+    unopened: counted(closed), plain: counted(plain), elsewhere: [...elsewhere.values()], shared: list.filter(l => l.vlans.size > 1 && l.messages).map(l => ({ client: l.client, server: l.server, networks: [...l.vlans] })), looked };
 }
 
 await command(import.meta.url, { out: true, json: false, list: false, at: true, ship: true, log: true, clock: true }, (paths, { out, json, list, at, ship, log, clock }) => {
-  if (!paths.length || [out, json, list].filter(Boolean).length !== 1) throw Error('Usage: node tools/network.mjs --out=REPORT.html [--at=2026-03-14T22:16:00Z] [--ship=LIST.txt] [--log=PREPARED.log] CAPTURE...');
+  if (!paths.length || [out, json, list].filter(Boolean).length !== 1) throw Error('Usage: node tools/network.mjs --out=REPORT.html [--at=2026-03-14T22:16:00Z] [--ship=LIST.txt] [--log=PREPARED.log]... CAPTURE...');
   if (clock && !log) throw Error('--clock belongs to --log.');
   const target = json || list ? null : outside(out), shift = clock ? readClock(clock) : null, data = inspectNetwork(paths, { at: at ? readMoment(at) : null, ship: ship ? readShip(readFileSync(ship, 'utf8')) : null });
   const done = () => {
@@ -341,5 +498,11 @@ await command(import.meta.url, { out: true, json: false, list: false, at: true, 
     console.log('Written: ' + target);
   };
   if (!log) return done();
-  inspect([{ name: basename(log), bytes: readFileSync(log) }]).then(other => { if (!other.series.length) throw Error(`${basename(log)} holds no message that can be read. Prepare the log first, see docs/IMPORT.md.`); data.timeline = combine(data, other, shift); done(); }).catch(error => { console.error(error.message); process.exitCode = 1; });
+  // `--log` may be given for each part of a divided log. Parts in one folder of the import tools come from one recording.
+  const logs = [...new Set(process.argv.slice(2).filter(a => a.startsWith('--log=')).map(a => a.slice(6)))], source = path => (existsSync(join(dirname(path), 'import.json')) ? resolve(dirname(path)) : resolve(path));
+  Promise.all(logs.map(async path => {
+    const name = basename(path), nav = await inspect([{ name, bytes: readFileSync(path) }]);
+    if (!nav.series.length && !nav.changes.quantities.length) throw Error(`${name} holds no message that can be read. Prepare the log first, see docs/IMPORT.md.`);
+    return { nav, name, given: shift, source: source(path) };
+  })).then(all => { data.timeline = combineAll(data, all); done(); }).catch(error => { console.error(error.message); process.exitCode = 1; });
 });
