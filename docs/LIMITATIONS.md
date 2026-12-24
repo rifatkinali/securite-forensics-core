@@ -20,11 +20,12 @@
 ## Input boundaries
 
 - Session comparison supports one ISO Z text log or non-overlapping classic PCAP parts. The separate [import tools](IMPORT.md) convert three logger formats, PCAPNG, large PCAP captures and one voyage data recorder export to these inputs. The recorder export was checked with synthetic files only. The [packet reader](../core/src/capture/pcap.mjs) handles Ethernet, up to two VLAN tags and unfragmented IPv4 UDP. It does not read PCAPNG itself, reassemble fragments or validate network checksums. Unsupported traffic may be skipped. Some devices put a header of their own before each sentence, and the core does not read such sentences from a capture.
+- The [one-page report](REPORT.md) tells whether a rudder or the engine room followed an order only from the recorded messages. Without 30 s of them it gives no result. It cannot tell a slow sender from one that is often interrupted if nothing is sent meanwhile. The direction of a thruster and the heading reference of an autopilot are shown as recorded, because their fields were not checked against the standard.
 - The [report on control commands](NETWORK.md) reads Modbus TCP only and was not checked on a capture from a ship. It cannot tell an attack from service work or from the usual crew. The list of the ship is used as given. The common time line was checked with synthetic recordings only, and it gives no order of events when the clocks cannot be compared.
 - Comparison is limited to the message families in [Methods](METHODS.md). An inventoried sentence may be ineligible. Presence of an AIS report in a fixture does not imply an AIS comparison capability.
 - The first applicable limit stops processing. See the table below and the [API contract](../core/contracts/README.md).
 - MC1 stores arrival timestamps as integer nanoseconds. TU1 takes millisecond inputs. Timestamp precision does not establish clock accuracy. UTC labels alone cannot establish a common time base.
-- Continuity is defined across the session. A gap in one feed may go unnoticed by the session gap detector while another feed continues. Check per-series coverage before interpreting an uninterrupted segment.
+- Continuity is defined across the session. A gap in one feed may go unnoticed by the session gap detector while another feed continues. Check per-series coverage before interpreting an uninterrupted segment. The one-page report lists the gaps of each series.
 - The supplied research interfaces operate on stored data. The historical HTML application, casebook, incident-specific extension and third-party research datasets are outside this repository.
 
 ### Capacity by processing stage

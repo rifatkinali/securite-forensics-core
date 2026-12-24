@@ -5,7 +5,8 @@ export const CLOCK = {
   jump: 1, wholeJump: 1.9, // seconds between the minute before and after. The larger limit is for recorders that note whole seconds
   bin: 10, side: 6,       // the minute is six medians of 10 s each
   together: 60, alike: 0.5, // seconds, jumps of several senders that count as one
-  slice: 600              // seconds, senders are compared with each other in parts of this length
+  slice: 600,             // seconds, senders are compared with each other in parts of this length
+  zones: 14, near: 120    // the largest time zone in hours, and the seconds around whole half hours or days that point to a zone or a date
 };
 const DAY = 86400000, WEEKS = 1024 * 7 * DAY;                     // GPS receivers count weeks modulo 1024
 const middle = list => { const s = list.slice().sort((a, b) => a - b), n = s.length >> 1; return s.length % 2 ? s[n] : (s[n - 1] + s[n]) / 2; };
@@ -63,17 +64,19 @@ export function clockCheck(groups) {
     if (samples.length < CLOCK.minimum) { few.push(meta.id); continue; }
     const own = new Map();
     for (const s of samples) { const k = s.t / BigInt(CLOCK.slice * 1e9); if (!own.has(k)) own.set(k, []); own.get(k).push(s.seconds); }
-    for (const [k, v] of own) slices.set(k, [...(slices.get(k) ?? []), middle(v)]);
+    for (const [k, v] of own) slices.set(k, [...(slices.get(k) ?? []), { value: middle(v), dated: meta.header.endsWith('RMC') }]);
     const sorted = samples.map(s => s.seconds).sort((a, b) => a - b), at = p => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
     const whole = samples.every(s => s.t % 1000000000n === 0n);
     const place = s => ({ ns: String(s.t), ref: s.ref });
     senders.push({ id: meta.id, count: samples.length, typical: middle(sorted), low: at(0.05), high: at(0.95), whole,
       start: middle(samples.slice(0, CLOCK.minimum).map(s => s.seconds)), end: middle(samples.slice(-CLOCK.minimum).map(s => s.seconds)),
-      weeks: [...weeks].sort((a, b) => b[1] - a[1])[0][0],
+      dated: meta.header.endsWith('RMC'), weeks: [...weeks].sort((a, b) => b[1] - a[1])[0][0],
       jumps: findJumps(samples, whole ? CLOCK.wholeJump : CLOCK.jump).map(j => ({ seconds: j.seconds, before: place(j.before), after: place(j.after) })) });
   }
-  if (!senders.length) return { rules: CLOCK, reading: 'none', senders, few, jumps: [], offset: null, zone: null };
+  if (!senders.length) return { rules: CLOCK, reading: 'none', senders, few, jumps: [], offset: null, zone: null, days: null, swapped: false };
 
+  // GGA has no date, so it cannot show an error of whole days. It takes the days from the senders with a date.
+  const day = DAY / 1000, days = x => Math.round(x / day), sameDay = (x, dated) => (dated.length ? x + days(middle(dated) - x) * day : x), dates = senders.filter(s => s.dated).map(s => s.typical);
   // A jump that all senders show at the same time points to the recorder, a jump of one sender to that sender.
   const jumps = [];
   for (const s of senders) for (const j of s.jumps) {
@@ -81,16 +84,24 @@ export function clockCheck(groups) {
     if (same) same.ids.push(s.id); else jumps.push({ ns: j.after.ns, seconds: j.seconds, ids: [s.id] });
   }
   for (const j of jumps) {
-    const present = senders.filter(s => j.ids.includes(s.id) || groups.find(g => g.meta.id === s.id).data.some(x => Math.abs(Number(x.t - BigInt(j.ns))) <= CLOCK.together * 1e9));
+    const whole = days(j.seconds) && Math.abs(j.seconds - days(j.seconds) * day) <= CLOCK.jump;
+    const present = senders.filter(s => j.ids.includes(s.id) || (s.dated || !whole) && groups.find(g => g.meta.id === s.id).data.some(x => Math.abs(Number(x.t - BigInt(j.ns))) <= CLOCK.together * 1e9));
     j.of = present.length;
   }
   jumps.sort((a, b) => (BigInt(a.ns) < BigInt(b.ns) ? -1 : 1));
 
   // Senders disagree if they usually differ at the same time. A clock that was set does not make them disagree.
-  const spreads = [...slices.values()].filter(v => v.length > 1).map(v => Math.max(...v) - Math.min(...v)), spread = spreads.length ? middle(spreads) : 0;
-  const values = senders.flatMap(s => [s.typical, s.start, s.end]), low = Math.min(...values), high = Math.max(...values);
+  const spreads = [...slices.values()].filter(v => v.length > 1).map(v => {
+    const dated = v.filter(x => x.dated).map(x => x.value), all = v.map(x => (x.dated ? x.value : sameDay(x.value, dated)));
+    return Math.max(...all) - Math.min(...all);
+  }), spread = spreads.length ? middle(spreads) : 0;
+  const values = senders.flatMap(s => [s.typical, s.start, s.end].map(x => (s.dated ? x : sameDay(x, dates)))), low = Math.min(...values), high = Math.max(...values);
   const varies = jumps.length > 0 || senders.some(s => Math.max(s.typical, s.start, s.end) - Math.min(s.typical, s.start, s.end) > CLOCK.jump);
   const offset = senders.reduce((a, s) => (Math.abs(s.typical) > Math.abs(a) ? s.typical : a), 0), half = Math.round(offset / 1800);
+  const near = (step, n) => n && Math.abs(offset - n * step) <= CLOCK.near, count = near(day, days(offset)) ? days(offset) : null, worst = senders.find(s => s.typical === offset);
+  // Do the recorder and the message have the same date with the day and the month exchanged?
+  const own = groups.find(g => g.meta.id === worst.id).data[0], [a, b] = [Number(own.t / 1000000n), Number(own.t / 1000000n) - worst.start * 1000].map(t => new Date(t));
   return { rules: CLOCK, reading: Math.max(-low, high) <= CLOCK.offset ? 'agrees' : spread > CLOCK.offset ? 'mixed' : 'differs', offset, range: [low, high], varies,
-    zone: half && Math.abs(offset - half * 1800) <= 120 ? half / 2 : null, senders, few, jumps };
+    zone: near(1800, half) && Math.abs(half) <= CLOCK.zones * 2 ? half / 2 : null, days: count,
+    swapped: count !== null && a.getUTCDate() !== b.getUTCDate() && a.getUTCDate() === b.getUTCMonth() + 1 && a.getUTCMonth() + 1 === b.getUTCDate() && a.getUTCFullYear() === b.getUTCFullYear(), senders, few, jumps };
 }

@@ -36,7 +36,9 @@ Dates with the day first are refused when a number above 12 reveals them. If no 
 | `set-aside.tsv` | Every line that was left out because of its time or prefix, with the reason |
 | `import.json` | SHA-256 of each original file and log, counts, time range, longest gap and warnings |
 
-Only the time prefix is rewritten. The sentence keeps its recorded text, damaged sentences included. Sentences of other types are counted by header and not copied. A line with second 60 stays in the log, where the core excludes and counts it.
+Only the time prefix and the line end are rewritten. The sentence keeps its recorded text, damaged sentences included. Sentences of other types are counted by header and not copied. A line with second 60 stays in the log, where the core excludes and counts it.
+
+A line ends at a line feed, and at a carriage return that is followed by more text, because the core ends a line there too. This happens when a logger loses a line feed. The text after the return is then read as a line of its own. Without a time it is set aside. The tool warns and gives the number, as `cuts` in `import.json`. The line numbers in the index count these lines, so a program that counts only line feeds gives lower numbers after them. The byte offset is exact in both cases. Several carriage returns directly before a line feed belong to one line end.
 
 A line whose time runs backwards is set aside, because the core refuses such a log. If a logger clock was corrected backwards, all lines up to the earlier time are set aside. Read the warnings and `set-aside.tsv` before you rely on the result. Overlapping files of two devices under one label look the same. The NAV format names the device in each line, so the tool warns when one label joins several names.
 
@@ -61,7 +63,7 @@ The report of the core refers to lines of the prepared log. Use the index file t
 
 The tool was run on the published recordings of all six cruises in the [field checks](FIELD_CHECKS.md), which use these three formats. For 15 of the 17 comparisons the result was compared with the logs that an earlier Python converter had made for those checks. All 380 logs were identical byte for byte. The index was followed back to the original file for all 28,958,897 lines, and every sentence was found at the stated place. The other two comparisons select a different sentence type for each source, which one import cannot do.
 
-[A synthetic test](../tools/test.mjs) covers time zones, damaged lines, clock steps, division and refusals.
+This run was made before carriage returns inside a line were handled. [A synthetic test](../tools/test.mjs) covers time zones, damaged lines, carriage returns, clock steps, division and refusals.
 
 Other logger formats were not tested. An unknown format stops the import with a message.
 
@@ -113,6 +115,7 @@ It writes the same files as the other tools: logs within the core limits, an ind
 - **Only messages are read.** Sound and pictures stay closed. From the settings only the names of the inputs are used, not the name of the ship.
 - **Each input keeps its own label**, for example `Gyro_1.c9-42`. The end is the number of the input in the recording. An input without a certain name is called `Port`.
 - **The clock is that of the recorder.** `Track.txt` gives the start of every block of 15 s. It decides whether the day or the month comes first in a date. If most times do not fit their block, the import stops. A single line more than 30 s before or 75 s after the start of its block is set aside.
+- **Carriage returns.** One inside a line ends it, as for logger files. The tool gives their number.
 - **Changes after the export.** The export has a list of MD5 digests, and a check file over this list. The tool compares every file it reads and names those that differ. The recorder software reads files as Windows text, so the bytes after the first `1A` are not covered. MD5 shows accidental changes. Someone who changes a file on purpose can also write a new list.
 
 ### How the recorder import was checked
