@@ -287,6 +287,11 @@ try {
     }
     assert.equal(recognise({ name: 'a.log', bytes: text([stamp(0, 'Prepared'), stamp(1, 'GYRO: ' + msg('HEHDT,50.0,T'))]) }).kind, 'prepared');
     await fails([{ name: 'a.txt', bytes: text([stamp(0, 'Logger started')]) }], /No position, heading/, { labels: ['A'] });
+    // The core also ends a line at a single carriage return. So do the choice of the format and the search for the time.
+    const returns = { name: 'cr.log', bytes: new TextEncoder().encode([stamp(0, 'Prepared'), ...numbers.map(s => hdt2(s).replace('$', 'GYRO: $'))].join('\r')) };
+    assert.equal(recognise(returns).kind, 'prepared');
+    await call({ step: 'start', files: [returns] });
+    assert.equal(JSON.parse((await call({ step: 'report', index: 0, moment: '2026-01-01T00:01:00Z' })).data).series[0].count, 120);
     // Messages behind another text cannot be read. The page says so instead of a report without them.
     const behind = { name: 'all.log', bytes: text([stamp(0, 'Started'), ...numbers.map(s => hdt2(s).replace('$', 'GYRO 1: $'))]) };
     await fails([behind], /all\.log has the text “GYRO 1:” between the time and the message/);

@@ -26,7 +26,7 @@ export function recognise({ name, bytes }) {
   if (CAPTURES.includes(Array.from(bytes.subarray(0, 4), b => b.toString(16).padStart(2, '0')).join(''))) return { kind: 'capture' };
   let dated = null, rest = '';
   for (let at = 0; at < bytes.length && (dated || !at); at += 32768) {
-    const rows = (rest + latin1(bytes.subarray(at, at + 32768))).split(/\r?\n/);
+    const rows = (rest + latin1(bytes.subarray(at, at + 32768))).split(/\r\n?|\n/);
     rest = at + 32768 < bytes.length ? rows.pop().slice(0, 32768) : '';
     for (const text of rows) {
       const x = split(text, 0);
@@ -66,11 +66,12 @@ function look(files) {
   return kinds.map(k => k.kind);
 }
 
-// First and last time in a file, as `read` finds it in a line.
+// First and last time in a file, as `read` finds it in a line. A line ends as in the core, also at a single carriage return.
 function ends(bytes, read) {
+  const stop = i => bytes[i] === 10 || bytes[i] === 13;
   let first = null, last = null;
-  for (let i = 0; i < bytes.length && first === null;) { const n = bytes.indexOf(10, i), end = n < 0 ? bytes.length : n; first = read(bytes.subarray(i, end)); i = end + 1; }
-  for (let end = bytes.length; end > 0 && last === null;) { const i = bytes.lastIndexOf(10, end - 1) + 1; last = read(bytes.subarray(i, end)); end = i - 1; }
+  for (let i = 0; i < bytes.length && first === null;) { let end = i; while (end < bytes.length && !stop(end)) end++; first = read(bytes.subarray(i, end)); i = end + 1; }
+  for (let end = bytes.length; end > 0 && last === null;) { let i = end; while (i > 0 && !stop(i - 1)) i--; last = read(bytes.subarray(i, end)); end = i - 1; }
   return [first ?? NaN, last ?? NaN];
 }
 // Files of one device follow each other. If files with the same suggested device were written at the same time, each gets its own number.
@@ -204,15 +205,16 @@ function listText(list) {
 
 // First and last time of a part in seconds. Every part except the network commands is a log.
 const seconds = bytes => {
-  const m = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d{1,9})?Z\s[\t -~]*\r?$/.exec(latin1(bytes.subarray(0, 4100))), t = m ? Date.parse(m[1] + 'Z') : NaN;
+  const m = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d{1,9})?Z\s[\t -~]*$/.exec(latin1(bytes.subarray(0, 4100))), t = m ? Date.parse(m[1] + 'Z') : NaN;
   return Number.isFinite(t) ? t / 1000 + Number(m[2] ?? 0) : null;
 };
 const spanOf = part => (part.network ? [part.data.start.t, part.data.end.t] : ends(part.prepared ? readFileSync(part.prepared + part.name) : part.files[0].bytes, seconds));
 // Find the part for the time of the event. With `keep` the part was chosen by the person and stays, also if the time does not fit.
 function locate(index, moment, keep) {
   if (!moment) return { index, moment: null };
-  const at = Number(readMoment(moment)) / 1e9, day = moment.trim().slice(0, 10), own = parts[index], covers = p => { const [a, b] = spanOf(p); return at >= a && at <= b; };
-  if (new Date(day + 'T00:00:00Z').toISOString().slice(0, 10) !== day) throw Error('This date is not in the calendar.');
+  const day = /^\s*(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))/.exec(moment)?.[1];
+  if (day && new Date(day + 'T00:00:00Z').toISOString().slice(0, 10) !== day) throw Error('This date is not in the calendar.');
+  const at = Number(readMoment(moment)) / 1e9, own = parts[index], covers = p => { const [a, b] = spanOf(p); return at >= a && at <= b; };
   if (covers(own)) return { index, moment };
   if (keep) return { index, moment: null, note: 'This part does not cover the time of the event. The report does not use it.' };
   const same = parts.filter(p => p === own || own.source && p.source === own.source), better = same.find(covers), others = parts.filter(covers);
