@@ -4,7 +4,7 @@
 
 An engine stops or the steering fails, and it looks like a fault. Was it one, or did a command come over the network? The answer is often lost, because parts are replaced and computers restarted before anyone looks at the recordings.
 
-SECURITE Forensics reads these recordings after the event: captures of the ship network, logs of the bridge and one export of voyage data recorders. It shows the traces that fit an intrusion and those that fit a fault or work on board, each with its line or packet. **It does not detect attacks and gives no verdict.** It shows an owner, a surveyor or an investigator what the recordings hold and where a specialist should look.
+SECURITE Forensics reads these recordings after the event: captures of the ship network, logs of the bridge and exports of FURUNO voyage data recorders. It shows the traces that fit an intrusion and those that fit a fault or work on board, each with its line or packet. **It does not detect attacks and gives no verdict.** It shows an owner, a surveyor or an investigator what the recordings hold and where a specialist should look.
 
 ![A report on a synthetic capture. A computer that is not on the list of the ship stops the propulsion.](docs/figures/network.png)
 
@@ -30,7 +30,7 @@ SECURITE Forensics reads these recordings after the event: captures of the ship 
 
 ## Look at a recording
 
-No installation is needed. Open [docs/index.html](docs/index.html) on GitHub, choose *Download raw file* and open the saved file in a browser. Drop the recordings on it and enter the time of the event. The recordings stay on your computer. The page reads network captures, text logs and one [export of voyage data recorders](docs/IMPORT.md#voyage-data-recorders). It also has two synthetic recordings to try.
+No installation is needed. Open [docs/index.html](docs/index.html) on GitHub, choose *Download raw file* and open the saved file in a browser. Drop the recordings on it and enter the time of the event. The recordings stay on your computer. The page reads network captures, text logs and [exports of FURUNO voyage data recorders](docs/IMPORT.md#voyage-data-recorders). It also has two synthetic recordings to try.
 
 Work on a copy. Keep the original recording, the control device and the computers as they are until a specialist has copied them.
 
@@ -44,7 +44,7 @@ If you use an AI assistant that can run commands, let it read [AGENTS.md](AGENTS
 | Marks for unusual commands | [Three laboratory recordings](docs/ATTACK_CHECK.md) in which an attacker writes to a controller, with a plan written before the run: the attacker was named at all six moments after the first command, and the usual computer was marked wrongly in one recording. Normal recordings: no mark at 24 moments in each of two | A ship, and an intruder on the usual computer |
 | List of the ship and common time line | Synthetic recordings | Recordings of a real event |
 | Navigation messages | [Published recordings](docs/FIELD_CHECKS.md) of five research vessels and a short log of a merchant ship. 12.5 million pairs equal to a separate program | A recording of a real accident |
-| Export of a voyage data recorder | Synthetic files | A real export |
+| Exports of voyage data recorders, two FURUNO layouts | Synthetic files | A real export |
 
 The totals and the errors that were found are in [the network report](docs/NETWORK.md#how-it-was-checked), [the field checks](docs/FIELD_CHECKS.md) and [the search for repeats](docs/RELAY.md#how-it-was-checked). This is research software. These checks do not measure how well it tells an intrusion from a fault.
 
@@ -95,7 +95,7 @@ To use your own logger files or network captures, [prepare them](docs/IMPORT.md)
 |---|---|
 | [examples/](examples/README.md) | Executable walkthroughs with assertions and expected results |
 | [docs/](docs/METHODS.md) | Scientific methods, interpretation limits and reproducibility |
-| [tools/](docs/IMPORT.md) | The report on [control commands](docs/NETWORK.md) with the list of the ship and the common time line, the [one-page report](docs/REPORT.md) of the bridge and the [search for repeated headings](docs/RELAY.md). Import of three ship logger formats, of network captures and of one voyage data recorder export, with an index back to the original bytes |
+| [tools/](docs/IMPORT.md) | The report on [control commands](docs/NETWORK.md) with the list of the ship and the common time line, the [one-page report](docs/REPORT.md) of the bridge and the [search for repeated headings](docs/RELAY.md). Import of three ship logger formats, of network captures and of two layouts of FURUNO voyage data recorders, with an index back to the original bytes |
 | [web/](docs/REPORT.md#in-the-browser) | Source of the page in `docs/index.html`, which runs the core and the tools in a browser |
 | [validation/](docs/FIELD_CHECKS.md) | Scripts and results for the checks on published ship recordings |
 | [core/src/](core/src/index.mjs) | ES module entry point for `analyzeSession` and `analyzeTiming` |

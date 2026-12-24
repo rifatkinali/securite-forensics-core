@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash, webcrypto } from 'node:crypto';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { gunzipSync } from 'node:zlib';
 import { basename, join } from 'node:path';
 import vm from 'node:vm';
 import { capture, msg } from '../core/tests/support.mjs';
@@ -19,7 +20,7 @@ import { NEEDED, importVdr } from '../tools/vdr.mjs';
 import { ACCIDENT, syntheticAccident } from '../examples/accident.mjs';
 import { SHIP, STOP, network, syntheticBridge, syntheticNetwork } from '../examples/control.mjs';
 import { syntheticEvent } from '../examples/event.mjs';
-import { syntheticVdr } from '../examples/vdr.mjs';
+import { syntheticBlocks, syntheticVdr } from '../examples/vdr.mjs';
 import { engine, page } from './build.mjs';
 import { recognise } from './engine.mjs';
 import { createHash as shimHash } from './shim.mjs';
@@ -57,7 +58,7 @@ function browser() {
     URL: { createObjectURL: () => '', revokeObjectURL() {} }, setTimeout() {}, Uint8Array, innerWidth: 1000, scrollY: 0, scrollTo(x, y) { screen.scrollY = y; }, addEventListener: (type, f) => { listeners[type] = f; } };
   vm.runInNewContext(source.slice(source.lastIndexOf('<script>') + 8, source.lastIndexOf('</script>')), screen);
   const settle = async () => { const end = Date.now() + 60000; do await new Promise(yes => setTimeout(yes, 20)); while (!$('busy').hidden && Date.now() < end); assert.ok($('busy').hidden, 'The page does not finish.'); };
-  const file = f => Object.assign(new File([f.bytes], f.name), { webkitRelativePath: f.path ?? '' });
+  const file = f => Object.defineProperties(new File([f.bytes], f.name), { webkitRelativePath: { value: f.path ?? '' }, ...(f.size && { size: { value: f.size } }) });
   return { $, report: () => $('view').srcdoc, data: () => { $('data').onclick(); return saved; }, labels: () => $('names').querySelectorAll('input').map(i => i.value),
     choose: async files => { $('file').onchange({ target: { files: files.map(file) } }); await settle(); },
     list: async f => { await $('shipfile').onchange({ target: { files: [file(f)] } }); await settle(); },
@@ -81,6 +82,12 @@ const same = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
 const root = mkdtempSync(join(tmpdir(), 'securite-web-'));
 let folders = 0;
 
+// The bytes that a place counts in. In a packed block these are the messages inside it, which stand at the end of the synthetic ones.
+const messages = f => {
+  if (!f.name.startsWith('block.')) return Buffer.from(f.bytes);
+  const tar = gunzipSync(f.bytes), at = tar.indexOf('serial.' + f.name.split('.')[2] + '\0');
+  return tar.subarray(at + 512);
+};
 // Every report of the page against the tools. Places must lead to the lines and packets of the chosen files.
 async function compare(files, options, prepare) {
   const output = join(root, 'out' + ++folders), { parts } = await call({ step: 'start', files, options });
@@ -101,7 +108,7 @@ async function compare(files, options, prepare) {
     const check = (place, ref) => {
       if (!ref) return assert.equal(place, null);
       const sentence = lines[ref.line - 1].slice(lines[ref.line - 1].indexOf(': ') + 2), original = files.find(f => f.name === data.files[place.file - 1].name);
-      assert.ok(Buffer.from(original.bytes).toString('latin1', place.byte, place.byte + sentence.length + 120).includes(sentence));
+      assert.ok(messages(original).toString('latin1', place.byte, place.byte + sentence.length + 120).includes(sentence));
       places++;
     };
     for (const [i, s] of data.silences.entries()) { check(s.before, direct.silences[i].before); check(s.after, direct.silences[i].after); }
@@ -265,9 +272,35 @@ try {
     for (const x of found.silences) assert.ok(result.page.includes(`${named(x.before)} → ${named(x.after)}`));
     assert.ok(!result.page.includes('audio0'));
 
+    // The same event in packed blocks. The page unpacks them itself.
+    const blocks = [...syntheticBlocks({ ending: '.gz' })].map(([name, bytes]) => ({ name, bytes: new Uint8Array(bytes) }));
+    assert.match(await recorder(blocks), /^1 reports equal, [1-9]\d* places/);
+    result = await call({ step: 'report', index: 0 });
+    same(values(JSON.parse(result.data)), values(plain));
+    assert.match(result.page, /counts inside the file serial\.5000 of block\.1\.5000\.gz/);
+    assert.match(result.page, /All 80 files with messages that are in the list of digests agree with it/);
+    assert.equal(JSON.parse(result.data).files[0].sha256, createHash('sha256').update(blocks[0].bytes).digest('hex'));
+
     // Files that cannot be used say why.
     const fails = (files, expected, options) => assert.rejects(call({ step: 'start', files, options }), expected);
     await fails([{ name: 'a.vdr', bytes: text(['VDR']) }], /a\.vdr was not recognised.*only the FURUNO export/);
+    const empty = { name: 'a.txt', bytes: new Uint8Array() }, vee = { name: '1.VEE', bytes: text(['x']) };
+    await fails([empty, vee], /^Error: 1\.VEE was not recognised\. This looks like a download of a Danelec recorder.*Do not choose “Export raw data”.*as they are\.$/);
+    for (const path of ['202601010000/L_000012.log', '2026010100/20260101000000.dat', 'x/MainNMEA/a.vdr']) await fails([{ name: path.split('/').at(-1), path, bytes: text(['x']) }], /This looks like .*(JCY-1900|Highlander|Rutter)/);
+    await fails([{ name: 'raw.txt', bytes: text(['$HEHDT,1.0,T*00', '$HEHDT,1.1,T*00']) }], /raw\.txt was not recognised\. Its lines begin with the message.*No other time/);
+    await fails(blocks.filter(f => f.name !== 'Track.txt'), /Track\.txt is missing/);
+    await fails(blocks.map(f => ({ ...f, name: f.name.replace('Track', 'track'), path: 'usb/' + f.name.replace('Track', 'track') })), /The file with the times is usb\/track\.txt/);
+    // What can be read is said, and the file that stands in the way is named.
+    await fails([plant, vee], /^Error: 1\.VEE was not recognised.*Leave it out to read the files that were recognised, such as /);
+    await fails([event, empty, { name: 'notes.pdf', bytes: text(['x']) }], /^Error: a\.txt is empty\. Leave it out to read/);
+    await fails([event, { name: 'notes.pdf', bytes: text(['x']) }], /^Error: notes\.pdf was not recognised.*Leave it out to read/);
+    await fails([{ ...event, name: '260101,000000,DD,1.txt' }, { ...empty, name: '260101,000100,DD,1.txt' }], /^Error: 260101,000100,DD,1\.txt is empty/);
+    same([await call({ step: 'advice', names: ['a.pcap'] }), (await call({ step: 'advice', names: ['X/1.vee'] })).slice(0, 15)], [null, 'This looks like']);
+    // Blocks that gave no messages are all in the data.
+    await call({ step: 'start', files: blocks.map((f, i) => (i > 1 && i < 9 && f.name.startsWith('block.') ? { ...f, bytes: f.bytes.subarray(0, 99) } : f)) });
+    same(JSON.parse((await call({ step: 'report', index: 0 })).data).closed.length, blocks.slice(2, 9).filter(f => f.name.startsWith('block.')).length);
+    // A readable log keeps its report, whatever its name.
+    same((await call({ step: 'start', files: [{ ...event, name: 'L_000012.log' }] })).parts, ['L_000012.log']);
     await fails([...folder, folder[0]], /one recording only/);
     await fails([event, first], /not both/);
     await fails([{ name: 'other.pcap', bytes: new Uint8Array(plain0.bytes()) }, event], /Leave them out/);
@@ -446,6 +479,16 @@ try {
     w.turn(380);
     assert.equal($('view').style.height, '3004px');
     assert.equal(w.place(), 700);                                         // the reader stays at the same place
+    // Too many bytes. A recorder that cannot be read is named before anything is loaded.
+    const huge = name => ({ name, bytes: text(['x']), size: 600 * 1024 * 1024 });
+    await w.choose([huge('1.vee')]);
+    assert.match($('error').textContent, /^Choose up to 512 MB at once\. This looks like a download of a Danelec recorder/);
+    await w.choose([{ ...huge('20260101000000.dat'), path: '2026010100/20260101000000.dat' }]);
+    assert.match($('error').textContent, /Highlander/);
+    await w.choose([huge('a.pcap')]);
+    assert.equal($('error').textContent, 'Choose up to 512 MB at once.');
+    await w.choose([huge('block.1.5000'), huge('Track.txt')]);
+    assert.match($('error').textContent, /^Choose up to 512 MB at once\. Of a longer export choose the file Track\.txt and a part of the blocks\.$/);
     // The files beside the export of a recorder, also a capture without the usual ending.
     await w.choose([...folder, split[0]]);
     assert.match($('error').textContent, /is a log and was chosen together/);

@@ -46,7 +46,7 @@ node web/test.mjs
 | Examples | Assertions pass and the [worked results](../examples/README.md) appear |
 | Log import | Three logger formats, time zones, set-aside lines, division and refusals pass |
 | Capture import | PCAPNG and classic PCAP, byte orders, clock units, sections, interfaces, device headers, set-aside packets and refusals pass |
-| Recorder import | Names, places, date order, digests, missing blocks, set-aside lines and refusals pass on synthetic files |
+| Recorder import | Packed blocks, advice, names, places, date order, digests, missing blocks, set-aside lines and refusals pass on synthetic files |
 | Clock check | Offsets, midnight, drift, sudden changes, time zone and counter overflow pass on synthetic records |
 | Changes | Rudder, steering, engine, alarms, orders and answers, the minutes around a moment, waves and pauses pass on synthetic records |
 | Network commands | Requests, answers, divided and missing packets, new senders and values, silent devices, searches, link layers and refusals pass on synthetic captures |

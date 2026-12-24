@@ -2,6 +2,7 @@
 import { importCaptures } from '../tools/capture.mjs';
 import { importLogs, split } from '../tools/import.mjs';
 import { inspectNetwork } from '../tools/network.mjs';
+import { adviceFor, timeless } from '../tools/recorders.mjs';
 import { renderNetwork } from '../tools/network-page.mjs';
 import { NEEDED, importVdr } from '../tools/vdr.mjs';
 import { CHANGES, readMoment } from '../tools/events.mjs';
@@ -103,16 +104,21 @@ export function start(files, options = {}) {
   if (!files.length) throw Error('No recording was chosen.');
   const recorder = files.some(f => f.name === 'Track.txt');
   let left = options.left ?? 0;
+  const names = files.map(f => f.path ?? f.name);
   if (recorder) {
     const others = files.filter(f => !NEEDED.test(f.name)), kinds = look(others), found = others.filter((f, i) => kinds[i] === 'capture');
     left += others.length - found.length;
     files = [...files.filter(f => NEEDED.test(f.name)), ...apart(found)];
   } else files = apart(files);
-  const empty = files.filter(f => !f.bytes.length);
-  if (empty.length && !recorder) throw Error(`${empty[0].path ?? empty[0].name} is empty. Leave it out.`);
-  const known = files.map(f => ({ ...(recorder && NEEDED.test(f.name) ? { kind: 'recorder' } : { ...recognise(f), ...(f.label && { label: f.label }) }), name: f.path ?? f.name, file: f }));
-  const unknown = known.find(k => k.kind === 'unknown');
-  if (unknown) throw Error(`${unknown.name} was not recognised. It must be a network capture or a text log with a time in every line. Of voyage data recorders only the FURUNO export can be read, as a whole folder with the file Track.txt. Export others as text with the software of the manufacturer.`);
+  const known = files.map(f => ({ ...(recorder && NEEDED.test(f.name) ? { kind: 'recorder' } : f.bytes.length ? { ...recognise(f), ...(f.label && { label: f.label }) } : { kind: 'empty' }), name: f.path ?? f.name, file: f }));
+  const unknown = known.filter(k => k.kind === 'unknown'), hint = k => adviceFor([k.name], names), wrong = unknown.find(hint) ?? known.find(k => k.kind === 'empty') ?? unknown[0];
+  if (wrong) {
+    // Name the file, what to ask for, and what can be read without it.
+    const good = known.find(k => !['unknown', 'empty'].includes(k.kind));
+    throw Error([wrong.kind === 'empty' ? `${wrong.name} is empty.` : `${wrong.name} was not recognised.`, hint(wrong) ?? (wrong.kind === 'empty' ? '' : timeless(wrong.file.bytes)
+      ?? 'It must be a network capture or a text log with a time in every line. Of voyage data recorders only the FURUNO export can be read, as a whole folder with the file Track.txt. Export others as text with the software of the manufacturer.'),
+      good ? `Leave it out to read the files that were recognised, such as ${good.name}.` : wrong.kind === 'empty' && 'Leave it out.'].filter(Boolean).join(' '));
+  }
   const behind = known.find(k => k.between !== undefined);
   if (behind) throw between(behind.name, behind.between);
   const captures = known.filter(k => k.kind === 'capture').map(k => k.file), logs = known.filter(k => k.kind !== 'capture'), kinds = new Set(logs.map(k => k.kind));
@@ -121,9 +127,9 @@ export function start(files, options = {}) {
 
   const own = readLogs([...kinds][0], logs.map(k => k.file), { ...options, left }), { found, network, join } = readCaptures(captures, options, logs.length > 0);
   parts = [...own, ...found, ...network];
-  const names = parts.map(p => plain(p.name));
-  if (!captures.length) return { parts: names };
-  return { parts: names, join, ...(logs.length && network.length ? { open: parts.length - 1 } : {}) };
+  const titles = parts.map(p => plain(p.name));
+  if (!captures.length) return { parts: titles };
+  return { parts: titles, join, ...(logs.length && network.length ? { open: parts.length - 1 } : {}) };
 }
 // The tools read and write files, so give them folders in memory.
 const store = (path, f) => { writeFileSync(path, f.bytes, { flag: 'wx' }); return path; };
@@ -178,6 +184,7 @@ export async function report(index, moment = null) {
   for (const s of data.moment?.state ?? []) s.ref = place(s.ref);
   const originals = source.files ?? (packets ? source.sources : source.sources.flatMap(s => s.files));
   data.files = originals.map(({ name, sha256, bytes }) => ({ name, sha256, bytes }));
+  if (source.closed?.length) data.closed = source.closed;
   const others = new Map();
   for (const f of originals) for (const [h, n] of Object.entries(f.otherSentences ?? {})) others.set(h, (others.get(h) ?? 0) + n);
   data.others = [...others].sort((a, b) => b[1] - a[1]);
@@ -233,7 +240,8 @@ function beside(part, moment) {
   return near.length ? `${near.map(p => `“${p.name.replace(/\.log$/, '')}”`).join(' and ')} also ${near.length > 1 ? 'hold' : 'holds'} messages from the ${CHANGES.before / 60} min before or the ${CHANGES.after / 60} min after this time. They are not in this report.` : null;
 }
 
-export async function answer({ step, files, options, index, moment, keep, ship, clock }) {
+export async function answer({ step, names, files, options, index, moment, keep, ship, clock }) {
+  if (step === 'advice') return adviceFor(names);
   if (step === 'look') return look(files);
   if (step === 'sample') return options?.network ? { ...start([{ name: 'synthetic-network.pcap', bytes: syntheticNetwork('stranger') }, syntheticBridge('stranger')]), ship: SHIP } : start([syntheticAccident()]);
   if (step === 'start') return start(files, options);

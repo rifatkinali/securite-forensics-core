@@ -104,7 +104,14 @@ The boats are yachts and small craft. No capture from the bridge network of a me
 
 ## Voyage data recorders
 
-Every manufacturer exports its recorder (VDR) in its own layout, and most layouts are not published. [vdr.mjs](../tools/vdr.mjs) reads one of them, the FURUNO export with one file per stream. Its folder holds `Track.txt` and files such as `serial.1.000000001`. Other exports are refused. Export those as text with the software of the manufacturer.
+Every manufacturer exports its recorder (VDR) in its own layout, and most layouts are not published. [vdr.mjs](../tools/vdr.mjs) reads two layouts of FURUNO exports. Both have a folder with the file `Track.txt`.
+
+| Files beside `Track.txt` | Layout |
+|---|---|
+| `serial.1.000000001` | One file per stream, from older models |
+| `block.1.5000` or `block.1.5000.gz` | Packed blocks, from the VR-7000 series |
+
+Other exports are refused. See [what to ask for](#other-recorders).
 
 ~~~sh
 node tools/vdr.mjs ../case-03 ../vdr-export
@@ -112,11 +119,12 @@ node tools/vdr.mjs ../case-03 ../vdr-export
 
 It writes the same files as the other tools: logs within the core limits, an index back to file, line and byte, the lines set aside and a report.
 
-- **Only messages are read.** Sound and pictures stay closed. From the settings only the names of the inputs are used, not the name of the ship.
-- **Each input keeps its own label**, for example `Gyro_1.c9-42`. The end is the number of the input in the recording. An input without a certain name is called `Port`.
+- **Only messages are read.** Files with sound and pictures stay closed. In a packed block they are in the same file, so it is unpacked and they are passed over. The alarms of the recorder itself and the values of its contacts and analog inputs, which may include the rudder, are not read either. From the settings only the names of the inputs are used, not the name of the ship.
+- **Packed blocks.** A line number counts inside the file with the messages, such as `serial.5000` in `block.1.5000`. `import.json` gives its name as `member`. A block that is damaged or holds no messages is listed under `closed` with the time of its start, and the others are still read.
+- **Each input keeps its own label**, for example `Gyro_1.c9-42`. The end is the number of the input in the recording. For single files it is hexadecimal as in the lines, for packed blocks decimal as in the settings. An input without a certain name is called `Port`.
 - **The clock is that of the recorder.** `Track.txt` gives the start of every block of 15 s. It decides whether the day or the month comes first in a date. If most times do not fit their block, the import stops. A single line more than 30 s before or 75 s after the start of its block is set aside.
 - **Carriage returns.** One inside a line ends it, as for logger files. The tool gives their number.
-- **Changes after the export.** The export has a list of MD5 digests, and a check file over this list. The tool compares every file it reads and names those that differ. The recorder software reads files as Windows text, so the bytes after the first `1A` are not covered. MD5 shows accidental changes. Someone who changes a file on purpose can also write a new list.
+- **Changes after the export.** The export has a list of MD5 digests, and a check file over this list. The tool compares every file it reads and names those that differ. For single files the recorder software reads them as Windows text, so the bytes after the first `1A` are not covered. The digest of a packed block covers all its bytes. MD5 shows accidental changes. Someone who changes a file on purpose can also write a new list.
 
 ### How the recorder import was checked
 
@@ -124,4 +132,26 @@ It writes the same files as the other tools: logs within the core limits, an ind
 
 All 990 lines of the sample were read. A separate Python reading gave the same counts and times, and all 56 digests in its list agreed. [A synthetic test](../tools/test-vdr.mjs) writes the event of `examples/event.mjs` in this layout and gets the same log back. It also covers date order, changed files, missing blocks, damaged lines and refusals. A made-up recording of 12 hours was read in a few seconds.
 
-Before relying on a result, compare a few values with the software of the manufacturer. The VR-7000 series can number its inputs differently. The names could then be wrong or missing, while the numbers stay those of the recording.
+**No sample of the packed blocks was available either.** This layout rests on the format notes and the open program of vdr-review alone. That project says that it compared two such exports with the player of the manufacturer. The synthetic test packs the same event into blocks and gets the same log back. It also covers damaged, empty, foreign and missing blocks. The page has its own program to unpack them, because browsers offer none that fits. In a separate run it gave the same bytes as Node.js on 2,008 random files. Of 2,008 damaged, cut or extended files it refused the same ones.
+
+Before relying on a result, compare a few values with the software of the manufacturer. In packed blocks an input carries the number that it has in the settings. If a model numbers its inputs differently, the names could be wrong or missing, while the numbers stay those of the recording.
+
+### Other recorders
+
+Many recorders come with a program that converts a recording to open formats. The IMO asks that such a program be [on the storage device or in the recorder](https://wwwcdn.imo.org/localresources/en/KnowledgeCentre/IndexofIMOResolutions/MSCResolutions/MSC.333(90).pdf) (MSC.333(90), section 9.2.5). The imports for logger files and recorders and the page recognise the recorders below by the names of their files and say what to ask for. A name shows a layout. It does not prove the maker.
+
+| Recorder | Recognised by | What to ask for |
+|---|---|---|
+| Danelec DM100 to DM500 | `.vee` | In VDR Explorer, *Tools* and *Export Data*, with the serial data as text. **Not *Export raw data*. It leaves out the times** |
+| JRC JCY-1900 | `202601010000/L_000012.log` | The conversion with the JRC software. The file with `DD` in its name holds the messages |
+| JRC JCY-1800 and JCY-1850 | `202601010000/L0000012.log` | The conversion with the JRC software |
+| Several makers | `260101,000000,DD,1234567.txt` | Files with `DD` hold the messages, but every maker writes the lines differently |
+| Consilium F2 | `260101,000000,1234567.zip` | The file with `DD` in each ZIP |
+| AMI X-VDR | `X-VDR.xml`, `Archive/20260101/0000` | The text file in each ZIP below `Archive` |
+| Netwave NW6000 | Not recognised | In the player, the page *options* and *Export Converted Dataset* |
+| Rutter 100G2 | `NMEADir.vdr`, `MainNMEA` | No text export is known. Ask the maker |
+| Highlander HLD-B | `2026010100/20260101000000.dat` | Ask the maker for a text with the full time in every line |
+
+**No real sample of any of these texts was available.** They may be refused as well. Keep the original recording in any case. The number at the end of some file names can be the IMO number of the ship. Do not publish it.
+
+The names come from manuals of [Danelec](https://cdn.prod.website-files.com/660d3cdafac9c4d8c27957a8/68f9f79035bee44de8b4d3c2_User%20Manual%20-%20VDR%20Explorer.pdf), [JRC](https://www.manualslib.com/manual/3515132/Jrc-Jcy-1900.html?page=101), [Consilium](https://www.manualslib.com/manual/2953894/Consilium-Vdr-F2.html?page=44), [AMI](https://www.amimarine.com/wp-content/uploads/2020/12/08012-VDR-Replay-User-Manual-Iss01-Rev06.pdf), [Netwave](https://www.marinsat.com/marinsat/dosyalar/dosya/nw6000.pdf) and Rutter, and from the notes of vdr-review for the raw JRC files and Highlander.

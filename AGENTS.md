@@ -25,8 +25,9 @@ Look at the file names and the first lines, not at the whole file.
 | Text, `2024-02-11T00:00:00.100Z GYRO1: $HEHDT,...` with a label in every line | None, go to the report |
 | Text with `2024-02-11T00:00:00.100Z $...`, `02/11/2024,00:00:00.100,$...` or `NAV 2024/02/11 00:00:00.100 GYRO $...` | `node tools/import.mjs OUT --zone=+00:00 GPS1=PATH GYRO1=PATH` |
 | Network capture, PCAP or PCAPNG | `node tools/capture.mjs OUT --text FILE...` |
-| Folder with `Track.txt` and `serial.1.000000001` | `node tools/vdr.mjs OUT FOLDER` |
-| Anything else | Say that it is not supported. Do not guess a format. Ask for a text export from the software of the manufacturer |
+| Folder with `Track.txt` and `serial.1.000000001` or `block.1.5000` | `node tools/vdr.mjs OUT FOLDER` |
+| Another voyage data recorder | Say that it is not supported, and what to ask for by [this table](docs/IMPORT.md#other-recorders). For Danelec, not *Export raw data*, because it leaves out the times |
+| Anything else | Say that it is not supported. Do not guess a format. Ask for a text export from the software of the manufacturer, with the time in every line |
 
 - `--zone` is the offset of the logger clock from UTC. Leave it out if the lines end in `Z`. Otherwise ask the person. If they do not know, use `+00:00`, say so, and look at the clock section of the report. It shows a wrong zone.
 - Give each device its own label. Files of the same device are given as one folder.
@@ -72,7 +73,7 @@ Give the person the HTML file. Use the JSON for your own work. [docs/REPORT.md](
 ### Look closer
 
 - To see when something began, search the log around the time from `bins`. Do not stop at the largest value.
-- A line number in the report belongs to the prepared log. Line N of `X.log` is row N + 1 of `X.index.tsv`, because the first row is a heading. It gives the number of the source file in `import.json`, the line and the byte there. Give the person the original place.
+- A line number in the report belongs to the prepared log. Line N of `X.log` is row N + 1 of `X.index.tsv`, because the first row is a heading. It gives the number of the source file in `import.json`, the line and the byte there. Give the person the original place. For packed blocks of a recorder the line and the byte count inside the file that `import.json` names as `member`.
 - The tools read positions, headings, rudder, steering, engine, thrusters, alarms and Modbus TCP commands. You may read other messages, such as AIS, depth or tracked targets, in the original files with your own program. Say then that this is your reading and not a result of the tools.
 
 ### Rules for the answer

@@ -12,6 +12,15 @@ const LENGTHS = [1440, 720, 480, 360, 240, 180, 120, 60, 30, 10, 5, 1];         
 export const COMPARED = ['GGA', 'RMC', 'HDT', 'THS'];                                      // the types that the core compares
 export const EVENT_TYPES = ['RSA', 'ROR', 'HTD', 'ETL', 'RPM', 'PRC', 'TRC', 'TRD', 'ALR', 'ALF'];   // read by events.mjs
 export const DEFAULT_TYPES = [...COMPARED, ...EVENT_TYPES];
+// The files below a folder, for a message only. Folders that cannot be opened are passed over, and a large disk is not read to its end.
+export function below(folder, limit = 20000) {
+  const found = [], open = [folder];
+  while (open.length && found.length < limit) {
+    const own = open.shift();
+    try { for (const e of readdirSync(own, { withFileTypes: true })) (e.isDirectory() ? open : found).push(join(own, e.name)); } catch { /* closed */ }
+  }
+  return found;
+}
 export const add = (map, key, n = 1) => map.set(key, (map.get(key) ?? 0) + n);
 
 // Only these sentences count towards the limit of the core for comparisons.
