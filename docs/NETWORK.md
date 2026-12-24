@@ -36,7 +36,7 @@ The first bold sentence is one of these:
 | Commands were seen that had not been given earlier | A new sender, a new place in a device, a new value, a first acceptance after a refusal or a much higher rate before the event |
 | No unusual command was seen, but other unusual things happened | A computer spoke to a control device for the first time, many new addresses appeared, one computer tried many devices or ports, or two network cards claimed one address |
 | Only commands were seen that had also been given earlier | The usual computers gave the same commands as before |
-| The usual computers gave commands to the usual places | The same, but some values always change or some content was not compared. The page says which |
+| The usual computers gave commands to the usual places | The same, but some values always change, some values came in a new combination, or some content was not compared. The page says which |
 | No command was seen | The capture holds control messages, but no command in this time |
 | The recording begins too late | Less than 10 minutes were recorded before the event, so usual and unusual cannot be told apart |
 | No control messages that this tool can read | The capture holds another protocol, or it was made at the wrong place |
@@ -45,7 +45,7 @@ A command is a message that writes, restarts or silences a device, and every mes
 
 Commands after the event are listed in the same way. What is new among them is also named at the top, because a time that a person enters is often a little early.
 
-**Read the sentence about what could not be read.** Packets inside a tunnel, damaged packets, lost pieces and messages on another port can hide a command. The report counts them beside the first sentence and says whether some lie in the time around the event. Without this sentence nothing of that kind was found.
+**Read the sentence about what could not be read.** Packets inside a tunnel, damaged packets, lost pieces, answers without their question and messages on another port can hide a command. The report counts them beside the first sentence and says whether some lie in the time around the event. Without this sentence nothing of that kind was found. A packet that was lost on a quiet connection has no exact time. The report then says that it may lie in the time around the event. Connections of other control protocols are named in a sentence of their own.
 
 **What a register does is not in the capture.** The yard or the maker has the list. Without it the report can only say that register 1 went from 1 to 0.
 
@@ -86,16 +86,19 @@ For a change of rudder, shaft, propeller or thruster the report looks back 30 s,
 | Text | Meaning |
 |---|---|
 | no command on the network, no order recorded | The capture, or a log with orders, covers all of the 30 s, and there was none |
-| at about the same time, which came first is not known | The two are closer than the interval of the messages in the log or the doubt of the clocks. A change begins somewhere between the last message with the old value and the first with a new one, and one message may be missing |
+| at about the same time, which came first is not known | The two are closer than the interval of the messages in the log or the doubt of the clocks. A change begins somewhere between the last message with the old value and the first with a new one, and one message may be missing. A value that moves only slowly began to move before its change can be seen, and the report allows for that |
 | no change of a switch, but commands to places that always change | Only settings such as a speed were sent |
 | only commands that repeat a value | The same command is sent again and again. A repeat after a longer time counts as a command, unless the device still had the value |
 | the capture or the log does not cover all of this time | It cannot be told |
 | some packets of this time could not be read | The same |
+| the capture missed packets, perhaps in this time | The same. A connection has a gap, and the missing packet lies somewhere in it |
 | orders are not in the log | No log holds messages with orders |
+
+Some systems send an order only when it changes. It then counts from the message with the new value, also when it is the only one in the log.
 
 A command that was refused does not count, but it is mentioned. A command that surely came after the change had begun is named as later. Of the commands only changes of switches are listed in the table. A value that always changes, such as a speed setting, is left out unless it leaves its range, and so is a switch with more than ten changes.
 
-The report also says which part of the time no log covers, and when the messages of a rudder, shaft or thruster end before the log does. **A change in such a part is not shown.** A slow change that lies across the border of two parts can be missed when each half is too small to count.
+The report also says which part of the time no log covers, and when the messages of a rudder, shaft or thruster end before the log does. **A change in such a part is not shown.** A value that differs between the end of one part or log and the beginning of the next is shown as a change, if both clocks are known or both are parts of one recording. A slow change that lies across the border of two parts can be missed when each half is too small to count.
 
 **One thing after the other is not cause and effect.** An engine can stop by itself in the same second.
 
@@ -114,12 +117,14 @@ The question “malfunction or attack?” and the checks for recent maintenance,
 - **New value.** Every register and every output is compared by itself, also inside a message that writes many. An output is always a switch. A register that had up to three values before is treated as a switch too, and any other value is new. A value that always changes, such as a temperature, is only noted when it leaves its earlier range by the full width of that range. A setting that changes seldom can therefore be marked although it is usual.
 - **Accepted for the first time.** The device refused this command before and accepts it now.
 - **Messages of a maker.** The content of a code that the standard does not define is not known. Two messages are of one kind when the code and the first byte after it agree. For code 90 this byte is a session number, so the next one is taken. A new kind is marked, unless the first byte always changes. A new content of a known kind is not marked. The page then says that the content was not compared, and shows the bytes.
+- **CANopen messages** (code 43, kind 13) can read or write. The byte that is thought to tell them apart is compared, not the content.
 - **Records of a file** (code 21) are compared by file, record and value.
 - **Higher rate.** At least ten commands, and five times as many per minute as before.
 - **Silent device.** No message for 10 s, or for five of the interval that 90% of its messages keep. Devices that stop within 5 s of each other are listed together, because a loss of power or of the network can look like that. A pause of the whole capture is listed once and not blamed on the devices.
 - **New addresses.** Fifty within a minute, after the first minute of the capture.
 - **Search.** Ten different ports or devices tried within a minute.
-- **Connections.** When packets are missing, the reading goes on at the next complete message, and the gap is counted. A packet that is far behind the others, or comes after five quiet minutes, begins a new connection on the same ports.
+- **Combinations.** If every value of a block was sent before, but not together, nothing is marked. The page says so.
+- **Connections.** When packets are missing, the reading waits up to 3 s for them and then goes on at the next complete message, and the gap is counted. A packet that is far behind the others, or comes after five quiet minutes, begins a new connection on the same ports.
 
 ## What it cannot tell
 
@@ -127,7 +132,7 @@ The question “malfunction or attack?” and the checks for recent maintenance,
 - **A technician looks like an intruder.** Service work, remote support and a replaced device all bring new addresses and new commands. The work records in the list of the ship help here, as far as they are complete.
 - **It sees one place.** A command from a local panel, a wire, a USB stick or a program inside the device does not pass the network. In a network with switches a computer sees only part of the traffic unless the switch copies it.
 - **Only Modbus TCP on its usual port 502 is read.** Some gateways use another port. Messages there that look like Modbus are counted and named, but not read. Connections of S7, EtherNet/IP, OPC UA, PROFINET and some others are counted by their port and not opened. Messages on a serial cable are not in a network capture.
-- **An address is not a person.** It can be copied. The report compares the time and the place, not the identity.
+- **An address is not a person.** It can be copied. If the ship uses the same addresses in two virtual networks (VLANs), the report reads them as one and says so. The report compares the time and the place, not the identity.
 - **Most ships may have no such capture.** A voyage data recorder does not hold this traffic. Someone must have recorded the network before the event.
 
 ## How it was checked
@@ -145,7 +150,7 @@ The question “malfunction or attack?” and the checks for recent maintenance,
 
 **False marks.** The changed rules were fixed before Zero-SWARM was read. At 24 moments spread over its long normal recording, nothing was marked. The counting of searches and doubled addresses in the first sentence was added later, and the repeat gave the same result. At 30 moments in two normal recordings of Cyber4OT nothing was marked either, but these had been seen before. Both are small installations with one controller in charge. A ship has more devices and more people at work, so more marks must be expected there.
 
-**A review found wrong sentences.** On 24 December 2026 the program was reviewed with synthetic captures that were built to mislead it. Several sentences were wrong. A stop inside a message that writes many registers was not marked. The report said that there was no command although one was sent less than a second before the change, and it called a command “before” that came after the change had begun. It said that no command was seen without a word about packets that it could not open. Two logs or two parts of one log were not read together. The rules were changed after this review, and the synthetic tests now hold each of these cases. **The counts and marks on the published sets on this page belong to the earlier rules.**
+**A review found wrong sentences.** On 24 December 2026 the program was reviewed with synthetic captures that were built to mislead it. Several sentences were wrong. A stop inside a message that writes many registers was not marked. The report said that there was no command although one was sent less than a second before the change, and it called a command “before” that came after the change had begun. It said that no command was seen without a word about packets that it could not open. Two logs or two parts of one log were not read together. The rules were changed after this review. A second reading of the changed program found more, such as “no order recorded” for a lever that sends only when it moves, and an answer to a command whose question was missing. The synthetic tests now hold these cases. **The counts and marks on the published sets on this page belong to the earlier rules.**
 
 REPEAT-COUNTS-HERE
 

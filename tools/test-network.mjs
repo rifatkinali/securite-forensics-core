@@ -151,6 +151,19 @@ try {
   d = quiet(() => { n.modbus(BEGIN + 1790, k, 1, hex('16 0007 00f0 0005'), hex('16 0007 00f0 0005')); n.write(BEGIN + 1795, k, 7, 3); });
   assert.deepEqual(d.commands.findLast(x => x.code === 6).runs.map(x => [x.was, x.value]).at(-1), [[100 & 0xf0 | 5 & 0x0f], [3]]);
 
+  // Every value was sent before, but never together. The page does not call the message an earlier one.
+  const pair = last => cycle((t, s) => { const p = Buffer.concat([hex('0f 0000 0002 01'), Buffer.from([last && s === 1690 ? 1 : s % 20 ? 3 : 0])]); n.modbus(t, k, 1, p, p.subarray(0, 5)); });
+  assert.match(pair(false).page, /only commands were seen that had also been given earlier/);
+  d = pair(true);
+  assert.deepEqual([d.reading, before(d)[0].mixed], ['usual', true]);
+  assert.match(d.page, /Not every message was the same as an earlier one\. Some messages set several values together that had been sent before, but not in this combination\./);
+  assert.doesNotMatch(d.page, /only commands were seen that had also been given earlier/);
+  // A CANopen message that only asks and one that writes are two kinds.
+  const can = write => cycle((t, s) => n.modbus(t, k, 1, hex(write && s === 1690 ? '2b 0d 01 00 00 7f 6040 00 0000 02 0006' : '2b 0d 00 00 00 7f 6041 00 0000 02'), hex('2b 0d 00')));
+  assert.deepEqual([can(false).reading, can(true).commands.filter(x => x.signs.length).map(x => [x.code, x.part, x.signs])], ['usual', [[43, 1, ['kind']]]]);
+  assert.match(can(false).page, /read or write through CANopen, option 00/);
+  assert.equal(quiet(() => n.modbus(BEGIN + 1795, k, 1, hex('2b 0e 01 00'), hex('2b 0e 01'))).commands.some(x => x.code === 43), false);
+
   // Messages of a maker. The function and the first bytes are compared, the session number is not, and the page says what was not compared.
   const maker = (stop, session = 0) => cycle((t, s) => { const x = Buffer.from([90, session + (s > 900 ? 1 : 0), 4]); n.modbus(t, k, 1, x, hex('5a 00 fe')); if (s === 1690 && stop) n.modbus(t + 0.1, k, 1, hex(stop), hex('5a 01 fe')); });
   assert.deepEqual([maker(null).reading, maker('5a 01 41 ff 00').reading], ['usual', 'new']);
@@ -193,6 +206,10 @@ try {
   d = read(n.bytes());
   assert.deepEqual([d.commands[0].times, d.commands[0].runs.length <= 50, d.commands[0].low, d.commands[0].high], [130000, true, 0, 59999]);
 
+  // Many settings are compared in a time that grows with their number and not with its square.
+  n = network(); k = n.connect(BEGIN, A, B); for (let i = 0; i < 90000; i++) n.write(BEGIN + 1 + i / 50, k, 7, i * 7 % 60000, false);
+  { const b = n.bytes(), since = Date.now(); assert.equal(read(b, BEGIN + 1700).reading, 'usual'); assert.ok(Date.now() - since < 6000); }
+
   // `change` gets one Ethernet packet and returns the new one, or several.
   const relay = (b, link, change) => {
     const head = Buffer.from(b.subarray(0, 24)), parts = [head]; head.writeUInt32LE(link, 20);
@@ -215,6 +232,33 @@ try {
   for (const tag of ['892f 0000 0001', '9100 0005', '88a8 0005 8100 0006']) assert.deepEqual(closed(x => Buffer.concat([x.subarray(0, 12), hex(tag), x.subarray(12)])).commands.map(x => x.client), [C], tag);
   { const b = dark(() => {}); d = read(relay(b, 1, x => x)); const e = Buffer.from(b); e.writeUInt32LE(0x70000001, 20); assert.deepEqual([read(e).messages, read(e).unopened], [d.messages, []]); }      // the upper bits of the link type are flags
   { const b = dark(() => {}); let i = 24; for (let c = 0; c < 1000; c++) i += 16 + b.readUInt32LE(i + 8); const e = Buffer.from(b); e.writeUInt32LE(5000000, i + 8); d = read(e); assert.ok(d.files[0].unread > 100000); assert.match(first2(d), /the last [\d,]+ B of \d+\.pcap, which is damaged or incomplete/); }
+
+  // An answer to a command without its question, half a message, and connections of other protocols are named too.
+  d = read(dark(() => n.add(BEGIN + 1690, B, C, 502, 9, 0x18, 1, put)), BEGIN + 1700);
+  assert.deepEqual([d.reading, d.notes.alone, read(dark(() => n.add(BEGIN + 1690, B, C, 502, 9, 0x18, 1, frame(1, hex('03 02 0001'))))).notes.alone], ['none', 1, 0]);
+  assert.match(first2(d), /could be read: one answer to a command for which no question was found\. A command can be hidden there\. Some of it lies in the time around the event/);
+  for (const more of [() => {}, () => n.add(BEGIN + 1695, C, B, 9, 502, 2, 77777)]) {
+    d = read(dark(() => { n.add(BEGIN + 1690, C, B, 9, 502, 0x18, 1, put.subarray(0, 7)); more(); }), BEGIN + 1700);
+    assert.deepEqual([d.reading, d.notes.half], ['none', 1]);
+    assert.match(first2(d), /could be read: one message of which the capture holds only the beginning/);
+  }
+  d = read(dark(() => { const z = n.connect(BEGIN + 1650, C, B, 102); n.send(BEGIN + 1651, z, Buffer.from('x')); }), BEGIN + 1700);
+  assert.match(first2(d), /No command was seen in.*connections of other control protocols, which this tool does not read: S7\. A command there does not appear on this page/s);
+  assert.doesNotMatch(plainDay.page, /other control protocols/);
+  // A packet that was lost in a quiet connection lies somewhere between its neighbours.
+  d = read(dark(() => { n.add(BEGIN + 1500, C, B, 9, 502, 0x18, 1, put); n.add(BEGIN + 1690, C, B, 9, 502, 0x18, 25, put); }), BEGIN + 1700);
+  assert.deepEqual([d.notes.lost, d.looked(BEGIN + 1590, BEGIN + 1600).gap, d.looked(BEGIN + 1400, BEGIN + 1490).gap, d.looked(BEGIN + 1692, BEGIN + 1695).gap], [1, 'lost', null, null]);
+  d = read(dark(() => { n.add(BEGIN + 500, C, B, 9, 502, 0x18, 1, put); n.add(BEGIN + 1100.5, C, B, 9, 502, 0x18, 25, put); }), BEGIN + 1700);
+  assert.match(first2(d), /Some of it may lie in the time around the event/);
+  // One of two connections waits for a lost packet and then stays quiet. Its commands keep their place in time.
+  d = quiet(() => { const [y, z] = [n.connect(BEGIN + 2, A, B), n.connect(BEGIN + 3, A, B)]; n.write(BEGIN + 20, z, 9, 1); z.out += 12; n.write(BEGIN + 1595, z, 9, 0); n.write(BEGIN + 1597, y, 9, 0); n.write(BEGIN + 1660, y, 9, 1); });
+  c = d.commands.find(x => x.address === 9);
+  assert.deepEqual([c.start - BEGIN, c.stop - BEGIN, c.marks.map(x => x.t - BEGIN)], [1595, 1660, [1595, 1597]]);
+  // The same addresses in two virtual networks.
+  { let i = 0; const tagged = (b, other) => relay(b, 1, x => Buffer.concat([x.subarray(0, 12), hex(other && i++ % 2 ? '8100 0014' : '8100 000a'), x.subarray(12)])); d = read(tagged(dark(() => {}), true)); assert.match(d.page, /10\.0\.0\.1 and 10\.0\.0\.2 passed through more than one virtual network \(VLAN 10, 20\)\. They were read as one/); assert.deepEqual(read(tagged(dark(() => {}), false)).shared, []); }
+  // IPv6 with headers before the data.
+  const long6 = x => { const a = i => Buffer.concat([hex('fd00 0000 0000 0000 0000 0000'), x.subarray(i, i + 4)]), rest = Buffer.concat([hex('3c00 0104 0000 0000 0600 0104 0000 0000'), x.subarray(34)]); return Buffer.concat([hex('6000 0000'), Buffer.from([rest.length >> 8, rest.length & 255, 0, 64]), a(26), a(30), rest]); };
+  assert.deepEqual(closed(x => Buffer.concat([x.subarray(0, 12), hex('86dd'), long6(x)])).commands.map(x => x.client), ['fd00:0:0:0:0:0:a00:9']);
 
   // The same ports are used again, and the beginning of the new connection is not in the capture. Nothing is dropped, and the page names the gap.
   for (const seq of [900000, 0x70000000, 500]) {

@@ -80,22 +80,26 @@ export function combineAll(d, logs) {
   };
   for (const s of sources) s.covers = covers(s.own);
 
-  // The changes of all parts. Between two parts of one recording the last and the first message are compared.
+  // The changes of all parts. Between two parts of one recording, or two logs with known clocks, the last and the first message are compared.
+  parts.sort((a, b) => a.begin + a.shift - b.begin - b.shift);
   const single = sources.length === 1 && parts.every(p => p.nav.files.length === sources[0].files.length), usual = q => Math.min(TIMELINE.pause, q.count > 1 ? (seconds(q.last.ns) - seconds(q.first.ns)) / (q.count - 1) : TIMELINE.pause);
   const place = (p, r) => [single ? p.nav.files.length > 1 && `file ${r.file}` : p.nav.files[r.file - 1].name, r.packet ? `packet ${r.packet}` : `line ${r.line}`].filter(Boolean).join(' '), nameOf = q => [q.what, q.part, q.unit, q.header, q.origin].join('\n');
+  const ruleOf = (p, q) => p.nav.changes.rules[q.what === 'rudder' || q.what === 'rudder-order' ? q.what : q.unit === ' rpm' ? 'rpm' : 'percent'];
   const measured = (q, c) => c.from && ('low' in q || c.what === 'heading' || c.what === 'course');
   for (const p of parts) {
     p.words = describe(p.nav, { number: (x, n = 0) => x.toLocaleString('en-GB', { minimumFractionDigits: n, maximumFractionDigits: n }), duration: s => `${Math.round(s)} s`, clock: () => '', oneDay: true, ref: r => place(p, r), name: id => p.nav.series.find(s => s.id === id).header });
-    const before = parts.filter(x => x.source === p.source && x.stop <= p.begin), list = [];
+    const before = parts.filter(x => x.changes && (x.source === p.source || x.known && p.known) && x.stop + x.shift <= p.begin + p.shift), list = [];
     const last = q => { for (const x of [...before].reverse()) { const old = x.nav.changes.quantities.find(y => nameOf(y) === nameOf(q)); if (old) return { x, old }; } return null; };
     const at = (part, r) => seconds(r.ns) + part.shift, make = (q, c, old, now = p) => {
       const begin = at(old, measured(q, c) ? c.from : c.to), end = at(now, c.to), width = Math.min(end - begin, c.gap ?? Infinity, c.gap ? Infinity : TIMELINE.step * usual(q));
-      return { p, q, c, old, now, begin, end, until: begin + width, given: begin + Math.min(end - begin, usual(q)), late: begin + Math.min(end - begin, c.gap ?? TIMELINE.order * usual(q)) };
+      // A value that moves less than the tolerance between two messages began to move earlier than the change shows.
+      const rule = ruleOf(p, q), lead = rule && 'low' in q && c.from && end > begin ? Math.max(rule.same, (rule.sameShare ?? 0) * Math.max(Math.abs(q.low), Math.abs(q.high))) * (end - begin) / Math.abs(c.to.v - c.from.v) : 0;
+      return { p, q, c, old, now, begin, end, early: begin - (lead > usual(q) ? lead : 0), until: begin + width, ...(c.gap ? { given: end, late: end } : { given: begin + Math.min(end - begin, usual(q)), late: begin + Math.min(end - begin, TIMELINE.order * usual(q)) }) };
     };
     // An alarm that was active in the part before is not a new one.
     const own = p.nav.changes.list.filter(c => c.from || !last(p.quantities.get(c.id)));
     for (const q of p.nav.changes.quantities) {
-      const b = last(q), top = 'low' in q ? Math.max(Math.abs(q.low), Math.abs(q.high), ...(b ? [Math.abs(b.old.low), Math.abs(b.old.high)] : [])) : 0, rule = p.nav.changes.rules[q.what === 'rudder' || q.what === 'rudder-order' ? q.what : q.unit === ' rpm' ? 'rpm' : 'percent'];
+      const b = last(q), top = 'low' in q ? Math.max(Math.abs(q.low), Math.abs(q.high), ...(b ? [Math.abs(b.old.low), Math.abs(b.old.high)] : [])) : 0, rule = ruleOf(p, q);
       if (!b || !rule || ['heading', 'course', 'speed'].includes(q.what)) continue;
       const step = at(p, q.first) - at(b.x, b.old.last), gap = step > TIMELINE.pause ? step : null, jump = 'low' in q ? q.first.v - b.old.last.v : 0;
       if (!('low' in q)) { if (q.first.v !== b.old.last.v) list.push(make(q, { id: q.id, what: q.what, from: b.old.last, to: q.first, gap }, b.x)); continue; }
@@ -108,6 +112,8 @@ export function combineAll(d, logs) {
       if (two) own.splice(own.indexOf(two), 1);
       list.push(whole);
     }
+    // An order may be sent only when it changes. The first one of a log is then the only message.
+    for (const q of p.nav.changes.quantities) if (Object.values(ORDERS).flat().includes(q.what) && !last(q) && seconds(q.first.ns) - p.begin > TIMELINE.pause && !own.some(c => c.id === q.id && !c.from)) list.push(make(q, { id: q.id, what: q.what, from: null, to: q.first, gap: null }, p));
     p.changes = [...list, ...own.map(c => make(p.quantities.get(c.id), c, p))];
   }
 
@@ -124,11 +130,12 @@ export function combineAll(d, logs) {
       if (related.every(([, r]) => r) && s.covers.some(([a, b]) => a + move <= x.begin - TIMELINE.answer - reach && b + move >= x.begin)) covered = true;
       for (const [p, r] of related) if (r) for (const o of p.changes) {
         if (!kinds.includes(o.c.what) || !o.c.from && o.begin - p.begin - p.shift <= TIMELINE.pause) continue;     // an order that is already there when the log begins was given at an unknown time
-        if (o.given + r.move < x.begin - TIMELINE.answer - r.doubt || o.given + r.move > x.until + r.doubt) continue;
-        (o.late + r.move + r.doubt <= x.begin ? sure : close).push({ seconds: x.begin - o.given - r.move, what: p.words.thing(o.q), text: p.words.change({ ...o.c, answer: undefined }).text });
+        // An order that is only sent when it changes has a gap before it. It counts from the message with the new value, and that may have moved there in a few steps.
+        if (o.given + r.move < x.begin - TIMELINE.answer - r.doubt || o.given - (o.c.gap ? TIMELINE.pause : 0) + r.move > x.until + r.doubt) continue;
+        (o.late + r.move + r.doubt <= x.early ? sure : close).push({ seconds: x.begin - o.given - r.move, rank: kinds.indexOf(o.c.what), what: p.words.thing(o.q), text: p.words.change({ ...o.c, answer: undefined }).text });
       }
     }
-    const nearest = list => list.sort((a, b) => b.seconds - a.seconds).at(-1);
+    const nearest = list => { const { rank, ...o } = list.sort((a, b) => b.seconds - a.seconds || b.rank - a.rank).at(-1); return o; };
     if (sure.length) return { found: true, ...nearest(sure), ...(close.length && { near: nearest(close) }) };
     return close.length ? { found: null, why: 'order', ...nearest(close) } : lost ? { found: null, why: 'clock' } : covered ? { found: false } : { found: null, why: 'log' };
   };
@@ -137,12 +144,12 @@ export function combineAll(d, logs) {
     if (!x.p.known) return { found: null, why: 'clock' };
     const { doubt } = x.p.clock, seen = d.looked(x.begin - TIMELINE.answer - doubt, x.until + doubt), given = seen.commands.filter(s => s.state !== 'refused'), refused = seen.commands.length - given.length, part = seen.gap && { partly: seen.gap };
     const name = s => ({ seconds: x.begin - s.t, switch: s });
-    const own = given.filter(s => s.kind === 'switch'), sure = own.filter(s => s.t + doubt <= x.begin).at(-1), close = own.filter(s => s.t + doubt > x.begin).at(-1), settings = given.filter(s => s.kind === 'setting'), others = own.length + settings.length - 1 - Boolean(sure && close);
+    const own = given.filter(s => s.kind === 'switch'), sure = own.filter(s => s.t + doubt <= x.early).at(-1), close = own.filter(s => s.t + doubt > x.early).at(-1), settings = given.filter(s => s.kind === 'setting'), others = own.length + settings.length - 1 - Boolean(sure && close);
     const more = { ...(others > 0 && { others }), ...part };
     if (sure) return { found: true, ...name(sure), ...(close && { near: name(close) }), ...more };
     if (close) return { found: null, why: 'order', ...name(close), ...more };
     const last = settings.at(-1);
-    if (last) return { ...(last.t + doubt <= x.begin ? { found: true } : { found: null, why: 'order' }), routine: settings.length, ...name(last), ...part };
+    if (last) return { ...(last.t + doubt <= x.early ? { found: true } : { found: null, why: 'order' }), routine: settings.length, ...name(last), ...part };
     const after = d.looked(x.until + doubt, x.begin + TIMELINE.answer).commands.find(s => s.kind === 'switch' && s.state !== 'refused'), rest = { ...(given.length && { repeats: given.length, last: name(given.at(-1)) }), ...(refused && { refused }), ...(after && { later: name(after) }) };
     return seen.gap ? { found: null, why: seen.gap, ...rest } : { found: false, ...rest };
   };

@@ -177,6 +177,14 @@ try {
   assert.deepEqual([r.command.found, r.command.why], [null, 'unread']);
   assert.match(renderNetwork(x), /Some packets of this time could not be read, so one may be missing/);
 
+  // A packet was lost on a quiet connection, and nobody knows when.
+  ({ r, x } = await before(plain, () => { const z = n.connect(BEGIN + 5, C, B); n.read(BEGIN + 1500, z, 0, [1]); z.out += 12; n.read(BEGIN + 1680, z, 0, [1]); }));
+  assert.deepEqual([r.command.found, r.command.why, signs(x)], [null, 'lost', []]);
+  assert.match(renderNetwork(x), /no command on the network\. The capture missed packets, perhaps in this time; orders/);
+  // The shaft slows down by half a turn each second from 1600 s on. The first clear change is seen later, and a command at 1602 s did not surely come before it.
+  const slide = await log(Array.from({ length: 1800 }, (_, i) => [BEGIN + i, `ERRPM,S,1,${(i < 1600 ? 92 : 92 - 0.5 * (i - 1600)).toFixed(1)},100.0,A`]));
+  for (const [i, expected] of [[1602, [null, 'order']], [1595, [true, undefined]]]) { ({ r } = await before(slide, stop(i))); assert.deepEqual([r.command.found, r.command.why], expected, i); }
+
   // A log that begins less than 30 s before the change does not show that there was no order. An order that is already there when it begins has an unknown time.
   const from = (rows, a, b) => rows.filter(y => y[0] >= BEGIN + a && y[0] < BEGIN + b), lines = [...Array.from({ length: 1800 }, (_, i) => [BEGIN + i, `ERRPM,S,1,${i < 1600 ? '90.0' : Math.max(0, 90 - 5 * (i - 1599)).toFixed(1)},100.0,A`]), ...Array.from({ length: 1800 }, (_, i) => [BEGIN + i + 0.3, 'HEHDT,50.0,T']), order(1, '05'), order(1588, '01'), order(1799, '01')];
   const moment = (list, extra = () => {}) => { const y = read(quiet(extra).bytes(), BEGIN + 1700); y.timeline = combineAll(y, list); return [y, y.timeline, y.timeline.rows.find(z => z.kind === 'rpm')]; };
@@ -185,6 +193,19 @@ try {
   assert.deepEqual([r.order.found, r.order.why, signs(x)], [null, 'log', []]);
   assert.match(renderNetwork(x), /the log does not cover all of this time/);
   assert.match(renderNetwork(x), /The navigation log does not cover 04:18:20 to 04:26:35\. A change there is not shown\./);
+  // Orders that are only sent when they change: a rudder order, a lever that was moved before, in steps or later, and an order that is the only one in the log.
+  const moving = (name, extra, value = i => (i < 1600 ? 90 : Math.max(0, 90 - 5 * (i - 1599)))) => log([...Array.from({ length: 1800 }, (_, i) => [BEGIN + i, name === 'rudder' ? `IIRSA,${(i < 1600 ? 0 : Math.min(20, 4 * (i - 1599))).toFixed(1)},A,,V` : `ERRPM,S,1,${value(i).toFixed(1)},100.0,A`]), ...extra.map(([i, body]) => [BEGIN + i, body])]), lever = v => `IIPRC,${v}.0,A,0.0,P,0.0,P,B,1`;
+  for (const [name, extra, expected] of [['rudder', [[100, 'IIROR,0.0,A,,V,B'], [1000, 'IIROR,5.0,A,,V,B'], [1100, 'IIROR,0.0,A,,V,B'], [1595, 'IIROR,20.0,A,,V,B']], [true, 4]], ['rpm', [[100, lever(80)], [1000, lever(85)], [1100, lever(80)], [1595, lever(0)]], [true, 4]],
+    ['rpm', [[1595, lever(0)]], [true, 4]], ['rpm', [[1000, lever(80)], [1598, lever(60)], [1599, lever(40)], [1600, lever(20)], [1601, lever(0)]], [null, -2]], ['rpm', [[1000, lever(80)], [1640, lever(0)]], [false, undefined]]]) {
+    const y = read(quiet().bytes(), BEGIN + 1700); y.timeline = combine(y, await moving(name, extra), 'same');
+    r = y.timeline.rows.find(z => z.kind === name).order;
+    assert.deepEqual([r.found, r.seconds], expected, extra.length);
+  }
+  // The stop lies exactly between two logs that share a clock.
+  { const cutAt = async (a, b) => log(Array.from({ length: b - a }, (_, i) => [BEGIN + a + i, `ERRPM,S,1,${a + i < 1600 ? '90.0' : '0.0'},100.0,A`])), y = moment([{ nav: await cutAt(0, 1600), given: 'same' }, { nav: await cutAt(1600, 1800), given: 'same' }]);
+    assert.deepEqual([y[1].logs.length, y[2]?.text], [2, '90.0 rpm → 0.0 rpm']);
+    assert.match(renderNetwork(y[0]), /does not cover 04:26:39 to 04:29:59\. What only this log records is not shown there\./);
+    assert.equal(moment([{ nav: await cutAt(0, 1600) }, { nav: await cutAt(1600, 1800), given: 'same' }])[2], undefined); }
   // The parts of one recording are read together. The order is in the first part and the change in the second, or the border is in the middle of the change.
   const part = async (a, b) => log(from(lines, a, b));
   for (const edge of [1595, 1600, 1603]) {
