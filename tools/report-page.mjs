@@ -50,7 +50,7 @@ const t = {
   line: 'line', packet: 'packet', file: 'file', start: 'start', end: 'end', by: 'SECURITE Forensics, research software. Keep the original recording unchanged. The digest identifies the file that was read.',
   duration: (d, h, m, s) => [d && `${d} d`, h && `${h} h`, m && `${m} min`, (s || !(d || h || m)) && `${s} s`].filter(Boolean).join(' '),
   said: {
-    span: (d, a, b) => `The recording covers ${d}, from ${a} to ${b} (UTC).`,
+    span: (d, a, b, part) => `${part ? 'This part of the recording' : 'The recording'} covers ${d}, from ${a} to ${b} (UTC).`,
     nothing: 'It holds no position or heading that can be compared.',
     alone: 'No two senders gave the same quantity at about the same time, so nothing could be compared.',
     noSilence: 'No interruption of the positions and headings longer than the limit was found.', silence: (n, d, who, t) => `${n === 1 ? 'There is one interruption, ' : `There are ${n} interruptions. The longest is `}${d}: ${who}, from ${t}.`,
@@ -61,7 +61,7 @@ const t = {
     varies: (a, b) => `The clock of the recorder differs from the time in the position messages by ${a} to ${b} during the recording. Correct the times before comparing with another recording.`,
     mixed: (a, b) => `The senders disagree about the time. The recorder differs from them by ${a} to ${b}.`,
     moment: (x, list) => `At ${x} the last messages gave ${list}.`, last: { speed: x => `a speed of ${x}`, heading: x => `a heading of ${x}`, rudder: (x, side) => `a rudder angle of ${x}${side ? ` on the ${side} rudder` : ''}` },
-    changes: (n, m) => `${n === 1 ? 'One change' : `${n} changes`} of course, speed, steering, engine or alarms ${n === 1 ? 'was' : 'were'} found in the whole recording.${m ? '' : ' Give the time of an event to see the minutes around it.'}`,
+    changes: (n, m, part) => `${n === 1 ? 'One change' : `${n} changes`} of course, speed, steering, engine or alarms ${n === 1 ? 'was' : 'were'} found in ${part ? 'this part of the recording' : 'the whole recording'}.${m ? '' : ' Give the time of an event to see the minutes around it.'}`,
     zone: 'The difference is close to whole or half hours. The time zone may be wrong.',
     days: (n, swapped) => `The difference is close to ${n === 1 ? 'one whole day' : `${n} whole days`}. The date of the recorder or of the messages may be wrong.${swapped ? ' The two dates are equal if the day and the month are exchanged, so the order of day and month may have been read wrongly.' : ''}`,
     undated: 'GGA messages have no date, so they do not show the whole days of the difference.',
@@ -191,7 +191,7 @@ export function render(data) {
       cell('low' in q ? `${value(q, { v: q.low })} … ${value(q, { v: q.high })}` : ''), cell(escape(label(q.last) + value(q, q.last)))])))}${data.changes.unusable ? `<p class="small">${t.notRead(number(data.changes.unusable))}</p>` : ''}${rows.some(([q]) => q.what === 'field' || q.what === 'letter') ? `<p class="small">${t.raw}</p>` : ''}`;
   };
 
-  const said = [t.said.span(duration(data.seconds), full(data.start), full(data.end))];
+  const said = [t.said.span(duration(data.seconds), full(data.start), full(data.end), data.part)];
   // Both kinds are kept apart, so that thrusters that are switched off at sea do not hide a lost position.
   const lost = data.silences.filter(g => !g.quantities), stopped = data.silences.filter(g => g.quantities), g = lost[0], pauses = data.series.filter(s => s.pauses).map(s => t.pauses(name(s.id), s.pauses.count, duration(s.pauses.longest), duration(s.pauses.seconds)));
   if (!data.series.length) said.push(t.said.nothing);
@@ -224,7 +224,7 @@ export function render(data) {
     const last = [['speed', ''], ['heading', ''], ['rudder', ''], ['rudder', 'port']].map(([what, part]) => m.state.filter(s => quantities.get(s.id).what === what && quantities.get(s.id).part === part && s.age <= data.changes.rules.gap).sort((a, b) => quantities.get(b.id).count - quantities.get(a.id).count)[0]).filter(Boolean);
     if (last.length) said.push(t.said.moment(clock(m.at), last.map(s => t.said.last[quantities.get(s.id).what](value(quantities.get(s.id), s), sided(quantities.get(s.id)))).join(', ')));
   }
-  if (data.changes.list.length) said.push(t.said.changes(data.changes.list.length, Boolean(m)));
+  if (data.changes.list.length) said.push(t.said.changes(data.changes.list.length, Boolean(m), data.part));
 
   const SHOWN = 8, more = list => (list.length > SHOWN ? `<p class="small">${t.more(list.length - SHOWN)}</p>` : '');
   const crowded = data.pairs.filter(p => p.crowded), listed = [...lost.slice(0, SHOWN), ...stopped.slice(0, SHOWN)];

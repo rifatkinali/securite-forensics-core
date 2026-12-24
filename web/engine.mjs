@@ -182,6 +182,7 @@ export async function report(index, moment = null) {
   for (const f of originals) for (const [h, n] of Object.entries(f.otherSentences ?? {})) others.set(h, (others.get(h) ?? 0) + n);
   data.others = [...others].sort((a, b) => b[1] - a[1]);
   const same = parts.filter(p => p.source === source), own = same.length;
+  if (own > 1) data.part = `${same.indexOf(part) + 1} of ${own}`;
   data.notes = [...(own > 1 ? [`This report covers part ${same.indexOf(part) + 1} of ${own}. Above, “the recording” means this part only. The remarks below cover the whole recording.`] : []), ...source.warnings.map(plainNote)];
   return data;
 }

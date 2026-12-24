@@ -355,6 +355,7 @@ try {
     same((await call({ step: 'start', files: [late1], options: { labels: ['G'] } })).parts, ['2026-01-01T0000.log', '2026-01-02T0000.log']);
     result = await ask('2026-01-02T00:00:30Z');
     assert.equal(result.note, 'Part 2 covers this time and was opened. “2026-01-01T0000” also holds messages from the 10 min before or the 5 min after this time. They are not in this report.');
+    assert.match(result.page, /This part of the recording covers/); assert.doesNotMatch(result.page, /The recording covers|in the whole recording/);
     assert.match(result.page, /“2026-01-01T0000” also holds messages.*<br>This report covers part 2 of 2\. Above, “the recording” means this part only/);
     assert.equal((await ask('2026-01-02T00:12:00Z')).note, 'Part 2 covers this time and was opened.');
     await assert.rejects(ask('2026-01-02T00:00:00Z'), /One part ends at 2026-01-01 23:59:59\.300 and the next begins at 2026-01-02 00:00:00\.300 \(UTC\)/);
