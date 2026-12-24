@@ -54,7 +54,7 @@ function browser() {
   class Option extends Element { constructor(text, value) { super('option'); this.text = String(value); this.label = text; } }
   let saved = '';
   const screen = { document: { getElementById: $, createElement: tag => new Element(tag) }, Worker, Option, Blob: class { constructor([text]) { saved = text; } },
-    URL: { createObjectURL: () => '', revokeObjectURL() {} }, setTimeout() {}, Uint8Array, innerWidth: 1000, addEventListener: (type, f) => { listeners[type] = f; } };
+    URL: { createObjectURL: () => '', revokeObjectURL() {} }, setTimeout() {}, Uint8Array, innerWidth: 1000, scrollY: 0, scrollTo(x, y) { screen.scrollY = y; }, addEventListener: (type, f) => { listeners[type] = f; } };
   vm.runInNewContext(source.slice(source.lastIndexOf('<script>') + 8, source.lastIndexOf('</script>')), screen);
   const settle = async () => { const end = Date.now() + 60000; do await new Promise(yes => setTimeout(yes, 20)); while (!$('busy').hidden && Date.now() < end); assert.ok($('busy').hidden, 'The page does not finish.'); };
   const file = f => Object.assign(new File([f.bytes], f.name), { webkitRelativePath: f.path ?? '' });
@@ -62,8 +62,20 @@ function browser() {
     choose: async files => { $('file').onchange({ target: { files: files.map(file) } }); await settle(); },
     list: async f => { await $('shipfile').onchange({ target: { files: [file(f)] } }); await settle(); },
     drop: async entries => { listeners.drop({ type: 'drop', preventDefault() {}, dataTransfer: { files: [], items: entries.map(e => ({ webkitGetAsEntry: () => e })) } }); await settle(); },
-    turn: width => { screen.innerWidth = width; listeners.resize?.(); },
+    place: to => { if (to !== undefined) screen.scrollY = to; return screen.scrollY; }, turn: width => { screen.innerWidth = width; listeners.resize?.(); },
     press: async (id, event) => { $(id)[event]({ preventDefault() {}, target: $(id) }); await settle(); } };
+}
+// A PCAPNG capture with two interfaces from 1 January 2026. Rows are [seconds, interface].
+function twoFaces(rows) {
+  const block = (type, body) => { const n = body.length + 12, b = Buffer.alloc(n); b.writeUInt32LE(type, 0); b.writeUInt32LE(n, 4); body.copy(b, 8); b.writeUInt32LE(n, n - 4); return b; };
+  const section = Buffer.alloc(16, 255), face = Buffer.alloc(8), eth = Buffer.from(capture([1, 0, 1000, msg('HEHDT,50.0,T')])).subarray(40);
+  section.writeUInt32LE(0x1a2b3c4d, 0); section.writeUInt16LE(1, 4); section.writeUInt16LE(0, 6);
+  face.writeUInt16LE(1, 0);
+  return new Uint8Array(Buffer.concat([block(0x0a0d0d0a, section), block(1, face), block(1, face), ...rows.map(([s, i]) => {
+    const h = Buffer.alloc(20), t = BigInt(Date.UTC(2026, 0, 1) / 1000 + s) * 1000000n;
+    h.writeUInt32LE(i, 0); h.writeUInt32LE(Number(t >> 32n), 4); h.writeUInt32LE(Number(t & 0xffffffffn), 8); h.writeUInt32LE(eth.length, 12); h.writeUInt32LE(eth.length, 16);
+    return block(6, Buffer.concat([h, eth, Buffer.alloc((4 - eth.length % 4) % 4)]));
+  })]));
 }
 const same = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
 const root = mkdtempSync(join(tmpdir(), 'securite-web-'));
@@ -80,7 +92,8 @@ async function compare(files, options, prepare) {
     const plain = JSON.parse((await call({ step: 'report', index })).data), ms = (BigInt(plain.start) + BigInt(plain.end)) / 2000000000n * 1000n, moment = new Date(Number(ms)).toISOString().slice(0, 19) + 'Z';
     const input = [{ name, bytes: readFileSync(join(output, name)) }], at = ms * 1000000n < BigInt(plain.start) ? null : ms * 1000000n;
     const { page: shown, data: text } = await call({ step: 'report', index, moment: at === null ? null : moment }), data = JSON.parse(text), direct = await inspect(input, { at });
-    same({ ...plain, moment: 0 }, { ...data, moment: 0 });
+    // A remark on the parts beside this time is only there with a time.
+    same({ ...plain, moment: 0 }, { ...data, moment: 0, ...(data.notes && { notes: data.notes.filter(n => !/They are not in this report\.$/.test(n)) }) });
     for (const key of ['start', 'end', 'groups', 'weak', 'unread']) same(data[key], direct[key]);
     const bare = x => JSON.stringify(x, (k, v) => (['before', 'after', 'at', 'left', 'right', 'ref'].includes(k) && v && typeof v === 'object' || k === 'first' && v?.line !== undefined ? undefined : v));
     for (const key of ['series', 'silences', 'pairs', 'rejected', 'changes', 'moment']) assert.equal(bare(data[key]), bare(direct[key]));
@@ -274,6 +287,10 @@ try {
     }
     assert.equal(recognise({ name: 'a.log', bytes: text([stamp(0, 'Prepared'), stamp(1, 'GYRO: ' + msg('HEHDT,50.0,T'))]) }).kind, 'prepared');
     await fails([{ name: 'a.txt', bytes: text([stamp(0, 'Logger started')]) }], /No position, heading/, { labels: ['A'] });
+    // Messages behind another text cannot be read. The page says so instead of a report without them.
+    const behind = { name: 'all.log', bytes: text([stamp(0, 'Started'), ...numbers.map(s => hdt2(s).replace('$', 'GYRO 1: $'))]) };
+    await fails([behind], /all\.log has the text “GYRO 1:” between the time and the message/);
+    await fails([{ name: 'b.txt', bytes: text(numbers.map(s => row(s, 100, value(s)).replace('$', 'GYRO,$'))) }], /has the text “GYRO,” between/);
 
     // Files of the same name: one folder for each day or for each device. Every place names its folder.
     const inside = (folder, name, rows) => ({ name, path: `case/${folder}/${name}`, bytes: text(rows) });
@@ -290,11 +307,18 @@ try {
     assert.match((await call({ step: 'report', index: 0 })).page, /case\/A1\/data\.log line \d+, case\/B2\/data\.log line \d+/);
     same((await call({ step: 'start', files: units.map(({ name, bytes }) => ({ name, bytes })) })).ask.map(a => a.name), [1, 2, 3, 4].map(n => `data.log (no. ${n})`));
     await fails([units[0], { ...units[1], bytes: new Uint8Array() }], /case\/A2\/data\.log is empty/);
+    // Names without a letter to tell them apart: files written at the same time are different devices and must not be put together.
+    const labels = async files => (await call({ step: 'start', files })).ask.map(a => a.label), again = (f, change) => ({ ...f, ...change });
+    same(await labels([again(units[0], { path: 'case/1/data.log' }), again(units[1], { path: 'case/2/data.log' })]), ['data_1', 'data_2']);
+    same(await labels([again(units[0], { path: 'ΔΕΞΙΑ/data.log' }), again(units[1], { path: 'ΑΡΙΣΤΕΡΑ/data.log' })]), ['data_1', 'data_2']);
+    same(await labels([again(units[0], { name: '1.txt' }), again(units[1], { name: '2.txt' }), again(units[2], { name: 'Device_1.txt' })]), ['Device_2', 'Device_3', 'Device_1']);
+    same(await labels([again(days[1], { path: 'case/02/GYRO.txt' }), again(days[0], { path: 'case/01/GYRO.txt' })]), ['GYRO', 'GYRO']);
 
     // Other logs beside the export of a recorder are refused. Other files are counted.
     const export1 = folder.filter(f => NEEDED.test(f.name));
     await fails([...export1, split[0]], /is a log and was chosen together with the export/);
     await fails([...export1, event], /event.* is a log and was chosen together/);
+    await fails([...export1, behind], /all\.log is a log and was chosen together/);
     await call({ step: 'start', files: [...export1, { name: 'a.txt', bytes: text([stamp(0, 'Export finished')]) }, { name: 'b.jpg', bytes: new Uint8Array(9) }] });
     assert.match((await call({ step: 'report', index: 0 })).page, /2 other files were chosen with the export and not read/);
     await call({ step: 'start', files: export1 });
@@ -321,6 +345,22 @@ try {
     await assert.rejects(ask('2026-01-02T00:30:00Z'), /No part of the recording covers the chosen time\. One part ends at 2026-01-01 12:48:39 and the next begins at 2026-01-02 01:00:00/);
     await assert.rejects(ask('2026-01-03T00:00:00Z'), /outside the recording\. It covers 2026-01-01 00:00:00 to 2026-01-02 01:01:59/);
     await assert.rejects(ask('2026-02-30T00:00:00Z'), /not in the calendar/);
+    // Midnight divides a recording. The other part is named if it holds some of the minutes, and a time between two messages is not called covered.
+    const night = Array.from({ length: 1800 }, (_, i) => 85500 + i), late1 = { name: 'NIGHT.txt', bytes: text(night.map(s => `${new Date(Date.UTC(2026, 0, 1) + s * 1000 + 300).toISOString()} ${msg(`HEHDT,${value(s).toFixed(1)},T`)}`)) };
+    same((await call({ step: 'start', files: [late1], options: { labels: ['G'] } })).parts, ['2026-01-01T0000.log', '2026-01-02T0000.log']);
+    result = await ask('2026-01-02T00:00:30Z');
+    assert.equal(result.note, 'Part 2 covers this time and was opened. “2026-01-01T0000” also holds messages from the 10 min before or the 5 min after this time. They are not in this report.');
+    assert.match(result.page, /“2026-01-01T0000” also holds messages.*<br>This report covers part 2 of 2\. Above, “the recording” means this part only/);
+    assert.equal((await ask('2026-01-02T00:12:00Z')).note, 'Part 2 covers this time and was opened.');
+    await assert.rejects(ask('2026-01-02T00:00:00Z'), /One part ends at 2026-01-01 23:59:59\.300 and the next begins at 2026-01-02 00:00:00\.300 \(UTC\)/);
+    await assert.rejects(ask('2026-01-01T23:45:00Z'), /outside the recording\. It covers 2026-01-01 23:45:00\.300 to 2026-01-02 00:14:59\.300 \(UTC\)/);
+    // Parts of several interfaces overlap. The hole lies between the last message before the time and the first one after it.
+    const face = (ip, spans) => spans.flatMap(([a, b]) => Array.from({ length: b - a }, (_, i) => [a + i, ip]));
+    for (const turned of [0, 1]) {
+      const stitched = { name: 'faces.pcapng', bytes: twoFaces([...face(turned, [[0, 600], [90000, 90600]]), ...face(1 - turned, [[0, 700], [89000, 90600]])].sort((a, b) => a[0] - b[0] || a[1] - b[1])) };
+      assert.equal((await call({ step: 'start', files: [stitched] })).parts.length, 4);
+      await assert.rejects(ask('2026-01-01T12:00:00Z'), /One part ends at 2026-01-01 00:11:39 and the next begins at 2026-01-02 00:43:20 \(UTC\)/);
+    }
     await call({ step: 'start', files: [hdt('a.log', STOP - 600), hdt('b.log', STOP + 90000)] });
     await assert.rejects(ask(new Date((STOP + 90010) * 1000).toISOString().slice(0, 19) + 'Z'), /By its own clock “b\.log” covers it/);
 
@@ -389,19 +429,25 @@ try {
     await w.press('part', 'onchange');
     same([$('error').hidden, $('result').hidden, $('part').value], [false, false, String(parts3.length - 1)]);
     // The frame follows the width of the screen, not the bars of a phone that come and go.
-    const content = { scrollHeight: 1500 };
+    let tall = 1500;
+    const content = { get scrollHeight() { if ($('view').style.height === '0') w.place(0); return tall; } };     // a page without its frame is short, so the browser goes to its top
     $('view').contentDocument = { body: {}, documentElement: content };
     $('view').onload();
-    content.scrollHeight = 3000;
+    tall = 3000;
+    w.place(700);
     w.turn(1000);
     assert.equal($('view').style.height, '1504px');
     w.turn(380);
     assert.equal($('view').style.height, '3004px');
+    assert.equal(w.place(), 700);                                         // the reader stays at the same place
     // The files beside the export of a recorder, also a capture without the usual ending.
     await w.choose([...folder, split[0]]);
     assert.match($('error').textContent, /is a log and was chosen together/);
     await w.choose([...folder, { name: 'network.bin', bytes: plant.bytes }]);
     assert.equal($('part').options.length, 2);
+    // A log beside the export whose messages begin after the first 32 KB is still found.
+    await w.choose([...export1, { ...started(...Array(1500).fill(stamp(0, 'Waiting for the device'))), name: 'late.txt' }]);
+    assert.ok(!$('error').hidden && $('error').textContent.startsWith('late.txt is a log and was chosen together'));
     // A dropped folder, an empty one, and one that the browser does not hand over.
     const reader = list => ({ isDirectory: true, createReader: () => { const steps = [list, []]; return { readEntries: yes => yes(steps.shift()) }; } });
     const entry = f => ({ isFile: true, fullPath: '/' + f.path, file: yes => yes(new File([f.bytes], f.name)) });

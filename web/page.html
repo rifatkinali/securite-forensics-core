@@ -176,8 +176,8 @@ const begin = (extra, ...kept) => run(async current => {
   options = { ...options, ...extra };
   let list = chosen;
   if (chosen.some(f => f.name === 'Track.txt')) {                         // of the files beside the export only the start is read first
-    const others = chosen.filter(f => !NEEDED.test(f.name)), kinds = await call({ step: 'look', files: await load(others, 32768) }), captures = new Set(others.filter((f, i) => kinds[i] === 'capture'));
-    list = chosen.filter(f => NEEDED.test(f.name) || captures.has(f));
+    const others = chosen.filter(f => !NEEDED.test(f.name)), kinds = await call({ step: 'look', files: await load(others, 32768) }), read = new Set(others.filter((f, i) => kinds[i] !== 'unknown'));
+    list = chosen.filter(f => NEEDED.test(f.name) || read.has(f));
     options.left = chosen.length - list.length;
   }
   if (list.reduce((n, f) => n + f.size, 0) > LIMIT) throw Error('Choose up to 512 MB at once.');
@@ -246,7 +246,7 @@ $('noship').onclick = () => { ship = null; again(true); };
 $('template').onclick = () => save(shown.template, 'text/plain', '-list.txt');
 $('part').onchange = () => again(true);
 $('join').onclick = () => begin({ join: true });
-const fit = () => { const d = $('view').contentDocument; $('view').style.height = '0'; if (d?.body) $('view').style.height = d.documentElement.scrollHeight + 4 + 'px'; };
+const fit = () => { const d = $('view').contentDocument, place = scrollY; $('view').style.height = '0'; if (d?.body) $('view').style.height = d.documentElement.scrollHeight + 4 + 'px'; scrollTo(0, place); };
 let width = innerWidth;
 $('view').onload = fit;
 addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; fit(); } });

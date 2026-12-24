@@ -4,8 +4,8 @@ import { importLogs, split } from '../tools/import.mjs';
 import { inspectNetwork } from '../tools/network.mjs';
 import { renderNetwork } from '../tools/network-page.mjs';
 import { NEEDED, importVdr } from '../tools/vdr.mjs';
-import { readMoment } from '../tools/events.mjs';
-import { readShip as parseShip, shipTemplate } from '../tools/ship.mjs';
+import { CHANGES, readMoment } from '../tools/events.mjs';
+import { readShip, shipTemplate } from '../tools/ship.mjs';
 import { combine, readClock } from '../tools/timeline.mjs';
 import { inspect } from '../tools/report.mjs';
 import { render } from '../tools/report-page.mjs';
@@ -35,10 +35,14 @@ export function recognise({ name, bytes }) {
       if (/^\s*[$!\\]/.test(x.sentence)) return logger;
       if (x.format === 'ISO Z' && PREPARED.test(x.sentence)) return { kind: 'prepared' };
       dated ??= { ...logger, bare: true };
+      const between = /^(.*?)[$!][A-Z0-9]{3,10},/.exec(x.sentence);
+      if (between) dated.between ??= between[1].replace(/[^ -~]/g, '?').trim().slice(0, 40);
     }
   }
   return dated ?? { kind: 'unknown' };
 }
+// Messages that stand only behind another text would be left out by the core, and the report would say that the file holds none.
+const between = (name, text) => Error(`${name} has the text “${text}” between the time and the message. The page cannot read such lines. Export them without it. Or change a copy: write the time as 2024-02-11T00:00:00.100Z and then the device with a colon and a blank, such as “GYRO-1: ”, without blanks in the name.`);
 // Daily files of one device share a name once their dates are gone.
 export function labelOf(name) {
   const plain = name.replace(/\.[^.]*$/, '').replace(/\d{4}-\d\d-\d\d|\d{6,}/g, '').replace(/[^A-Za-z0-9_.-]+/g, '_').replace(/^[^A-Za-z]+|[-_.]+$/g, '').slice(0, 64);
@@ -57,9 +61,28 @@ function apart(files) {
 }
 // The files beside the export of a voyage data recorder. Another log would be left out without being missed, so it is refused.
 function look(files) {
-  const kinds = files.map(f => recognise(f)), log = files[kinds.findIndex(k => ['logger', 'prepared'].includes(k.kind) && !k.bare)];
+  const kinds = files.map(f => recognise(f)), log = files[kinds.findIndex(k => ['logger', 'prepared'].includes(k.kind) && (!k.bare || k.between !== undefined))];
   if (log) throw Error(`${log.path ?? log.name} is a log and was chosen together with the export of a voyage data recorder. The page cannot read both at once. Choose only the files of the export, or only the other logs.`);
   return kinds.map(k => k.kind);
+}
+
+// First and last time in a file, as `read` finds it in a line.
+function ends(bytes, read) {
+  let first = null, last = null;
+  for (let i = 0; i < bytes.length && first === null;) { const n = bytes.indexOf(10, i), end = n < 0 ? bytes.length : n; first = read(bytes.subarray(i, end)); i = end + 1; }
+  for (let end = bytes.length; end > 0 && last === null;) { const i = bytes.lastIndexOf(10, end - 1) + 1; last = read(bytes.subarray(i, end)); end = i - 1; }
+  return [first ?? NaN, last ?? NaN];
+}
+// Files of one device follow each other. If files with the same suggested device were written at the same time, each gets its own number.
+function distinct(logs) {
+  const read = bytes => { const x = split(latin1(bytes.subarray(0, 4100)), 0); return x.reason ? null : x.minute * 60 + x.ns / 1e9; }, used = new Set(logs.map(k => k.label));
+  for (const label of [...used]) {
+    const same = logs.filter(k => k.label === label), spans = same.length > 1 ? same.map(k => ends(k.file.bytes, read)).sort((a, b) => a[0] - b[0]) : [];
+    let [from, to] = spans[0] ?? [], n = 0;
+    if (!spans.slice(1).some(([a, b]) => { const both = Math.min(b, to) - a > 0.1 * Math.min(b - a, to - from); if (b > to) [from, to] = [a, b]; return both; })) continue;
+    for (const k of same) { do k.label = `${label.slice(0, 58)}_${++n}`; while (used.has(k.label)); used.add(k.label); }
+  }
+  return logs;
 }
 
 let parts = [];
@@ -89,9 +112,11 @@ export function start(files, options = {}) {
   const known = files.map(f => ({ ...(recorder && NEEDED.test(f.name) ? { kind: 'recorder' } : { ...recognise(f), ...(f.label && { label: f.label }) }), name: f.path ?? f.name, file: f }));
   const unknown = known.find(k => k.kind === 'unknown');
   if (unknown) throw Error(`${unknown.name} was not recognised. It must be a network capture or a text log with a time in every line. Of voyage data recorders only the FURUNO export can be read, as a whole folder with the file Track.txt. Export others as text with the software of the manufacturer.`);
+  const behind = known.find(k => k.between !== undefined);
+  if (behind) throw between(behind.name, behind.between);
   const captures = known.filter(k => k.kind === 'capture').map(k => k.file), logs = known.filter(k => k.kind !== 'capture'), kinds = new Set(logs.map(k => k.kind));
   if (kinds.size > 1) throw Error('Choose prepared logs or logger files, not both at once.');
-  if (kinds.has('logger') && !options.labels) return { ask: logs.map(({ name, label }) => ({ name, label })), zone: logs.some(k => k.zone) };
+  if (kinds.has('logger') && !options.labels) return { ask: distinct(logs).map(({ name, label }) => ({ name, label })), zone: logs.some(k => k.zone) };
 
   const own = readLogs([...kinds][0], logs.map(k => k.file), { ...options, left }), { found, network, join } = readCaptures(captures, options, logs.length > 0);
   parts = [...own, ...found, ...network];
@@ -156,7 +181,7 @@ export async function report(index, moment = null) {
   for (const f of originals) for (const [h, n] of Object.entries(f.otherSentences ?? {})) others.set(h, (others.get(h) ?? 0) + n);
   data.others = [...others].sort((a, b) => b[1] - a[1]);
   const same = parts.filter(p => p.source === source), own = same.length;
-  data.notes = [...(own > 1 ? [`This report covers part ${same.indexOf(part) + 1} of ${own}. The remarks below cover the whole recording.`] : []), ...source.warnings.map(plainNote)];
+  data.notes = [...(own > 1 ? [`This report covers part ${same.indexOf(part) + 1} of ${own}. Above, “the recording” means this part only. The remarks below cover the whole recording.`] : []), ...source.warnings.map(plainNote)];
   return data;
 }
 
@@ -170,10 +195,11 @@ async function networkReport(part, { moment, ship, clock }) {
   return data;
 }
 // The text of the list with its byte order mark, so that the digest is that of the file. Another encoding would give wrong names and another digest.
-function readShip(list) {
-  const text = typeof list === 'string' ? list : new TextDecoder('utf-8', { ignoreBOM: true }).decode(list);
+function listText(list) {
+  if (!list || typeof list === 'string') return list;
+  const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(list);
   if (text.includes('\ufffd') && !/^(PK\x03\x04|\ufffd\ufffd\x11)/.test(text)) throw Error('The list of the ship holds letters that cannot be read. Save it as “CSV UTF-8” or as text in UTF-8 and choose it again.');
-  return parseShip(text);
+  return text;
 }
 
 // First and last time of a part in seconds. Every part except the network commands is a log.
@@ -181,14 +207,7 @@ const seconds = bytes => {
   const m = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d{1,9})?Z\s[\t -~]*\r?$/.exec(latin1(bytes.subarray(0, 4100))), t = m ? Date.parse(m[1] + 'Z') : NaN;
   return Number.isFinite(t) ? t / 1000 + Number(m[2] ?? 0) : null;
 };
-function spanOf(part) {
-  if (part.network) return [part.data.start.t, part.data.end.t];
-  const bytes = part.prepared ? readFileSync(part.prepared + part.name) : part.files[0].bytes;
-  let first = null, last = null;
-  for (let i = 0; i < bytes.length && first === null;) { const n = bytes.indexOf(10, i), end = n < 0 ? bytes.length : n; first = seconds(bytes.subarray(i, end)); i = end + 1; }
-  for (let end = bytes.length; end > 0 && last === null;) { const i = bytes.lastIndexOf(10, end - 1) + 1; last = seconds(bytes.subarray(i, end)); end = i - 1; }
-  return [first ?? NaN, last ?? NaN];
-}
+const spanOf = part => (part.network ? [part.data.start.t, part.data.end.t] : ends(part.prepared ? readFileSync(part.prepared + part.name) : part.files[0].bytes, seconds));
 // Find the part for the time of the event. With `keep` the part was chosen by the person and stays, also if the time does not fit.
 function locate(index, moment, keep) {
   if (!moment) return { index, moment: null };
@@ -199,19 +218,27 @@ function locate(index, moment, keep) {
   const same = parts.filter(p => p === own || own.source && p.source === own.source), better = same.find(covers), others = parts.filter(covers);
   if (better) return { index: parts.indexOf(better), moment, note: `Part ${parts.indexOf(better) + 1} covers this time and was opened.` };
   if (others.length) throw Error(`The chosen time is not in this part. By its own clock ${others.map(p => `“${p.name}”`).join(' and ')} covers it. Choose it beside “Part”.`);
-  const spans = same.map(spanOf), text = t => new Date(t * 1000).toISOString().slice(0, 19).replace('T', ' '), before = spans.filter(s => s[1] < at).at(-1), after = spans.find(s => s[0] > at);
-  if (before && after) throw Error(`No part of the recording covers the chosen time. One part ends at ${text(before[1])} and the next begins at ${text(after[0])} (UTC).`);
-  if (!before && !after) throw Error('The chosen time is outside the recording.');
-  throw Error(`The chosen time is outside the recording. ${same.length < parts.length ? `“${own.name}”` : 'It'} covers ${text(spans[0][0])} to ${text(spans.at(-1)[1])} (UTC).`);
+  const [begins, stops] = [0, 1].map(k => same.map(p => spanOf(p)[k]).filter(Number.isFinite)), text = t => new Date(Math.round(t * 1000)).toISOString().replace('T', ' ').replace(/(\.000)?Z$/, '');
+  const before = stops.filter(t => t < at), after = begins.filter(t => t > at);
+  if (before.length && after.length) throw Error(`No part of the recording covers the chosen time. One part ends at ${text(Math.max(...before))} and the next begins at ${text(Math.min(...after))} (UTC).`);
+  if (!before.length && !after.length) throw Error('The chosen time is outside the recording.');
+  throw Error(`The chosen time is outside the recording. ${same.length < parts.length ? `“${own.name}”` : 'It'} covers ${text(Math.min(...begins))} to ${text(Math.max(...stops))} (UTC).`);
+}
+// A part can end shortly before the event or begin shortly after it. What the other parts hold of these minutes must not be missed.
+function beside(part, moment) {
+  const at = Number(readMoment(moment)) / 1e9, near = parts.filter(p => p !== part && !p.network && p.source === part.source).filter(p => { const [a, b] = spanOf(p); return a <= at + CHANGES.after && b >= at - CHANGES.before; });
+  return near.length ? `${near.map(p => `“${p.name.replace(/\.log$/, '')}”`).join(' and ')} also ${near.length > 1 ? 'hold' : 'holds'} messages from the ${CHANGES.before / 60} min before or the ${CHANGES.after / 60} min after this time. They are not in this report.` : null;
 }
 
 export async function answer({ step, files, options, index, moment, keep, ship, clock }) {
   if (step === 'look') return look(files);
   if (step === 'sample') return options?.network ? { ...start([{ name: 'synthetic-network.pcap', bytes: syntheticNetwork('stranger') }, syntheticBridge('stranger')]), ship: SHIP } : start([syntheticAccident()]);
   if (step === 'start') return start(files, options);
-  const found = locate(index, moment, keep), part = parts[found.index], data = part.network ? await networkReport(part, { moment: found.moment, ship, clock }) : await report(found.index, found.moment);
+  const found = locate(index, moment, keep), part = parts[found.index], data = part.network ? await networkReport(part, { moment: found.moment, ship: listText(ship), clock }) : await report(found.index, found.moment);
+  const near = part.network || !found.moment ? null : beside(part, found.moment), note = [found.note, near].filter(Boolean).join(' ');
+  if (near) data.notes = [near, ...(data.notes ?? [])];
   const both = part.network ? { network: true, template: shipTemplate(part.data), logs: parts.some(p => !p.network && !p.capture) } : {};
-  return { index: found.index, note: found.note, page: plain(part.network ? renderNetwork(data) : render(data)), data: plain(JSON.stringify(data, null, 1)), ...both };
+  return { index: found.index, ...(note && { note: plain(note) }), page: plain(part.network ? renderNetwork(data) : render(data)), data: plain(JSON.stringify(data, null, 1)), ...both };
 }
 if (typeof self !== 'undefined') self.onmessage = async ({ data }) => {
   try { self.postMessage({ id: data.id, result: await answer(data) }); }
