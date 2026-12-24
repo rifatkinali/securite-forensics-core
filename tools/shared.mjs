@@ -23,6 +23,14 @@ export function typePattern(types, flags = '') {
   return new RegExp('\\$(' + types.map(t => t.length === 3 ? '[A-Z]{2}' + t : t).join('|') + '),', flags);
 }
 
+// Divide the text between two line feeds at every single carriage return, because the core ends a line there. Carriage returns at the edges
+// belong to the line end and are left out. Yields [text, offset] once for an empty line and otherwise for every part that holds text.
+export function* atReturns(line) {
+  const parts = [...line.matchAll(/[^\r]+/g)];
+  if (!parts.length) yield ['', 0];
+  for (const p of parts) yield [p[0], p.index];
+}
+
 // Results stay outside the repository. Nothing is created here.
 export function outside(path) {
   const output = resolve(path);
@@ -72,6 +80,7 @@ export function blockWriter(output, length) {
   };
   return {
     add(minute, line, place) {
+      if (/[\r\n]/.test(line.slice(0, -1))) throw Error('A line of the log would end twice, so the index would be wrong. Nothing more was written.');
       const now = Math.floor(minute / length);
       if (now !== key) { flush(); key = now; text = []; index = []; }
       text.push(line);

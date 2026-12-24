@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { analyzeSession } from '../core/src/index.mjs';
 import { clockCheck } from './clock.mjs';
-import { findChanges, readLog, readMoment, stateAt } from './events.mjs';
+import { findChanges, readLog, readMoment, stateAt, streamOf } from './events.mjs';
 import { findRelays } from './relay.mjs';
 import { render } from './report-page.mjs';
 import { COMPARED, EVENT_TYPES, command, outside } from './shared.mjs';
@@ -13,12 +13,33 @@ import { COMPARED, EVENT_TYPES, command, outside } from './shared.mjs';
 export const RULES = {
   windowMs: 500,          // two arrivals up to this far apart are compared
   silenceMs: 10000,       // the limit of the core for a gap in the recording
-  silenceSteps: 5,        // and at least this many of the interval that nine of ten messages keep, for slow senders
+  silenceSteps: 5,        // and at least this many of the interval that nine of ten messages keep, for slow senders. Messages without a usable value count for the interval
+  silenceFew: 20,         // with fewer intervals the one in the middle is taken
+  steady: 3, steadyMs: 2000, // rudder and engine messages are judged if nine of ten intervals stay within this many of the middle one, or below this length
   bins: 60,               // columns in the small charts
   crowded: 0.1            // share of ambiguous arrivals above which a series may hold several devices
 };
 
+// The core ends a line of a text log at a carriage return, also without a line feed. Other programs may count such lines differently.
+const singleReturns = bytes => { let n = 0; for (let i = bytes.indexOf(13); i >= 0; i = bytes.indexOf(13, i + 1)) if (bytes[i + 1] !== 10) n++; return n; };
 const REPEATS = { sustained: 'repeats', partial: 'partial', none: 'not-found', coincident: 'not-found', 'too-few-changes': 'too-few-changes' };
+
+// Interruptions of one sender. `data` are its usable messages and `times` all of its messages. `pauses` are too short for the limit, but long for the middle interval.
+function quiet(data, times, start, end, middling = false) {
+  const steps = times.slice(1).map((t, i) => Number(t - times[i])).sort((x, y) => x - y), middle = steps.length < 2 ? 0 : steps[(steps.length - 1) >> 1];
+  const nine = steps[Math.floor(steps.length * 0.9)] ?? 0, limitFor = step => Math.max(RULES.silenceMs * 1e6, RULES.silenceSteps * step), limit = limitFor(middling || steps.length < RULES.silenceFew ? middle : nine);
+  const silent = [], short = [], check = (from, to, before, after) => {
+    const length = Number(to - from);
+    if (length > limit) silent.push({ from: String(from), to: String(to), before, after }); else if (length > limitFor(middle)) short.push(length / 1e9);
+  };
+  check(start, data[0].t, null, data[0].ref);
+  for (let i = 1; i < data.length; i++) check(data[i - 1].t, data[i].t, data[i - 1].ref, data[i].ref);
+  check(data.at(-1).t, end, data.at(-1).ref, null);
+  return { limitMs: limit / 1e6, silent, steady: steps.length >= RULES.silenceFew && nine <= Math.max(RULES.steady * middle, RULES.steadyMs * 1e6),
+    pauses: short.length ? { count: short.length, longest: short.reduce((a, b) => Math.max(a, b)), seconds: short.reduce((a, b) => a + b) } : null };
+}
+// These values can be missing only if their messages stop or lose their status. Course and limits come with the steering mode in one message.
+const JUDGED = ['rudder', 'rudder-order', 'rpm', 'pitch', 'lever', 'thruster', 'thruster-order', 'steering'];
 
 // All results of the page as plain data. Times are nanoseconds since 1970 as text.
 export async function inspect(files, { at = null } = {}) {
@@ -28,26 +49,30 @@ export async function inspect(files, { at = null } = {}) {
   const span = Number(end - start);
   const bin = t => Math.min(RULES.bins - 1, Math.floor(Number(t - start) / Math.max(span, 1) * RULES.bins));
 
+  const log = readLog(files, groups, times.length ? start : null, times.length ? end : null);
   const series = groups.map(({ meta, data }) => {
-    const steps = data.slice(1).map((x, i) => Number(x.t - data[i].t)).sort((x, y) => x - y);
-    const step = steps[Math.floor(steps.length * 0.9)] ?? 0, limit = Math.max(RULES.silenceMs * 1e6, RULES.silenceSteps * step);
-    const silent = [], check = (from, to, before, after) => {
-      if (Number(to - from) > limit) silent.push({ from: String(from), to: String(to), before, after });
-    };
-    check(start, data[0].t, null, data[0].ref);
-    for (let i = 1; i < data.length; i++) check(data[i - 1].t, data[i].t, data[i - 1].ref, data[i].ref);
-    check(data.at(-1).t, end, data.at(-1).ref, null);
+    const origin = Object.values(meta.origin).join(' '), { silent, limitMs, pauses } = quiet(data, log.arrivals.get(streamOf(meta.header, meta.layout, origin)) ?? data.map(x => x.t), start, end);
     const heard = span - silent.reduce((n, x) => n + Number(BigInt(x.to) - BigInt(x.from)), 0);
-    return { id: meta.id, kind: meta.kind, header: meta.header, origin: Object.values(meta.origin).join(' '), count: data.length,
-      first: String(data[0].t), last: String(data.at(-1).t), averageMs: heard / data.length / 1e6, limitMs: limit / 1e6, silent };
+    return { id: meta.id, kind: meta.kind, header: meta.header, origin, count: data.length,
+      first: String(data[0].t), last: String(data.at(-1).t), averageMs: heard / data.length / 1e6, limitMs, pauses, silent };
   });
+  // The same for the rudder, the engine and the thrusters. A sender that speaks only now and then is not judged.
+  const kept = [], unjudged = [];
+  for (const q of log.list) if (JUDGED.includes(q.what) && !(q.what === 'rudder-order' && q.header.endsWith('HTD'))) {
+    const own = quiet(q.samples.map(s => ({ t: s.ns, ref: s.ref })), log.arrivals.get(q.stream), start, end, true);
+    if (!own.steady) { unjudged.push(q.id); continue; }
+    for (const x of own.silent) {
+      const same = kept.find(k => k.stream === q.stream && k.from === x.from && k.to === x.to);
+      if (same) same.quantities.push(q.id); else kept.push({ stream: q.stream, limitMs: own.limitMs, quantities: [q.id], ...x });
+    }
+  }
 
   // A pause of the whole recording is listed once, not again for every sender.
   const pauses = summary.gaps.map(g => ({ id: null, from: g.beforeNs, to: g.afterNs, before: null, after: null }));
   const length = x => Number(BigInt(x.to) - BigInt(x.from));
-  const silences = [...pauses, ...series.flatMap(s => s.silent
-    .filter(x => !pauses.some(p => BigInt(x.from) <= BigInt(p.from) && BigInt(p.to) <= BigInt(x.to) && length(x) - length(p) <= s.limitMs * 1e6))
-    .map(x => ({ id: s.id, ...x })))].map(x => ({ ...x, seconds: length(x) / 1e9 })).sort((x, y) => y.seconds - x.seconds);
+  const own = (x, limitMs) => !pauses.some(p => BigInt(x.from) <= BigInt(p.from) && BigInt(p.to) <= BigInt(x.to) && length(x) - length(p) <= limitMs * 1e6);
+  const silences = [...pauses, ...series.flatMap(s => s.silent.filter(x => own(x, s.limitMs)).map(x => ({ id: s.id, ...x }))),
+    ...kept.filter(x => own(x, x.limitMs)).map(({ stream, limitMs, ...x }) => ({ id: null, ...x }))].map(x => ({ ...x, seconds: length(x) / 1e9 })).sort((x, y) => y.seconds - x.seconds);
 
   // One comparison for every two senders. A sender is a talker on one recorded path.
   const senders = new Map();
@@ -94,16 +119,16 @@ export async function inspect(files, { at = null } = {}) {
     for (const g of touched) linked.splice(linked.indexOf(g), 1);
     linked.push({ kind: p.kind, ids: new Set([p.left, p.right, ...touched.flatMap(g => [...g.ids])]) });
   }
-  const log = readLog(files, groups), known = new RegExp(`^(?!P)[A-Z]{2}(${[...COMPARED, ...EVENT_TYPES].join('|')})$`);
+  const known = new RegExp(`^(?!P)[A-Z]{2}(${[...COMPARED, ...EVENT_TYPES].join('|')})$`);
   return {
     format: 'SECURITE-REPORT/1', rules: RULES, clock: summary.clock,
     files: summary.files.map(({ name, sha256, bytes }) => ({ name, sha256, bytes })),
-    start: String(start), end: String(end), seconds: span / 1e9, series, silences, pairs, time: clockCheck(groups),
+    start: String(start), end: String(end), seconds: span / 1e9, series, silences, unjudged, pairs, time: clockCheck(groups),
     changes: findChanges(log), moment: at === null ? null : stateAt(log, at, start, end),
     groups: linked.map(g => ({ kind: g.kind, ids: [...g.ids].sort((x, y) => x - y) })),
     weak: relays.notes.some(n => n.includes('shorter')),
     rejected: summary.excluded.map(({ reason, count, first }) => ({ reason, count, header: first.header, first })),
-    unread: summary.counts.reviewLines,
+    unread: summary.counts.reviewLines, returns: summary.clock === 'PCAP' ? 0 : files.reduce((n, f) => n + singleReturns(f.bytes), 0),
     others: Object.entries(summary.headers).map(([h, n]) => [h.replace(/^\w+:/, ''), n]).filter(([h]) => !known.test(h)).sort((x, y) => y[1] - x[1])
   };
 }

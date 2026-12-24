@@ -49,6 +49,25 @@ assert.equal(r.zone, 3);
 assert.match(r.page, /typically 3 h ahead of .*time zone may be wrong/s);
 assert.equal((await check([['A', 'RMC']], { clock: () => 3 * 3600 + 700 })).zone, null);
 
+// Whole days point to a date and not to a zone. GGA has no date and does not disagree.
+for (const days of [1, 29, 365]) {
+  r = await check([['A', 'RMC', { date: days * 86400 }], ['B', 'GGA']]);
+  assert.deepEqual([r.reading, r.zone, r.days], ['differs', null, days]);
+  assert.match(r.page, new RegExp(`close to ${days > 1 ? days + ' whole days' : 'one whole day'}\\. The date of the recorder or of the messages may be wrong\\.<`));
+  assert.match(r.page, /GGA messages have no date/);
+  assert.doesNotMatch(r.page, /time zone may be wrong/);
+}
+assert.deepEqual([(await check([['A', 'RMC']], { clock: () => 14 * 3600 })).zone, (await check([['A', 'RMC']], { clock: () => 15 * 3600 })).zone], [14, null]);
+r = await check([['A', 'RMC'], ['B', 'GGA']], { clock: s => (s < 500 ? 0 : 86400) });                    // the date is set during the recording
+assert.deepEqual([r.reading, r.jumps.map(j => [Math.round(j.seconds), j.of])], ['differs', [[86400, 1]]]);
+const swap = Array.from({ length: 60 }, (_, s) => `${new Date(Date.UTC(2026, 4, 4, 3, 0, s)).toISOString().replace('05-04', '06-05')} A: ${msg(`GPRMC,0300${String(s).padStart(2, '0')}.00,A,4000.000,N,02900.000,E,1.0,1.0,060526,,,A`)}`);
+r = await inspect([{ name: 'swap.txt', bytes: new TextEncoder().encode(swap.join('\n')) }]);
+assert.deepEqual([r.time.days, r.time.swapped], [30, true]);
+assert.match(render(r), /equal if the day and the month are exchanged/);
+const may = Array.from({ length: 900 }, (_, s) => `${new Date(Date.UTC(2026, 4, s < 300 ? 5 : 35, 3, 0, s)).toISOString()} A: ${msg(`GPRMC,${new Date(Date.UTC(2026, 4, 5, 3, 0, s)).toISOString().slice(11, 19).replaceAll(':', '')}.00,A,4000.000,N,02900.000,E,1.0,1.0,050526,,,A`)}`);
+r = await inspect([{ name: 'may.txt', bytes: new TextEncoder().encode(may.join('\n')) }]);                  // 5 May says nothing about the order of day and month
+assert.deepEqual([r.time.days, r.time.swapped], [30, false]);
+
 // A clock that drifts slowly has different values at both ends and no sudden change.
 r = await check([['A', 'RMC']], { clock: s => s / 400 });
 assert.deepEqual(r.jumps, []);
@@ -106,4 +125,4 @@ r = await check([['A', 'RMC', { to: 29 }]]);
 assert.deepEqual([r.reading, r.few.length], ['none', 1]);
 assert.match(r.page, /could not be checked.*Its clock was not checked/s);
 assert.deepEqual(findJumps([], 1), []);
-console.log('Clock check: offsets, midnight, drift, sudden changes, time zone, counter overflow and refusals pass.');
+console.log('Clock check: offsets, midnight, drift, sudden changes, time zone, wrong date, counter overflow and refusals pass.');

@@ -4,10 +4,16 @@ import { readMoment } from './events.mjs';
 
 const ADDRESS = /^(\d{1,3}(\.\d{1,3}){3}|[0-9a-f]{1,4}(:[0-9a-f]{1,4}){7})$/;
 const HELP = {
-  computer: 'computer, ADDRESS, commands or reads, NAME', device: 'device, ADDRESS, NAME', register: 'register, DEVICE ADDRESS, NUMBER, MEANING',
-  output: 'output, DEVICE ADDRESS, NUMBER, MEANING', work: 'work, BEGIN, END, ADDRESS or any, WHAT WAS DONE'
+  computer: 'computer, ADDRESS, commands or reads, NAME', device: 'device, ADDRESS, NAME', register: 'register, DEVICE ADDRESS or DEVICE ADDRESS unit N, NUMBER, MEANING',
+  output: 'output, DEVICE ADDRESS or DEVICE ADDRESS unit N, NUMBER, MEANING', work: 'work, BEGIN, END, ADDRESS or any, WHAT WAS DONE'
 };
 const FIELDS = { computer: 4, device: 3, register: 4, output: 4, work: 5 };
+
+// Drawings may fill the parts of an address with zeros, such as 010.010.000.002. The capture has none.
+const plain = a => a.toLowerCase().replace(/(^|[.:])0+(?=[0-9a-f])/g, '$1');
+
+// The meaning of one register or output. Behind one address there may be several units. Then only an entry that names the unit counts.
+export const meaningOf = (places, units, server, unit, table, address) => places.get(`${server} unit ${unit} ${table} ${address}`) ?? (units.length > 1 ? undefined : places.get(`${server} ${table} ${address}`));
 
 // Fields of one line. A field in quotes may hold the separator, as spreadsheets write it.
 const divide = (line, mark) => {
@@ -32,7 +38,7 @@ export function readShip(text) {
     if (!Object.hasOwn(FIELDS, kind)) fail(`it must start with ${Object.keys(FIELDS).join(', ')}.`);
     const n = FIELDS[kind], f = [...all.slice(1, n - 1), all.slice(n - 1).join(mark + ' ')], name = f.at(-1);
     if (all.length < n || f.some(x => !x)) fail(`write it as “${HELP[kind]}”.`);
-    const address = a => { a = a.toLowerCase(); if (!ADDRESS.test(a) || a.includes('.') && a.split('.').some(x => +x > 255)) fail(`“${a}” is not an address as the report prints it.`); return a; };
+    const address = a => { a = plain(a); if (!ADDRESS.test(a) || a.includes('.') && a.split('.').some(x => +x > 255)) fail(`“${a}” is not an address as the report prints it.`); return a; };
     const once = (map, key, value) => { if (map.has(key)) fail('this entry is there twice.'); map.set(key, value); };
     if (kind === 'computer') {
       if (!/^(commands|reads)$/i.test(f[1])) fail('write “commands” if this computer may give commands, or “reads” if it only asks for values.');
@@ -44,7 +50,9 @@ export function readShip(text) {
       ship.works.push({ from, to, address: /^any$/i.test(f[2]) ? null : address(f[2]), what: name });
     } else {
       if (!/^\d{1,5}$/.test(f[1]) || +f[1] > 65535) fail('the number of a register is 0 to 65535.');
-      once(ship.places, `${address(f[0])} ${kind === 'output' ? 'coil' : 'register'} ${+f[1]}`, name);
+      const [, device, unit] = /^(.*?)(?:\s+unit\s+(\d{1,3}))?$/i.exec(f[0]);
+      if (+unit > 255) fail('the unit of a device is 0 to 255.');
+      once(ship.places, `${address(device)}${unit === undefined ? '' : ` unit ${+unit}`} ${kind === 'output' ? 'coil' : 'register'} ${+f[1]}`, name);
     }
   }
   if (!ship.computers.size && !ship.devices.size && !ship.places.size && !ship.works.length) throw Error('The list of the ship is empty.');
@@ -63,7 +71,8 @@ export function compareShip(ship, sent, from, to) {
 // A list to fill in, with the addresses and places that the capture holds.
 export function shipTemplate(d) {
   const givers = new Set(d.senders.map(s => s.address)), devices = d.devices.map(x => x.address), computers = [...new Set([...givers, ...d.contacts.map(c => c.client)])];
-  const places = [...new Set(d.places.map(p => `${p.table === 'coil' ? 'output' : 'register'}, ${p.server}, ${p.address}`))];
+  const named = p => { const units = d.devices.find(x => x.address === p.server)?.units ?? []; return units.length > 1 || ![0, 1, 255].includes(p.unit); };
+  const places = [...new Set(d.places.map(p => `${p.table === 'coil' ? 'output' : 'register'}, ${p.server}${named(p) ? ` unit ${p.unit}` : ''}, ${p.address}`))];
   return `# List of the ship. Fill it in from the drawings and records of the ship, not from the capture.
 # The addresses below were found in the capture. That does not mean that they belong there. Remove a computer that nobody knows.
 # Replace every “?”. Lines that start with # are not read.
@@ -75,6 +84,7 @@ ${computers.map(a => `# computer, ${a}, ?, ?`).join('\n')}
 ${devices.map(a => `# device, ${a}, ?`).join('\n')}
 
 # What the registers and outputs do. The list of the yard or the maker tells it. The numbers start at 0, many lists start at 1.
+# Several devices can share one address and differ by their unit. Then the unit stands after the address, such as 10.10.0.11 unit 7.
 ${places.slice(0, 200).map(p => `# ${p}, ?`).join('\n')}
 
 # Work on the control system, with the offset of the clock. Write “any” instead of an address if the computer is not known.

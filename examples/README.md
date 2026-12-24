@@ -106,12 +106,12 @@ GYRO1 and ECDIS | repeats
 Run [network.mjs](network.mjs) with `node examples/network.mjs`. It [builds](control.mjs) three captures of a control network, a log of the bridge from another recorder and a [list of the ship](../docs/NETWORK.md#the-list-of-the-ship). In each of them the propulsion stops at 04:30:00.
 
 ~~~text
-stranger | 10.10.0.77 sent register 1 = 0 to 10.10.0.11, new: sender, target | on the list: no | shaft slows down after a command | silent together: 0
-console | 10.10.0.2 sent register 1 = 0 to 10.10.0.11, new: target | on the list: yes | shaft slows down after a command | silent together: 0
-fault | no unusual command | on the list: - | shaft slows down without a command | silent together: 3
+stranger | 10.10.0.77 sent register 1 = 0 to 10.10.0.11, new: sender, target | on the list: no | shaft slows down at about the time of the command | silent together: 0
+console | 10.10.0.2 sent register 1 = 0 to 10.10.0.11, new: target | on the list: yes | shaft slows down at about the time of the command | silent together: 0
+fault | no unusual command | on the list: - | shaft slows down with only a usual setting before | silent together: 3
 ~~~
 
-In the first an unknown computer sends the stop. In the second the usual computer sends it for the first time. In the third no command is seen and three devices fall silent at once. `node examples/network.mjs --stranger` prints the [report](../docs/NETWORK.md) of the first one. Use `--console` or `--fault` for the others.
+In the first an unknown computer sends the stop. It and the first lower speed of the shaft lie within the doubt of the two clocks, so the report does not say which came first. In the second the usual computer sends it for the first time. In the third only the usual speed setting is seen and three devices fall silent at once. `node examples/network.mjs --stranger` prints the [report](../docs/NETWORK.md) of the first one. Use `--console` or `--fault` for the others.
 
 ## Preserve results
 

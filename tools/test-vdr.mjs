@@ -90,6 +90,17 @@ try {
   has(r, /Invalid time/);
   assert.equal(r.log.split('\n').length + readFileSync(join(r.output, 'set-aside.tsv'), 'latin1').split('\n').length - 2, plain.split('\n').length);
 
+  // A single carriage return inside a line. The next lines keep their place, and the text after it is set aside.
+  x = syntheticVdr();
+  change(x, 'serial.1.000000001', s => s.replace(/(\$[^\n]*)\n/, '$1\r$HEROT,0.0,A*2B\n'));
+  r = run(x);
+  has(r, /^1 single carriage returns stand inside lines/);
+  has(r, /^1 lines were set aside: Unknown line/);
+  assert.equal(r.log, plain);
+  const [file, line, byte] = readFileSync(join(r.output, r.report.blocks[0].name.replace('.log', '.index.tsv')), 'latin1').split('\n')[3].split('\t').map(Number), source = Buffer.from(x.get(r.report.files[file - 1].name)).toString('latin1');
+  assert.ok(source.slice(byte).split('\n')[0].endsWith(r.log.split('\n')[2].split(': ')[1]));
+  assert.equal(source.slice(0, byte).split(/[\r\n]/).length, line);
+
   // A name that changes during the recording is not used. The number of the input stays.
   x = syntheticVdr();
   change(x, 'configure.1.000000009', s => s.replace('GPS 1', 'Log'));
@@ -103,5 +114,5 @@ try {
   for (const name of x.keys()) if (name.startsWith('serial.')) x.set(name, Buffer.from('other layout\n'));
   assert.throws(() => run(x), /unknown layout/);
   assert.deepEqual(readdirSync(root).filter(n => n === 'out' + count), []);
-  console.log('Recorder import: names, places, date order, digests, missing blocks, set-aside lines and refusals pass.');
+  console.log('Recorder import: names, places, date order, digests, missing blocks, set-aside lines, carriage returns and refusals pass.');
 } finally { rmSync(root, { recursive: true, force: true }); }
