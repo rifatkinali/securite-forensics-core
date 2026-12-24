@@ -29,6 +29,38 @@ let page = render(data);
 assert.match(page, /There are 4 interruptions\. The longest is 1 min 41 s: Whole recording, from 2026-01-01 23:54:59\./);
 assert.ok(page.includes('a&#60;b&#62;.txt') && !page.includes('a<b>'));
 
+// A GPS that loses its fix again and again still sends every second. Every loss is listed.
+data = await inspect(log(every(1, 0, 3600, 'G', i => (i % 48 < 8 ? fix('00.000') : 'GPGGA,120000,,,,,0,00,,,M,,M,,'))));
+assert.deepEqual([data.series[0].limitMs, data.silences.length, data.silences[0].seconds, data.series[0].pauses], [10000, 75, 41, null]);
+assert.match(render(data), /There are 75 interruptions\. The longest is 41 s: GPS GPGGA/);
+// If it sends nothing meanwhile, a slow sender looks the same. The page says so and gives the number.
+data = await inspect(log([...every(1, 0, 3600, 'H', heading), ...every(1, 0, 3600, 'G', fix('00.000')).filter(([t]) => t % 48 < 8)]));
+let gappy = only(data, 'G');
+assert.deepEqual([gappy.silent.length, gappy.pauses.count, gappy.pauses.longest, data.silences.length], [0, 75, 41, 0]);
+page = render(data);
+assert.match(page, /No interruption of the positions and headings longer than the limit was found.*GPS GPGGA \(2\) also has 75 shorter pauses of up to 41 s, together 51 min/s);
+assert.match(page, /Limit 3 min 25 s: GPS GPGGA \(2\)/);
+assert.equal(only(await inspect(log([...every(1, 0, 3600, 'H', heading), ...every(20, 0, 3600, 'G', fix('00.000'))])), 'G').pauses, null);          // a slow sender
+// A few messages in a long recording do not set their own limit.
+data = await inspect(log([...every(1, 0, 3600, 'H', heading), ...every(1, 100, 106, 'G', fix('00.000')), ...every(1, 1900, 1903, 'G', fix('00.000'))]));
+assert.deepEqual(data.silences.map(x => Math.round(x.seconds)), [1795, 1697, 100]);
+
+// The rudder and the engine stop, one without messages and one without a valid status. A sender of single values is named, not judged.
+const ship = every(1, 0, 1200, 'H', heading), rudder = every(1, 0.3, 1200, 'R', i => `AGRSA,2.0,${i < 600 ? 'A' : 'V'},,V`), shaft = every(1, 0.5, 300, 'E', 'ERRPM,S,1,80,75,A');
+data = await inspect(log([...ship, ...rudder, ...shaft, [100, 'L', 'RCPRC,50,A,,,,,B,1'], [700, 'L', 'RCPRC,10,A,,,,,B,1']]), {});
+const named = x => x.quantities.map(id => data.changes.quantities[id - 1].what);
+assert.deepEqual(data.silences.map(x => [x.id, named(x), Math.round(x.seconds), x.after]), [[null, ['rpm', 'pitch'], 900, null], [null, ['rudder'], 600, null]]);
+page = render(data);
+assert.match(page, /There are 2 interruptions\. The longest is 15 min: Speed of shaft 1, Pitch of shaft 1, from/);
+assert.match(page, /irregularly: Engine lever engine 1\./);
+assert.match(page, /2026-01-01 23:50:00 … 2026-01-01 23:59:59|23:50:00 … 23:59:59/);
+
+// A text log with a carriage return and no line feed. The place counts lines as the core does.
+const cut = Buffer.from(log(every(1, 0, 60, 'A', i => `HEHDT,${i < 30 ? 90 : 120}.0,T`))[0].bytes.toString().replace('\n', '\r'));
+data = await inspect([{ name: 'cut.txt', bytes: cut }]);
+assert.deepEqual([data.returns, data.changes.list[0].to.ref.line], [1, 31]);
+assert.match(render(data), /1 carriage returns without a line feed/);
+
 // The largest difference with its lines, the choice of one series per sender, unusable messages and other types.
 const place = i => (i === 40 ? fix('00.100') : fix('00.000'));
 data = await inspect(log([
@@ -70,4 +102,4 @@ try {
   assert.ok(!existsSync(inside));
   assert.match(refused(input).stderr, /Usage/);
 } finally { rmSync(root, { recursive: true, force: true }); }
-console.log('Report: interruptions, largest differences, choice of series, unusable messages, packets, empty recordings and refusals pass.');
+console.log('Report: interruptions, repeated losses, rudder and engine that stop, largest differences, choice of series, unusable messages, packets, empty recordings and refusals pass.');
