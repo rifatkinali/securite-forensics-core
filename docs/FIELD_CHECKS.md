@@ -146,7 +146,7 @@ A separate program read 396 logs again: one window per pair, untouched and with 
 
 ## A merchant ship
 
-MV Areopagus is a 200 m bulk carrier in service. Seoul National University hosts the project that records her data, and the Lloyd's Register Foundation sponsors it. A [public sample](https://github.com/JunghyunKimKR/realship-data) of 15 November 2025 holds 275 seconds of sentences from the open North Pacific, for research and development only. The full recordings need an application and were not used.
+The ship is a 200 m bulk carrier in service. Her name is left out, because the project asks for that. Seoul National University hosts the project that records her data, and the Lloyd's Register Foundation sponsors it. A [public sample](https://github.com/JunghyunKimKR/realship-data) of 15 November 2025 holds 275 seconds of sentences from the open North Pacific, for research and development only. The full recordings need an application and were not used.
 
 The core read all 25,605 lines without a checksum error. A separate calculation gave the same pairs, sentence bytes, time differences and distances.
 
