@@ -3,10 +3,12 @@ message: If you use this software, please cite it as below.
 title: SECURITE Forensics
 type: software
 abstract: >-
-  Offline analysis of recorded marine navigation data. The software compares position and heading
-  series from NMEA 0183 logs and network captures, looks for values that one device repeats from
-  another, and traces each result back to the recorded line or packet. It is research software and
-  gives no incident verdict.
+  Cyber inspection of ship recordings after an incident. The software lists the Modbus TCP commands
+  of a network capture before an event, compares their senders with a list of the ship and puts them
+  on one time line with the changes of engine, rudder and alarms from NMEA 0183 logs. It also
+  compares position and heading series and looks for values that one device repeats from another.
+  Each result leads back to the recorded line or packet. It is research software and gives no
+  incident verdict.
 authors:
   - family-names: Kınalı
     given-names: Rıfat
@@ -14,8 +16,10 @@ version: 0.9.23-lab
 license: Apache-2.0
 repository-code: https://github.com/rifatkinali/securite-forensics-core
 keywords:
+  - maritime cybersecurity
+  - incident investigation
+  - Modbus TCP
   - marine navigation
   - NMEA 0183
   - digital forensics
-  - maritime cybersecurity
   - network captures
