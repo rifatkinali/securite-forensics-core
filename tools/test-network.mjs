@@ -286,6 +286,15 @@ try {
   for (let s = 1; s < 900; s++) if (s < 300 || s > 400) n.read(BEGIN + s, k, 0, [1]);
   d = read(n.bytes());
   assert.deepEqual([d.pauses.length, d.silences.length], [1, 0]);
+  // A computer that was never asked anything did not stop answering. It only sent nothing more.
+  n = network(); k = n.connect(BEGIN, A, B); for (let i = 1; i < 1500; i++) n.read(BEGIN + i, k, 0, [1]);
+  const other = n.connect(BEGIN, C, '10.0.0.5', 80); for (let i = 1; i < 1000; i++) n.send(BEGIN + i, other, Buffer.from('x'));
+  d = read(n.bytes(), BEGIN + 1000);
+  assert.ok(d.silences.some(s => s.devices.some(x => x.address === C && x.asked === null)));
+  assert.match(d.page, /10\.0\.0\.9 stopped sending at/);
+  assert.doesNotMatch(d.page, /10\.0\.0\.9 stopped answering/);
+  n = network(); k = n.connect(BEGIN, A, B); for (let i = 1; i < 1500; i++) { n.read(BEGIN + i, k, 0, [1]); if (i === 1000) k = n.connect(BEGIN + 1000.5, A, '10.0.0.3'); }
+  assert.match(read(n.bytes(), BEGIN + 1000).page, /10\.0\.0\.2 stopped answering at/);
   // VLAN, two network cards with one address, bytes that the card had not kept, and several files in any order.
   const vlan = b => { const parts = [b.subarray(0, 24)]; for (let i = 24; i < b.length;) { const size = b.readUInt32LE(i + 8), h = Buffer.from(b.subarray(i, i + 16)); h.writeUInt32LE(size + 4, 8); h.writeUInt32LE(size + 4, 12); parts.push(h, b.subarray(i + 16, i + 28), hex('8100 0005'), b.subarray(i + 28, i + 16 + size)); i += 16 + size; } return Buffer.concat(parts); };
   assert.deepEqual(read(vlan(syntheticNetwork('stranger')), STOP + 5).commands.length, stranger.commands.length);

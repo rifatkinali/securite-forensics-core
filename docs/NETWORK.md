@@ -120,7 +120,7 @@ The question “malfunction or attack?” and the checks for recent maintenance,
 - **CANopen messages** (code 43, kind 13) can read or write. The byte that is thought to tell them apart is compared, not the content.
 - **Records of a file** (code 21) are compared by file, record and value.
 - **Higher rate.** At least ten commands, and five times as many per minute as before.
-- **Silent device.** No message for 10 s, or for five of the interval that 90% of its messages keep. Devices that stop within 5 s of each other are listed together, because a loss of power or of the network can look like that. A pause of the whole capture is listed once and not blamed on the devices.
+- **Silent device.** No message for 10 s, or for five of the interval that 90% of its messages keep. A computer that was never asked anything is said to have stopped sending, not answering. Devices that stop within 5 s of each other are listed together, because a loss of power or of the network can look like that. A pause of the whole capture is listed once and not blamed on the devices.
 - **New addresses.** Fifty within a minute, after the first minute of the capture.
 - **Search.** Ten different ports or devices tried within a minute.
 - **Numbers in two registers.** Each register is compared by itself. When a number with a sign goes below zero for the first time, its first register takes a new value and is marked.

@@ -199,7 +199,7 @@ export function signsOf(d) {
   const alarm = (d.timeline?.rows ?? []).find(r => (r.kind === 'alarm' || r.kind === 'alert') && (!m || r.t <= m.t));
   if (alarm) put('alarm', { what: alarm.what, t: alarm.t, ...(!alarm.known && { raw: true }) });
   const floods = d.floods.filter(f => !m || f.last.t >= m.from && f.first.t <= m.to), scans = d.scans.filter(s => !m || s.last.t >= m.from && s.first.t <= m.to), doubles = d.doubles.filter(x => inside(x.macs[1].first));
-  for (const s of d.silences) if (inside({ t: s.from })) put(s.devices.length > 1 ? 'silent-together' : 'silent', { who: s.devices.map(x => x.address), t: s.from });
+  for (const s of d.silences) if (inside({ t: s.from })) put(s.devices.length > 1 ? 'silent-together' : 'silent', { who: s.devices.map(x => x.address), t: s.from, ...(s.devices.some(x => x.asked === null) && { asker: true }) });
   if (floods.length) put('flood', { t: floods[0].first.t });
   if (scans.length) put('scan', { who: scans.map(s => s.client) });
   if (doubles.length) put('double', { who: doubles.map(x => x.address) });

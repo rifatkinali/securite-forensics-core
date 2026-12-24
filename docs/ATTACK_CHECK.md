@@ -60,7 +60,7 @@ The tool of commit `faeec6c`, which also holds the plan, was run once on 24 Dece
 
 **The false mark.** About 7 minutes after the start of S1-alt the usual computer sent the battery a number below zero for the first time. The number has a sign and fills two registers. The first of them went from 0 to 65535, a value that was not sent before, and the report called it a new command. The rules before the last change did not mark it. This is the [known weakness](NETWORK.md#how-it-was-checked) with little recording before the event, and the change made it worse. The rule was not changed after this run.
 
-**A wrong sentence.** In S2 the report said that the attacker's computer “stopped answering”. It had never answered anything. It had only stopped sending. The plan did not ask for this. It was found while the result was read.
+**A wrong sentence.** In S2 the report said that the attacker's computer “stopped answering”. It had never answered anything. It had only stopped sending. The plan did not ask for this. It was found while the result was read. The words were corrected afterwards, and the repeated run gave the same stored result.
 
 **A comparison that was not planned.** The rules before the last change were run at the same moments afterwards. They too named the attacker at all six moments after the first write. They were as planned at 37 of 41 moments, without the false mark, and they called the attacker's commands in S2 usual 14.5 minutes after the first write.
 
