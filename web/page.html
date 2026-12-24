@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
-<title>SECURITE Forensics · What does this recording hold?</title>
-<meta name="description" content="Drop a recording of ship navigation devices and get a one-page report of devices, interruptions, differences, repeats and the minutes around an event. Nothing is uploaded.">
+<title>SECURITE Forensics · Cyber inspection of ship recordings</title>
+<meta name="description" content="Drop recordings of the ship network and the bridge after an incident. See the commands before the event, who sent them, and what the ship did. Nothing is uploaded.">
 <style>
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -32,14 +32,15 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
 </head>
 <body>
 <main>
-<h1>What does this recording hold?</h1>
-<p>Drop a recording of ship navigation devices. You get one page with the devices, the interruptions, the largest differences and the values that one device only repeats from another. From a capture of the control network you see which commands were given before the event, and by which computer.</p>
+<h1>What happened on the ship network before the incident?</h1>
+<p>Something stopped, and it looks like a fault. Drop the capture of the control network and the log of the bridge. You see which commands were given before the event, by which computer, and what the engine, the rudder and the alarms did. The page shows the traces that fit an intrusion and those that fit a fault. It gives no verdict.</p>
+<p>With a log of the bridge alone you get the minutes around the event, the interruptions, the largest differences and the values that one device only repeats from another.</p>
 <p class="quiet">The recording stays on this computer. The page sends nothing and also works without the internet.</p>
 
 <div id="drop">
   <p><input type="file" id="file" multiple><label class="button" for="file">Choose files</label> <input type="file" id="folder" webkitdirectory><label class="button second" for="folder">Choose a folder</label></p>
   <p>or drop them or a whole folder here</p>
-  <p class="quiet">Try a synthetic recording: <button class="second" id="sample">Bridge devices</button> <button class="second" id="network">Control network</button></p>
+  <p class="quiet">Try a synthetic recording: <button class="second" id="network">Control network and bridge</button> <button class="second" id="sample">Bridge only</button></p>
 </div>
 
 <p id="busy" class="box" role="status" hidden>Reading …</p>
@@ -80,8 +81,8 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
 <details>
   <summary>Which files can it read?</summary>
   <ul>
-    <li>Network captures of the bridge network: PCAP and PCAPNG</li>
     <li>Network captures of the control network with Modbus TCP, the messages that switch engines, pumps and valves on some ships. They get <a href="https://github.com/rifatkinali/securite-forensics-core/blob/main/docs/NETWORK.md">their own report</a>. Choose the log of the bridge at the same time to see both on one time line</li>
+    <li>Network captures of the bridge network: PCAP and PCAPNG</li>
     <li>Text logs with a time in every line: <code>2024-02-11T00:00:00.100Z $HEHDT,…</code>, <code>02/11/2024,00:00:00.100,$HEHDT,…</code> or <code>NAV 2024/02/11 00:00:00.100 GYRO $HEHDT,…</code></li>
     <li>The export of a FURUNO voyage data recorder (VDR) that has the file <code>Track.txt</code> and files named <code>serial.1.000000001</code>. Choose the whole folder. Sound and pictures are not read. This layout was checked with a synthetic sample only</li>
     <li>Not other VDR files. Export them as text with the software of the manufacturer first</li>
@@ -90,7 +91,7 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
 </details>
 <details>
   <summary>What should I keep in mind?</summary>
-  <p>Work on a copy and keep the original recording unchanged. The report names no cause and assigns no fault. It is research software and supports an expert. It has not been used on the recording of a real accident.</p>
+  <p>Work on a copy and keep the original recording unchanged. Keep the control device and the computers as they are until a specialist has copied them. The report names no cause and assigns no fault. It is research software and supports an expert. It has not been used on the recording of a real accident.</p>
 </details>
 <p class="quiet"><a href="https://github.com/rifatkinali/securite-forensics-core/blob/main/docs/REPORT.md">How to read the report</a> · <a href="https://github.com/rifatkinali/securite-forensics-core">Source code</a> · Apache License 2.0</p>
 </main>

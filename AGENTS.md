@@ -6,6 +6,8 @@ This file is for an AI assistant that works with this repository. There are two 
 
 The person is often not a programmer. Do the technical steps yourself, answer in their language and in plain words.
 
+Often the question is: was it cyber, or really a fault? No tool here answers it with yes or no. Show the traces that fit each explanation, say which recordings are missing, and name who could answer the rest. A log of the bridge alone cannot show a command on the control network. Ask whether any computer recorded that network.
+
 ### Before you start
 
 - The recording can be evidence. Never change, move, rename or delete it. Read it where it is, or copy it.
@@ -19,10 +21,10 @@ Look at the file names and the first lines, not at the whole file.
 
 | The recording | First step |
 |---|---|
+| Network capture of the control system, or a suspicion that a stop came over the network | `node tools/network.mjs --out=REPORT.html --at=TIME FILE...` and again with `--json` instead of `--out`. See “A capture of the control network” below |
 | Text, `2024-02-11T00:00:00.100Z GYRO1: $HEHDT,...` with a label in every line | None, go to the report |
 | Text with `2024-02-11T00:00:00.100Z $...`, `02/11/2024,00:00:00.100,$...` or `NAV 2024/02/11 00:00:00.100 GYRO $...` | `node tools/import.mjs OUT --zone=+00:00 GPS1=PATH GYRO1=PATH` |
 | Network capture, PCAP or PCAPNG | `node tools/capture.mjs OUT --text FILE...` |
-| Network capture of the control system, or a suspicion that a stop came over the network | `node tools/network.mjs --out=REPORT.html --at=TIME FILE...` and again with `--json` instead of `--out`. See “A capture of the control network” below |
 | Folder with `Track.txt` and `serial.1.000000001` | `node tools/vdr.mjs OUT FOLDER` |
 | Anything else | Say that it is not supported. Do not guess a format. Ask for a text export from the software of the manufacturer |
 
