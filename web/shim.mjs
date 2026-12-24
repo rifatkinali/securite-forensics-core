@@ -55,7 +55,7 @@ export function mkdirSync(path) { for (let p = clean(path); p !== '/'; p = dirna
 export const statSync = path => ({ isDirectory: () => folders.has(clean(path)), size: folders.has(clean(path)) ? 0 : found(path).length });
 export function readdirSync(path, options) {
   const inside = clean(path) + '/', names = [...files.keys()].filter(k => k.startsWith(inside) && !k.slice(inside.length).includes('/')).map(k => k.slice(inside.length));
-  return options?.withFileTypes ? names.map(name => ({ name, isFile: () => true })) : names;
+  return options?.withFileTypes ? names.map(name => ({ name, isFile: () => true, isDirectory: () => false })) : names;
 }
 export const readFileSync = found;
 export function writeFileSync(path, data, options) {
@@ -104,6 +104,7 @@ function codeTable(sizes) {
   return table;
 }
 let usual;
+const check = (bytes, from, to) => { let crc = -1; for (let i = from; i < to; i++) crc = CRC[(crc ^ bytes[i]) & 255] ^ crc >>> 8; return ~crc; };
 export function gunzipSync(bytes, { maxOutputLength = Infinity } = {}) {
   let at = 0, hold = 0, count = 0, out = new Buffer(Math.min(Math.max(bytes.length * 4, 65536), maxOutputLength)), size = 0;
   const byte = () => { if (at >= bytes.length) throw Error('unexpected end of file'); return bytes[at++]; };
@@ -121,12 +122,14 @@ export function gunzipSync(bytes, { maxOutputLength = Infinity } = {}) {
     if (size + n > out.length) { const more = new Buffer(Math.min(Math.max(out.length * 2, size + n), maxOutputLength)); more.set(out.subarray(0, size)); out = more; }
   };
   do {
+    const head = at;
     if (byte() !== 31 || byte() !== 139 || byte() !== 8) throw Error('incorrect header check');
     const flags = byte(), begin = size;
+    if (flags & 224) throw Error('unknown header flags set');
     for (let i = 0; i < 6; i++) byte();
     if (flags & 4) for (let n = byte() | byte() << 8; n > 0; n--) byte();
     for (const f of [8, 16]) if (flags & f) while (byte());
-    if (flags & 2) { byte(); byte(); }
+    if (flags & 2) { const own = check(bytes, head, at) & 65535; if ((byte() | byte() << 8) !== own) throw Error('header crc mismatch'); }
     for (let last = 0; !last;) {
       last = take(1);
       const kind = take(2);
@@ -167,12 +170,10 @@ export function gunzipSync(bytes, { maxOutputLength = Infinity } = {}) {
       }
     }
     at -= count >> 3; hold = count = 0;
-    let crc = -1;
-    for (let i = begin; i < size; i++) crc = CRC[(crc ^ out[i]) & 255] ^ crc >>> 8;
     const word = () => byte() | byte() << 8 | byte() << 16 | byte() << 24;
-    if (word() !== ~crc) throw Error('incorrect data check');
+    if (word() !== check(out, begin, size)) throw Error('incorrect data check');
     if (word() !== (size - begin | 0)) throw Error('incorrect length check');
-  } while (bytes[at] === 31 && bytes[at + 1] === 139);
+  } while (at < bytes.length && bytes[at] !== 0);                  // as Node.js: zero bytes may follow, anything else must be a further member
   return out.subarray(0, size);
 }
 

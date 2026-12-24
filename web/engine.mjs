@@ -110,11 +110,15 @@ export function start(files, options = {}) {
     left += others.length - found.length;
     files = [...files.filter(f => NEEDED.test(f.name)), ...apart(found)];
   } else files = apart(files);
-  const empty = files.filter(f => !f.bytes.length);
-  if (empty.length && !recorder) throw Error(adviceFor(names) ?? `${empty[0].path ?? empty[0].name} is empty. Leave it out.`);
-  const known = files.map(f => ({ ...(recorder && NEEDED.test(f.name) ? { kind: 'recorder' } : { ...recognise(f), ...(f.label && { label: f.label }) }), name: f.path ?? f.name, file: f }));
-  const unknown = known.find(k => k.kind === 'unknown');
-  if (unknown) throw Error(adviceFor(names) ?? `${unknown.name} was not recognised. ${timeless(unknown.file.bytes) ?? 'It must be a network capture or a text log with a time in every line. Of voyage data recorders only the FURUNO export can be read, as a whole folder with the file Track.txt. Export others as text with the software of the manufacturer.'}`);
+  const known = files.map(f => ({ ...(recorder && NEEDED.test(f.name) ? { kind: 'recorder' } : f.bytes.length ? { ...recognise(f), ...(f.label && { label: f.label }) } : { kind: 'empty' }), name: f.path ?? f.name, file: f }));
+  const unknown = known.filter(k => k.kind === 'unknown'), hint = k => adviceFor([k.name], names), wrong = unknown.find(hint) ?? known.find(k => k.kind === 'empty') ?? unknown[0];
+  if (wrong) {
+    // Name the file, what to ask for, and what can be read without it.
+    const good = known.find(k => !['unknown', 'empty'].includes(k.kind));
+    throw Error([wrong.kind === 'empty' ? `${wrong.name} is empty.` : `${wrong.name} was not recognised.`, hint(wrong) ?? (wrong.kind === 'empty' ? '' : timeless(wrong.file.bytes)
+      ?? 'It must be a network capture or a text log with a time in every line. Of voyage data recorders only the FURUNO export can be read, as a whole folder with the file Track.txt. Export others as text with the software of the manufacturer.'),
+      good ? `Leave it out to read the files that were recognised, such as ${good.name}.` : wrong.kind === 'empty' && 'Leave it out.'].filter(Boolean).join(' '));
+  }
   const behind = known.find(k => k.between !== undefined);
   if (behind) throw between(behind.name, behind.between);
   const captures = known.filter(k => k.kind === 'capture').map(k => k.file), logs = known.filter(k => k.kind !== 'capture'), kinds = new Set(logs.map(k => k.kind));
@@ -180,6 +184,7 @@ export async function report(index, moment = null) {
   for (const s of data.moment?.state ?? []) s.ref = place(s.ref);
   const originals = source.files ?? (packets ? source.sources : source.sources.flatMap(s => s.files));
   data.files = originals.map(({ name, sha256, bytes }) => ({ name, sha256, bytes }));
+  if (source.closed?.length) data.closed = source.closed;
   const others = new Map();
   for (const f of originals) for (const [h, n] of Object.entries(f.otherSentences ?? {})) others.set(h, (others.get(h) ?? 0) + n);
   data.others = [...others].sort((a, b) => b[1] - a[1]);

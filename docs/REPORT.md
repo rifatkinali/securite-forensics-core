@@ -24,7 +24,7 @@ Download [index.html](index.html) with *Download raw file* on GitHub, open it in
 node tools/report.mjs --out=../case-01/report.html ../case-01/2024-02-11T0000.log
 ~~~
 
-Give it one log or the captures of one session. [Prepare](IMPORT.md) other formats first. For the export of a voyage data recorder see [which one can be read](IMPORT.md#voyage-data-recorders). The report contains names and times from the recording, so it must be written outside the repository. An existing file is never replaced. `--json` prints all results instead of the page.
+Give it one log or the captures of one session. [Prepare](IMPORT.md) other formats first. For the export of a voyage data recorder see [which ones can be read](IMPORT.md#voyage-data-recorders). The report contains names and times from the recording, so it must be written outside the repository. An existing file is never replaced. `--json` prints all results instead of the page.
 
 Add the time of an event to see the minutes around it. The time is recorder time, in UTC with `Z` or with the offset of the ship. In the browser there is a field for it above the report.
 

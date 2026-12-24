@@ -284,11 +284,21 @@ try {
     // Files that cannot be used say why.
     const fails = (files, expected, options) => assert.rejects(call({ step: 'start', files, options }), expected);
     await fails([{ name: 'a.vdr', bytes: text(['VDR']) }], /a\.vdr was not recognised.*only the FURUNO export/);
-    await fails([{ name: 'a.txt', bytes: new Uint8Array() }, { name: '1.vee', bytes: text(['x']) }], /Danelec recorder.*Do not choose “Export raw data”/);
-    await fails([{ name: 'L_000012.log', path: 'log/202601010000/L_000012.log', bytes: text(['VoyageDtRec ']) }], /JCY-1900/);
-    await fails([{ name: 'raw.txt', bytes: text(['$HEHDT,1.0,T*00', '$HEHDT,1.1,T*00']) }], /raw\.txt was not recognised\. It holds messages without the time/);
+    const empty = { name: 'a.txt', bytes: new Uint8Array() }, vee = { name: '1.VEE', bytes: text(['x']) };
+    await fails([empty, vee], /^Error: 1\.VEE was not recognised\. This looks like a download of a Danelec recorder.*Do not choose “Export raw data”.*as they are\.$/);
+    for (const path of ['202601010000/L_000012.log', '2026010100/20260101000000.dat', 'x/MainNMEA/a.vdr']) await fails([{ name: path.split('/').at(-1), path, bytes: text(['x']) }], /This looks like .*(JCY-1900|Highlander|Rutter)/);
+    await fails([{ name: 'raw.txt', bytes: text(['$HEHDT,1.0,T*00', '$HEHDT,1.1,T*00']) }], /raw\.txt was not recognised\. Its lines begin with the message.*No other time/);
     await fails(blocks.filter(f => f.name !== 'Track.txt'), /Track\.txt is missing/);
+    await fails(blocks.map(f => ({ ...f, name: f.name.replace('Track', 'track'), path: 'usb/' + f.name.replace('Track', 'track') })), /The file with the times is usb\/track\.txt/);
+    // What can be read is said, and the file that stands in the way is named.
+    await fails([plant, vee], /^Error: 1\.VEE was not recognised.*Leave it out to read the files that were recognised, such as /);
+    await fails([event, empty, { name: 'notes.pdf', bytes: text(['x']) }], /^Error: a\.txt is empty\. Leave it out to read/);
+    await fails([event, { name: 'notes.pdf', bytes: text(['x']) }], /^Error: notes\.pdf was not recognised.*Leave it out to read/);
+    await fails([{ ...event, name: '260101,000000,DD,1.txt' }, { ...empty, name: '260101,000100,DD,1.txt' }], /^Error: 260101,000100,DD,1\.txt is empty/);
     same([await call({ step: 'advice', names: ['a.pcap'] }), (await call({ step: 'advice', names: ['X/1.vee'] })).slice(0, 15)], [null, 'This looks like']);
+    // Blocks that gave no messages are all in the data.
+    await call({ step: 'start', files: blocks.map((f, i) => (i > 1 && i < 9 && f.name.startsWith('block.') ? { ...f, bytes: f.bytes.subarray(0, 99) } : f)) });
+    same(JSON.parse((await call({ step: 'report', index: 0 })).data).closed.length, blocks.slice(2, 9).filter(f => f.name.startsWith('block.')).length);
     // A readable log keeps its report, whatever its name.
     same((await call({ step: 'start', files: [{ ...event, name: 'L_000012.log' }] })).parts, ['L_000012.log']);
     await fails([...folder, folder[0]], /one recording only/);
@@ -472,7 +482,9 @@ try {
     // Too many bytes. A recorder that cannot be read is named before anything is loaded.
     const huge = name => ({ name, bytes: text(['x']), size: 600 * 1024 * 1024 });
     await w.choose([huge('1.vee')]);
-    assert.match($('error').textContent, /^This looks like a download of a Danelec recorder/);
+    assert.match($('error').textContent, /^Choose up to 512 MB at once\. This looks like a download of a Danelec recorder/);
+    await w.choose([{ ...huge('20260101000000.dat'), path: '2026010100/20260101000000.dat' }]);
+    assert.match($('error').textContent, /Highlander/);
     await w.choose([huge('a.pcap')]);
     assert.equal($('error').textContent, 'Choose up to 512 MB at once.');
     await w.choose([huge('block.1.5000'), huge('Track.txt')]);

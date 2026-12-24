@@ -1,11 +1,11 @@
 // Prepare the export of a voyage data recorder for a session comparison. See docs/IMPORT.md.
 // Usage: node tools/vdr.mjs OUTPUT [--types=GGA,HDT,...] FOLDER
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { adviceFor } from './recorders.mjs';
-import { DEFAULT_TYPES, add, atReturns, blockLength, blockWriter, command, compared, outputFolder, typePattern, writeReport } from './shared.mjs';
+import { DEFAULT_TYPES, add, atReturns, below, blockLength, blockWriter, command, compared, outputFolder, typePattern, writeReport } from './shared.mjs';
 
 // The files that are read. Sound, pictures and all other files of the recorder stay closed.
 export const NEEDED = /^(?:Track(?:Info)?\.txt|VdrCheck(?:List|File)\.dat|viewerConfig\.dat|(?:serial|configure)\.\d+\.\d+|block\.\d+\.\d+(?:\.gz)?)$/;
@@ -31,6 +31,7 @@ function unpack(bytes, number) {
   try { tar = gunzipSync(bytes, { maxOutputLength: LARGEST }); } catch { return { reason: 'cannot be unpacked' }; }
   const text = (at, size) => tar.toString('latin1', at, at + size).replace(/\0.*$/s, ''), octal = (at, size) => (/^ *[0-7]+ *$/.test(text(at, size)) ? parseInt(text(at, size), 8) : NaN), found = {};
   for (let at = 0; ; ) {
+    if (at && at === tar.length) break;                             // no empty header at the end
     if (at + 512 > tar.length) return { reason: 'ends too early' };
     if (tar[at] === 0) break;                                      // an empty header ends the archive
     let sum = 0;
@@ -44,13 +45,13 @@ function unpack(bytes, number) {
     }
     at = begin + Math.ceil(size / 512) * 512;
   }
-  return found.serial ? found : { ...found, reason: 'holds no messages' };
+  return found.serial?.bytes.length ? found : { ...found, reason: 'holds no messages' };
 }
 
 // Compare the files that are read with the list. Returns the names that differ and those without an entry. `packed` files are listed with
 // the digest of all their bytes, and the list may leave out the ending .gz.
 function checkList(folder, names, digests, packed) {
-  const result = { listed: 0, equal: 0, different: [], missing: [], sealed: null };
+  const result = { listed: 0, equal: 0, different: [], missing: [], gone: [], sealed: null };
   if (!names.includes('VdrCheckList.dat')) return null;
   const list = readFileSync(join(folder, 'VdrCheckList.dat')), entries = new Map();
   if (list.length % 64) return null;
@@ -61,6 +62,8 @@ function checkList(folder, names, digests, packed) {
     result.listed++;
     if (own === value) result.equal++; else result.different.push(name);
   }
+  const plain = name => name.replace(/\.gz$/, ''), there = new Set(names.map(plain));
+  result.gone = [...entries.keys()].filter(n => /^(?:serial|block)\.\d+\.\d+(?:\.gz)?$/.test(n) && !there.has(plain(n)));
   if (names.includes('VdrCheckFile.dat') && names.includes('TrackInfo.txt')) {
     const seal = readFileSync(join(folder, 'VdrCheckFile.dat'));
     const over = ['Track.txt', 'TrackInfo.txt', 'VdrCheckList.dat', ...(seal.length === 64 ? ['viewerConfig.dat'] : [])];
@@ -83,11 +86,12 @@ function deviceNames(texts) {
   }
   return names;
 }
-// The group c9 is the serial board, d9 the network. Serial inputs 1 to 8 carry the numbers 41 to 48. In packed blocks they carry their own number.
+// The group c9 is the serial board, d9 the network. Serial inputs 1 to 8 carry the numbers 41 to 48. The numbers are hexadecimal.
+// In packed blocks each input carries its number in the settings, so the label shows it in decimal as the settings do.
 function labelOf(group, port, names, packed) {
   const n = parseInt(port.slice(-4), 16), key = group === 'd9' ? 'Sensor' + n : group !== 'c9' ? null : packed ? 'Serial' + n : n > 64 && n < 73 ? 'Serial' + (n - 64) : null;
   const name = (names.get(key) ?? '').replace(/&\w+;/g, ' ').replace(/[^A-Za-z0-9.-]+/g, '_').replace(/^[^A-Za-z]+|[_.-]+$/g, '').slice(0, 40);
-  return `${name || 'Port'}.${group}-${n.toString(16)}`;
+  return `${name || 'Port'}.${group}-${n.toString(packed ? 10 : 16)}`;
 }
 
 function parse(text, dayFirst) {
@@ -138,13 +142,14 @@ function* read(open, blocks, wanted, dayFirst, names, packed, note) {
   }
 }
 
-export function importVdr({ output, folder, types = DEFAULT_TYPES }) {
+export function importVdr({ output, folder, types = DEFAULT_TYPES, hold = HELD }) {
   const wanted = typePattern(types);
   output = outputFolder(output);
+  if (!statSync(folder).isDirectory()) throw Error([adviceFor([resolve(folder)]), 'Name the folder of the export and not a file.'].filter(Boolean).join(' '));
   const names = readdirSync(folder, { withFileTypes: true }).filter(e => e.isFile() && NEEDED.test(e.name)).map(e => e.name).sort();
   const single = names.filter(n => n.startsWith('serial.')), blocked = names.filter(n => n.startsWith('block.')), packed = !single.length, serial = packed ? blocked : single, warnings = [];
   if (!names.includes('Track.txt') || !serial.length) {
-    const advice = adviceFor(readdirSync(folder, { recursive: true }));
+    const advice = adviceFor(below(resolve(folder)));
     throw Error((advice ? advice + ' ' : 'This is not a supported export of a voyage data recorder. ') + 'Only two FURUNO layouts can be read. Their folder holds Track.txt and files named serial.1.000000001 or block.1.5000.');
   }
   if (single.length && blocked.length) throw Error('The folder holds two exports, one with files named serial and one with files named block. Import each from its own folder.');
@@ -157,12 +162,12 @@ export function importVdr({ output, folder, types = DEFAULT_TYPES }) {
     if (!m || starts.has(key)) throw Error('Track.txt has a line that cannot be read.');
     starts.set(key, +m[3]);
   }
-  const twice = serial.find((n, i) => serial.findIndex(x => keyOf(x) === keyOf(n)) < i);
+  const there = new Set(), twice = serial.find(n => there.size === there.add(keyOf(n)).size);
   if (twice) throw Error(`The folder holds two files for one block. One of them is ${twice}.`);
   let blocks = serial.filter(n => starts.has(keyOf(n))).map(name => ({ name, start: starts.get(keyOf(name)) })).sort((a, b) => a.start - b.start || (a.name < b.name ? -1 : 1))
     .map((f, i) => ({ ...f, id: i + 1, bytes: 0, sha256: null, kept: 0, cuts: 0, other: new Map(), aside: new Map() }));
   if (!blocks.length) throw Error('Track.txt names none of the serial files.');
-  const unlisted = serial.length - blocks.length, there = new Set(serial.map(keyOf)), absent = [...starts.keys()].filter(k => !there.has(k)).length;
+  const unlisted = serial.length - blocks.length, absent = [...starts.keys()].filter(k => !there.has(k)).length;
 
   // The messages of a block. A packed block is opened again for each pass, unless its messages fit into memory.
   const kept = new Map(), texts = new Set(), closed = [];
@@ -171,15 +176,18 @@ export function importVdr({ output, folder, types = DEFAULT_TYPES }) {
     if (kept.has(file.name)) return note(file, null), kept.get(file.name);
     const bytes = readFileSync(join(folder, file.name));
     note(file, bytes);
-    return packed ? unpack(bytes, Number(file.name.split('.')[2])).serial?.bytes ?? Buffer.alloc(0) : bytes;
+    if (!packed) return bytes;
+    const x = unpack(bytes, Number(file.name.split('.')[2]));
+    if (x.reason) throw Error(file.name + ' changed while it was read. Discard this output.');
+    return x.serial.bytes;
   };
   if (packed) {
     blocks = blocks.filter(f => {
       const bytes = readFileSync(join(folder, f.name)), x = unpack(bytes, Number(f.name.split('.')[2]));
       if (x.configure) texts.add(x.configure.bytes.toString());
       Object.assign(f, { bytes: bytes.length, sha256: digest('sha256', bytes), md5: digest('md5', bytes), member: x.serial?.name });
-      if (x.reason) { closed.push({ name: f.name, bytes: f.bytes, sha256: f.sha256, md5: f.md5, reason: x.reason }); return false; }
-      if ((held += x.serial.bytes.length) <= HELD) kept.set(f.name, x.serial.bytes);
+      if (x.reason) { closed.push({ name: f.name, bytes: f.bytes, sha256: f.sha256, md5: f.md5, start: new Date(f.start * 1000).toISOString(), reason: x.reason }); return false; }
+      if ((held += x.serial.bytes.length) <= hold) kept.set(f.name, x.serial.bytes);
       return true;
     }).map((f, i) => ({ ...f, id: i + 1 }));
     if (!blocks.length) throw Error(`None of the ${closed.length} blocks could be read. The first one, ${closed[0].name}, ${closed[0].reason}.`);
@@ -234,13 +242,17 @@ export function importVdr({ output, folder, types = DEFAULT_TYPES }) {
   const parts = writer.close();
 
   warnings.push(`This is an export of a FURUNO voyage data recorder. Its layout is not published and was worked out from ${packed ? 'published notes only' : 'a synthetic sample and published notes'}. Compare important values with the software of the manufacturer.`);
+  warnings.push('Such a recorder can also store its own alarms and the values of contacts and analog inputs, which may include the rudder. They are not read here. Look at them in the software of the manufacturer.');
   if (packed) warnings.push(`The messages are packed inside the blocks. A line number counts inside the file ${blocks[0].member} of ${blocks[0].name}, and so on.`);
-  if (closed.length) warnings.push(`${closed.length} blocks could not be read, so their messages are missing: ${closed.slice(0, 3).map(f => `${f.name} ${f.reason}`).join(', ')}${closed.length > 3 ? ' and others' : ''}.`);
+  if (closed.length) warnings.push(`${closed.length} blocks gave no messages: ${closed.slice(0, 3).map(f => `${f.name} ${f.reason}`).join(', ')}${closed.length > 3 ? ` and ${closed.length - 3} others` : ''}. The first of them begins at ${closed[0].start} (recorder time).`);
+  const hollow = blocks.filter(f => !f.bytes);
+  if (hollow.length) warnings.push(`${hollow.length} files with messages are empty: ${hollow.slice(0, 3).map(f => f.name).join(', ')}${hollow.length > 3 ? ` and ${hollow.length - 3} others` : ''}.`);
   if (!check) warnings.push('The export has no readable list of digests. Changes after the export cannot be seen.');
   else {
     if (check.different.length) warnings.push(`${check.different.length} of ${check.listed} files with messages differ from the list of digests in the export: ${check.different.slice(0, 3).join(', ')}${check.different.length > 3 ? ' and others' : ''}. They may have been changed after the export.`);
     else if (check.listed) warnings.push(`All ${check.listed} files with messages that are in the list of digests agree with it.`);
     if (check.missing.length) warnings.push(`${check.missing.length} files with messages are not in the list of digests.`);
+    if (check.gone.length) warnings.push(`${check.gone.length} files with messages are in the list of digests and not in the folder: ${check.gone.slice(0, 3).join(', ')}${check.gone.length > 3 ? ' and others' : ''}.`);
     if (check.sealed === false) warnings.push('The list of digests or Track.txt differs from the check file of the export.');
     if (check.sealed === null) warnings.push('The list of digests itself could not be checked.');
   }
@@ -253,7 +265,7 @@ export function importVdr({ output, folder, types = DEFAULT_TYPES }) {
   const report = {
     format: 'SECURITE-IMPORT-VDR/1', types, layout: packed ? 'FURUNO, packed blocks' : 'FURUNO, one file per stream', dates: dayFirst ? 'day first' : 'month first', blockMinutes: length, warnings, check,
     sources: [...sources.values()],
-    ...(packed && { closed: closed.map(({ name, bytes, sha256, reason }) => ({ name, bytes, sha256, reason })) }),
+    ...(packed && { closed: closed.map(({ md5, ...f }) => f) }),
     files: blocks.map(f => ({ id: f.id, name: f.name, ...(packed && { member: f.member }), bytes: f.bytes, sha256: f.sha256, kept: f.kept, cuts: f.cuts, otherSentences: Object.fromEntries([...f.other].sort()), setAside: Object.fromEntries(f.aside) })),
     blocks: parts
   };

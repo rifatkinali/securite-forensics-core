@@ -84,7 +84,7 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
     <li>Network captures of the control network with Modbus TCP, the messages that switch engines, pumps and valves on some ships. They get <a href="https://github.com/rifatkinali/securite-forensics-core/blob/main/docs/NETWORK.md">their own report</a>. Choose the log of the bridge at the same time to see both on one time line</li>
     <li>Network captures of the bridge network: PCAP and PCAPNG</li>
     <li>Text logs with a time in every line: <code>2024-02-11T00:00:00.100Z $HEHDT,…</code>, <code>02/11/2024,00:00:00.100,$HEHDT,…</code> or <code>NAV 2024/02/11 00:00:00.100 GYRO $HEHDT,…</code></li>
-    <li>The export of a FURUNO voyage data recorder (VDR) that has the file <code>Track.txt</code> and files named <code>serial.1.000000001</code> or <code>block.1.5000</code>. Choose the whole folder. Sound and pictures are not opened. Both layouts were checked with synthetic files only</li>
+    <li>The export of a FURUNO voyage data recorder (VDR) that has the file <code>Track.txt</code> and files named <code>serial.1.000000001</code> or <code>block.1.5000</code>. Choose the whole folder. Sound and pictures are not used. In packed blocks they are in the same file and are passed over. Both layouts were checked with synthetic files only</li>
     <li>Not other VDR files. The page names some of them and says <a href="https://github.com/rifatkinali/securite-forensics-core/blob/main/docs/IMPORT.md#other-recorders">what to ask for</a></li>
   </ul>
   <p>It reads positions, headings, rudder, steering, engine, thrusters and alarms (GGA, RMC, HDT, THS, RSA, ROR, HTD, ETL, RPM, PRC, TRC, TRD, ALR, ALF). Long captures and logger files are divided into parts, one report for each. Up to 512 MB at once.</p>
@@ -183,7 +183,7 @@ const begin = (extra, ...kept) => run(async current => {
   }
   if (list.reduce((n, f) => n + f.size, 0) > LIMIT) {
     const recorder = list.some(f => f.name === 'Track.txt'), advice = recorder ? null : await call({ step: 'advice', names: list.map(f => f.path || f.webkitRelativePath || f.name) });
-    throw Error(advice ?? 'Choose up to 512 MB at once.' + (recorder ? ' Of a longer export choose the file Track.txt and a part of the blocks.' : ''));
+    throw Error('Choose up to 512 MB at once.' + (recorder ? ' Of a longer export choose the file Track.txt and a part of the blocks.' : advice ? ' ' + advice : ''));
   }
   const files = await load(list);
   if (current()) await next(await call({ step: 'start', files, options }), current);
