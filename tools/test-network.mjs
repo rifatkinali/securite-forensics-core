@@ -254,6 +254,8 @@ try {
   d = quiet(() => { const [y, z] = [n.connect(BEGIN + 2, A, B), n.connect(BEGIN + 3, A, B)]; n.write(BEGIN + 20, z, 9, 1); z.out += 12; n.write(BEGIN + 1595, z, 9, 0); n.write(BEGIN + 1597, y, 9, 0); n.write(BEGIN + 1660, y, 9, 1); });
   c = d.commands.find(x => x.address === 9);
   assert.deepEqual([c.start - BEGIN, c.stop - BEGIN, c.marks.map(x => x.t - BEGIN)], [1595, 1660, [1595, 1597]]);
+  d = quiet(() => { const [y, z] = [n.connect(BEGIN + 2, A, B), n.connect(BEGIN + 3, A, B)]; n.write(BEGIN + 20, z, 9, 1); z.out += 12; n.write(BEGIN + 1595, z, 9, 0); n.write(BEGIN + 1660, y, 9, 1); });
+  assert.deepEqual(d.commands.find(x => x.address === 9).runs.map(x => [x.was, x.value]), [[[1], [0]], [[0], [1]]]);          // the wait ends after 3 s, before the next command
   // The same addresses in two virtual networks.
   { let i = 0; const tagged = (b, other) => relay(b, 1, x => Buffer.concat([x.subarray(0, 12), hex(other && i++ % 2 ? '8100 0014' : '8100 000a'), x.subarray(12)])); d = read(tagged(dark(() => {}), true)); assert.match(d.page, /10\.0\.0\.1 and 10\.0\.0\.2 passed through more than one virtual network \(VLAN 10, 20\)\. They were read as one/); assert.deepEqual(read(tagged(dark(() => {}), false)).shared, []); }
   // IPv6 with headers before the data.
