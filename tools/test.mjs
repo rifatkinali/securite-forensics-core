@@ -78,6 +78,25 @@ try {
   const file = r.sources[0].files[0];
   assert.equal(file.kept + Object.values(file.setAside).reduce((x, y) => x + y) + Object.values(file.otherSentences).reduce((x, y) => x + y, 0), odd.length);
 
+  // A single carriage return ends a line for the core. The import does the same, so every line of the log keeps its place.
+  const broken = [];
+  for (let s = 0; s < 50; s++) broken.push(`${iso[0].slice(0, 17)}${two(s)}.000Z ${heading(s < 30 ? 90 : 120)}${s === 10 || s === 20 ? '\r' + sentence('HEROT,0.0,A') : s === 5 ? '\r' : ''}`);
+  broken[40] = '\r' + broken[40].replace('HEHDT', 'HEH\rDT');
+  const path = put('broken.txt', broken), original = readFileSync(path, 'latin1');
+  out = fresh();
+  r = importLogs({ output: out, sources: [{ label: 'G', path }] });
+  assert.deepEqual([r.sources[0].files[0].kept, r.sources[0].files[0].cuts, r.sources[0].files[0].setAside], [49, 3, { 'No supported time prefix': 3 }]);
+  assert.ok(r.warnings.some(w => /has 3 single carriage returns inside its lines/.test(w)));
+  const log = readFileSync(join(out, r.blocks[0].name)), core = (await analyzeSession({ files: [{ name: 'log', bytes: log }] })).view.groups[0].data;
+  const places = readFileSync(join(out, r.blocks[0].name.replace('.log', '.index.tsv')), 'latin1').trim().split('\n'), counted = original.replace(/\r+\n/g, '\n').replace(/^\r/gm, '').split(/[\r\n]/);
+  assert.equal(core.length, 49);
+  for (const x of core) {
+    const [, line, byte] = places[x.ref.line].split('\t').map(Number), start = new Date(Number(x.t / 1000000n)).toISOString() + ' $HEHDT,' + x.v.toFixed(2);
+    assert.ok(original.startsWith(start, byte) && counted[line - 1].startsWith(start));
+  }
+  r = importLogs({ output: fresh(), sources: [{ label: 'G', path: put('old.txt', iso, '\r') }] });
+  assert.deepEqual([r.sources[0].files[0].kept, r.sources[0].files[0].cuts], [40, 39]);
+
   // Dates that cannot be month first, or cannot be told apart.
   assert.throws(() => importLogs({ output: fresh(), sources: [{ label: 'A', path: put('day.raw', ['07/08/2023,00:00:00.1,' + heading(1), '18/07/2023,00:00:00.1,' + heading(1)]) }], zone: '+00:00' }), /day first/);
   r = importLogs({ output: fresh(), sources: [{ label: 'A', path: put('may.raw', ['07/08/2023,00:00:00.1,' + heading(1)]) }], zone: '+00:00' });
@@ -95,7 +114,7 @@ try {
   assert.throws(() => importLogs({ output: fileURLToPath(new URL('../import-output', import.meta.url)), sources: [{ label: 'C', path: c }] }), /outside the repository/);
   assert.throws(() => importLogs({ output: fresh(), sources: [{ label: 'C', path: put('binary.dat', ['\x00\x01']) }] }), /No supported log line/);
   assert.throws(() => importLogs({ output: fresh(), sources: [{ label: 'COM1', path: c }] }), /Unsupported label/);
-  console.log('Log import: three logger formats, time zones, set-aside lines, division and refusals pass.');
+  console.log('Log import: three logger formats, time zones, set-aside lines, carriage returns, division and refusals pass.');
 } finally {
   rmSync(root, { recursive: true });
 }

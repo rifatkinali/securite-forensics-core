@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { closeSync, mkdirSync, openSync, readSync, readdirSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { DEFAULT_TYPES, add, blockLength, blockWriter, command, compared, outputFolder, typePattern, writeReport } from './shared.mjs';
+import { DEFAULT_TYPES, add, atReturns, blockLength, blockWriter, command, compared, outputFolder, typePattern, writeReport } from './shared.mjs';
 
 const FORMATS = {
   'ISO Z': /^(?<y>\d{4})-(?<m>\d\d)-(?<d>\d\d)T(?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?Z (?<s>.*)$/s,
@@ -13,23 +13,25 @@ const FORMATS = {
 const two = n => String(n).padStart(2, '0');
 const visible = s => s.replace(/[^ -~]|\\/g, c => '\\x' + c.charCodeAt(0).toString(16).padStart(2, '0'));
 
-// Yield [text, line number, byte offset]. One character is one byte.
+// Yield [text, line number, byte offset, cut]. One character is one byte. `cut` is true for what follows a single carriage return.
 function* lines(path, hash) {
   const fd = openSync(path, 'r'), buffer = Buffer.alloc(1 << 22);
   try {
     let rest = '', offset = 0, number = 0;
+    function* line(text, byte) { let cut = false; for (const [part, at] of atReturns(text)) { yield [part, ++number, byte + at, cut]; cut = true; } }
     for (let n; (n = readSync(fd, buffer)) > 0;) {
       const part = buffer.subarray(0, n);
       hash?.update(part);
       const text = rest + part.toString('latin1');
       let start = 0;
       for (let end; (end = text.indexOf('\n', start)) >= 0; start = end + 1) {
-        yield [text.slice(start, text[end - 1] === '\r' && end > start ? end - 1 : end), ++number, offset + start];
+        const one = text.slice(start, text[end - 1] === '\r' && end > start ? end - 1 : end);
+        if (one.includes('\r')) yield* line(one, offset + start); else yield [one, ++number, offset + start, false];
       }
       offset += start;
       rest = text.slice(start);
     }
-    if (rest) yield [rest, ++number, offset];
+    if (rest) yield* line(rest, offset);
   } finally { closeSync(fd); }
 }
 
@@ -72,7 +74,8 @@ function* read(source, wanted, zone, note) {
   let last = null;
   for (const file of source.files) {
     const hash = createHash('sha256');
-    for (const [text, line, byte] of lines(file.path, hash)) {
+    for (const [text, line, byte, cut] of lines(file.path, hash)) {
+      if (cut) note.cut(file);
       const x = split(text, zone), at = { file, line, byte, text };
       if (x.format) note.format(file, x);
       if (x.reason) { note.aside(at, x.reason); continue; }
@@ -114,7 +117,7 @@ export function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null
     if (!found.length) throw Error('No file for ' + label);
     found.sort((a, b) => a.first - b.first);
     for (const f of found) {
-      Object.assign(f, { id: all.length + 1, label, formats: new Set(), devices: new Set(), kept: 0, second60: 0, other: new Map(), aside: new Map(), largestStepBack: 0, monthFirstProven: false });
+      Object.assign(f, { id: all.length + 1, label, formats: new Set(), devices: new Set(), kept: 0, second60: 0, other: new Map(), aside: new Map(), largestStepBack: 0, cuts: 0, monthFirstProven: false });
       all.push(f);
     }
     return { label, files: found };
@@ -137,6 +140,7 @@ export function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null
       if (!wanted.test(sentence)) add(file.other, /[$!]([A-Z0-9]{3,10}),/.exec(sentence)?.[1] ?? '(no sentence)');
     },
     leap(file) { file.second60++; },
+    cut(file) { file.cuts++; },
     aside({ file, line, byte, text }, reason, step = 0) {
       add(file.aside, reason);
       file.largestStepBack = Math.max(file.largestStepBack, step);
@@ -168,7 +172,7 @@ export function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null
 
   // Second pass: merge by time and write. A source that changed in between stops the run.
   mkdirSync(output, { recursive: true });
-  const none = () => {}, check = { format: none, line: none, leap: none, aside: none, done(file, digest) {
+  const none = () => {}, check = { format: none, line: none, leap: none, cut: none, aside: none, done(file, digest) {
     if (digest !== file.sha256) throw Error(basename(file.path) + ' changed while it was read. Discard this output.');
   } };
   const queue = sources.map(s => read(s, wanted, shift, check)).map(rows => ({ rows, next: rows.next() }));
@@ -196,6 +200,7 @@ export function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null
     if (back) warnings.push(`${name} has ${back} lines whose time runs backwards, by up to ${f.largestStepBack.toFixed(3)} s. They are in set-aside.tsv and not in the logs.`);
     for (const [reason, n] of f.aside) if (reason !== 'Time runs backwards') warnings.push(`${name} has ${n} lines set aside: ${reason}.`);
     if (f.second60) warnings.push(`${name} has ${f.second60} lines with second 60. They are in the logs, and the core excludes them.`);
+    if (f.cuts) warnings.push(`${name} has ${f.cuts} single carriage returns inside its lines. The text after each was read as a line of its own. A program that counts only line feeds gives lower line numbers from there on.`);
     if (f.formats.has('MM/DD/YYYY') && !f.monthFirstProven) warnings.push(`${name} has no day above 12, so the month-first order is assumed.`);
   }
   const report = {
@@ -203,7 +208,7 @@ export function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null
     sources: sources.map(s => ({
       label: s.label, first: s.first ?? null, last: s.last ?? null, longestGapSeconds: +s.longestGap.toFixed(3),
       files: s.files.map(f => ({
-        id: f.id, name: basename(f.path), bytes: statSync(f.path).size, sha256: f.sha256, formats: [...f.formats], devices: [...f.devices].sort(), kept: f.kept, second60: f.second60,
+        id: f.id, name: basename(f.path), bytes: statSync(f.path).size, sha256: f.sha256, formats: [...f.formats], devices: [...f.devices].sort(), kept: f.kept, second60: f.second60, cuts: f.cuts,
         otherSentences: Object.fromEntries([...f.other].sort()), setAside: Object.fromEntries(f.aside)
       }))
     })),

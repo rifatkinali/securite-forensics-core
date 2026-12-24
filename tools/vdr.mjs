@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_TYPES, add, blockLength, blockWriter, command, compared, outputFolder, typePattern, writeReport } from './shared.mjs';
+import { DEFAULT_TYPES, add, atReturns, blockLength, blockWriter, command, compared, outputFolder, typePattern, writeReport } from './shared.mjs';
 
 // The files that are read. Sound, pictures and all other files of the recorder stay closed.
 export const NEEDED = /^(?:Track(?:Info)?\.txt|VdrCheck(?:List|File)\.dat|(?:serial|configure)\.\d+\.\d+)$/;
@@ -66,11 +66,12 @@ function parse(text, dayFirst) {
   const valid = back.getUTCMonth() === month - 1 && back.getUTCDate() === +day && H < 24 && M < 60 && S < 60;
   return { group, port, sentence, t: valid ? t + +ms : null };
 }
-function* linesOf(bytes) {
+function* linesOf(bytes) {                                          // [text, line number, byte offset, follows a single carriage return]
   const text = bytes.toString('latin1');
-  for (let start = 0, number = 1; start < text.length; number++) {
+  for (let start = 0, number = 0; start < text.length;) {
     const next = text.indexOf('\n', start), stop = next < 0 ? text.length : next;
-    yield [text.slice(start, text[stop - 1] === '\r' && stop > start ? stop - 1 : stop), number, start];
+    let cut = false;
+    for (const [part, at] of atReturns(text.slice(start, stop))) { yield [part, ++number, start + at, cut]; cut = true; }
     start = stop + 1;
   }
 }
@@ -82,8 +83,9 @@ function* read(folder, blocks, wanted, dayFirst, names, note) {
   for (const [i, file] of blocks.entries()) {
     const bytes = readFileSync(join(folder, file.name));
     note.file(file, bytes);
-    for (const [text, line, byte] of linesOf(bytes)) {
+    for (const [text, line, byte, cut] of linesOf(bytes)) {
       if (!text) continue;
+      if (cut) note.cut(file);
       const at = { file, line, byte, text }, x = parse(text, dayFirst);
       if (!x) { note.aside(at, 'Unknown line'); continue; }
       if (x.t === null) { note.aside(at, 'Invalid time'); continue; }
@@ -122,7 +124,7 @@ export function importVdr({ output, folder, types = DEFAULT_TYPES }) {
     starts.set(key, +m[3]);
   }
   const blocks = serial.filter(n => starts.has(n)).map(name => ({ name, start: starts.get(name) })).sort((a, b) => a.start - b.start || (a.name < b.name ? -1 : 1))
-    .map((f, i) => ({ ...f, id: i + 1, bytes: 0, sha256: null, kept: 0, other: new Map(), aside: new Map() }));
+    .map((f, i) => ({ ...f, id: i + 1, bytes: 0, sha256: null, kept: 0, cuts: 0, other: new Map(), aside: new Map() }));
   if (!blocks.length) throw Error('Track.txt names none of the serial files.');
   const unlisted = serial.length - blocks.length, absent = [...starts.keys()].filter(n => !serial.includes(n)).length;
 
@@ -148,6 +150,7 @@ export function importVdr({ output, folder, types = DEFAULT_TYPES }) {
       if (!sources.has(label)) sources.set(label, { label, kept: 0, first: null, last: null });
       if (!wanted.test(sentence)) add(file.other, /[$!]([A-Z0-9]{3,10}),/.exec(sentence)?.[1] ?? '(no sentence)');
     },
+    cut(file) { file.cuts++; },
     aside({ file, line, byte, text }, reason) { add(file.aside, reason); asides.push([file.id, line, byte, reason, visible(text)].join('\t')); }
   };
   for (const x of read(folder, blocks, wanted, dayFirst, devices, count)) {
@@ -166,7 +169,7 @@ export function importVdr({ output, folder, types = DEFAULT_TYPES }) {
 
   // Second pass: write. A file that changed in between stops the run.
   mkdirSync(output, { recursive: true });
-  const none = () => {}, writer = blockWriter(output, length), again = { line: none, aside: none, file(file, bytes) {
+  const none = () => {}, writer = blockWriter(output, length), again = { line: none, cut: none, aside: none, file(file, bytes) {
     if (digest('sha256', bytes) !== file.sha256) throw Error(file.name + ' changed while it was read. Discard this output.');
   } };
   for (const x of read(folder, blocks, wanted, dayFirst, devices, again)) writer.add(x.minute, x.text, `${x.file.id}\t${x.line}\t${x.byte}`);
@@ -183,13 +186,14 @@ export function importVdr({ output, folder, types = DEFAULT_TYPES }) {
   }
   if (unlisted) warnings.push(`${unlisted} files with messages have no time in Track.txt and were not read.`);
   if (absent) warnings.push(`${absent} blocks named in Track.txt have no file with messages.`);
-  const reasons = new Map();
+  const cuts = blocks.reduce((n, f) => n + f.cuts, 0), reasons = new Map();
+  if (cuts) warnings.push(`${cuts} single carriage returns stand inside lines. The text after each was read as a line of its own. A program that counts only line feeds gives lower line numbers from there on.`);
   for (const f of blocks) for (const [reason, n] of f.aside) add(reasons, reason, n);
   for (const [reason, n] of reasons) warnings.push(`${n} lines were set aside: ${reason}. They are in set-aside.tsv and not in the logs.`);
   const report = {
     format: 'SECURITE-IMPORT-VDR/1', types, layout: 'FURUNO, one file per stream', dates: dayFirst ? 'day first' : 'month first', blockMinutes: length, warnings, check,
     sources: [...sources.values()],
-    files: blocks.map(f => ({ id: f.id, name: f.name, bytes: f.bytes, sha256: f.sha256, kept: f.kept, otherSentences: Object.fromEntries([...f.other].sort()), setAside: Object.fromEntries(f.aside) })),
+    files: blocks.map(f => ({ id: f.id, name: f.name, bytes: f.bytes, sha256: f.sha256, kept: f.kept, cuts: f.cuts, otherSentences: Object.fromEntries([...f.other].sort()), setAside: Object.fromEntries(f.aside) })),
     blocks: parts
   };
   writeReport(output, 'source\tline\tbyte\treason\ttext', asides, report);
