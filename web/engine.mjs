@@ -5,7 +5,7 @@ import { inspectNetwork } from '../tools/network.mjs';
 import { renderNetwork } from '../tools/network-page.mjs';
 import { NEEDED, importVdr } from '../tools/vdr.mjs';
 import { readMoment } from '../tools/events.mjs';
-import { readShip, shipTemplate } from '../tools/ship.mjs';
+import { readShip as parseShip, shipTemplate } from '../tools/ship.mjs';
 import { combine, readClock } from '../tools/timeline.mjs';
 import { inspect } from '../tools/report.mjs';
 import { render } from '../tools/report-page.mjs';
@@ -15,18 +15,29 @@ import { clear, readFileSync, remove, writeFileSync } from './shim.mjs';
 
 const CAPTURES = ['0a0d0d0a', 'a1b2c3d4', 'd4c3b2a1', 'a1b23c4d', '4d3cb2a1'];
 const OURS = /\.index\.tsv$|^set-aside\.tsv$|^import\.json$/;      // written by the import tools
+const PREPARED = /^\s*(?:[A-Za-z][A-Za-z0-9_.-]{0,63}|(?:[A-Za-z0-9_.-]{1,64}\s+)?(?:COM\d{1,5}|UDP|TCP)):[ \t]+[$!\\]/;      // the labels that the core reads
 const latin1 = bytes => String.fromCharCode.apply(null, bytes);
 
-// Decide what a file is from its first bytes: capture, prepared log, logger file or unknown.
+// Files of the same name in different folders get their folder in the name. This mark stands for “/”, because the tools cut a path there.
+const SLASH = '\ue000', plain = s => s.replaceAll(SLASH, '/');
+
+// Decide what a file is: capture, prepared log, logger file or unknown. A line with a time but no message, such as a start line of the logger, decides nothing.
 export function recognise({ name, bytes }) {
   if (CAPTURES.includes(Array.from(bytes.subarray(0, 4), b => b.toString(16).padStart(2, '0')).join(''))) return { kind: 'capture' };
-  for (const text of latin1(bytes.subarray(0, 32768)).split(/\r?\n/)) {
-    const x = split(text, 0);
-    if (x.reason) continue;
-    if (x.format === 'ISO Z' && !/^[$!\\]/.test(x.sentence)) return { kind: 'prepared' };
-    return { kind: 'logger', zone: x.format !== 'ISO Z', label: labelOf(name) };
+  let dated = null, rest = '';
+  for (let at = 0; at < bytes.length && (dated || !at); at += 32768) {
+    const rows = (rest + latin1(bytes.subarray(at, at + 32768))).split(/\r?\n/);
+    rest = at + 32768 < bytes.length ? rows.pop().slice(0, 32768) : '';
+    for (const text of rows) {
+      const x = split(text, 0);
+      if (x.reason) continue;
+      const logger = { kind: 'logger', zone: x.format !== 'ISO Z', label: labelOf(name) };
+      if (/^\s*[$!\\]/.test(x.sentence)) return logger;
+      if (x.format === 'ISO Z' && PREPARED.test(x.sentence)) return { kind: 'prepared' };
+      dated ??= { ...logger, bare: true };
+    }
   }
-  return { kind: 'unknown' };
+  return dated ?? { kind: 'unknown' };
 }
 // Daily files of one device share a name once their dates are gone.
 export function labelOf(name) {
@@ -34,11 +45,29 @@ export function labelOf(name) {
   return !plain || /^(COM\d{1,5}|UDP|TCP)$/.test(plain) ? 'Device' + plain : plain;
 }
 
+// The name in the report and the suggested device. One device can have one folder for each day, so folders that are only a date do not count.
+function apart(files) {
+  return files.map(f => {
+    const twins = files.filter(x => x.name === f.name);
+    if (twins.length < 2) return f;
+    if (!twins.every(x => x.path) || new Set(twins.map(x => x.path)).size < twins.length) return { ...f, name: `${f.name} (no. ${twins.indexOf(f) + 1})`, label: labelOf(f.name) };
+    const ways = twins.map(x => x.path.split('/')), own = f.path.split('/').slice(0, -1).filter((p, i) => !ways.every(w => w[i] === p));
+    return { ...f, name: f.path.replaceAll('/', SLASH), label: labelOf([...own, f.name].join('_')) };
+  });
+}
+// The files beside the export of a voyage data recorder. Another log would be left out without being missed, so it is refused.
+function look(files) {
+  const kinds = files.map(f => recognise(f)), log = files[kinds.findIndex(k => ['logger', 'prepared'].includes(k.kind) && !k.bare)];
+  if (log) throw Error(`${log.path ?? log.name} is a log and was chosen together with the export of a voyage data recorder. The page cannot read both at once. Choose only the files of the export, or only the other logs.`);
+  return kinds.map(k => k.kind);
+}
+
 let parts = [];
 const plainNote = s => s.replace('. They are in set-aside.tsv and not in the logs.', ' and left out.').replace(' were written separately. Use --join to compare them in one session.', ' are reported separately.')
   .replace(' Import each device under its own label.', ' Give each device its own name.');
 
-const plainError = s => s.replace(/^Write --clock=same .*/, 'Write the seconds that the capture is ahead of the log, such as 1.5 or -7, or “same” if one computer recorded both.')
+const plainError = s => plain(s).replace(/^Write the time as .*/, 'Write the time as 2026-03-14 22:16:00 and choose its clock beside it.')
+  .replace(/^Write --clock=same .*/, 'Write the seconds that the capture is ahead of the log, such as 1.5 or -7, or “same” if one computer recorded both.')
   .replace(/^No (sentence|packet with a sentence) of the requested types: .*/, 'No position, heading, rudder, engine, alarm or control message was found in these files.')
   .replace(/^(Limit of .*) No partial report\.$/, '$1 Divide the file into shorter ones.');
 
@@ -49,20 +78,26 @@ export function start(files, options = {}) {
   files = files.filter(f => !OURS.test(f.name));
   if (!files.length) throw Error('No recording was chosen.');
   const recorder = files.some(f => f.name === 'Track.txt');
-  if (recorder) files = files.filter(f => NEEDED.test(f.name) || recognise(f).kind === 'capture');
+  let left = options.left ?? 0;
+  if (recorder) {
+    const others = files.filter(f => !NEEDED.test(f.name)), kinds = look(others), found = others.filter((f, i) => kinds[i] === 'capture');
+    left += others.length - found.length;
+    files = [...files.filter(f => NEEDED.test(f.name)), ...apart(found)];
+  } else files = apart(files);
   const empty = files.filter(f => !f.bytes.length);
-  if (empty.length && !recorder) throw Error(`${empty[0].name} is empty. Leave it out.`);
-  const known = files.map(f => ({ ...(recorder && NEEDED.test(f.name) ? { kind: 'recorder' } : recognise(f)), name: f.name, file: f }));
+  if (empty.length && !recorder) throw Error(`${empty[0].path ?? empty[0].name} is empty. Leave it out.`);
+  const known = files.map(f => ({ ...(recorder && NEEDED.test(f.name) ? { kind: 'recorder' } : { ...recognise(f), ...(f.label && { label: f.label }) }), name: f.path ?? f.name, file: f }));
   const unknown = known.find(k => k.kind === 'unknown');
   if (unknown) throw Error(`${unknown.name} was not recognised. It must be a network capture or a text log with a time in every line. Of voyage data recorders only the FURUNO export can be read, as a whole folder with the file Track.txt. Export others as text with the software of the manufacturer.`);
   const captures = known.filter(k => k.kind === 'capture').map(k => k.file), logs = known.filter(k => k.kind !== 'capture'), kinds = new Set(logs.map(k => k.kind));
   if (kinds.size > 1) throw Error('Choose prepared logs or logger files, not both at once.');
   if (kinds.has('logger') && !options.labels) return { ask: logs.map(({ name, label }) => ({ name, label })), zone: logs.some(k => k.zone) };
 
-  const own = readLogs([...kinds][0], logs.map(k => k.file), options), { found, network, join } = readCaptures(captures, options, logs.length > 0);
+  const own = readLogs([...kinds][0], logs.map(k => k.file), { ...options, left }), { found, network, join } = readCaptures(captures, options, logs.length > 0);
   parts = [...own, ...found, ...network];
-  if (!captures.length) return { parts: parts.map(p => p.name) };
-  return { parts: parts.map(p => p.name), join, ...(logs.length && network.length ? { open: parts.length - 1 } : {}) };
+  const names = parts.map(p => plain(p.name));
+  if (!captures.length) return { parts: names };
+  return { parts: names, join, ...(logs.length && network.length ? { open: parts.length - 1 } : {}) };
 }
 // The tools read and write files, so give them folders in memory.
 const store = (path, f) => { writeFileSync(path, f.bytes, { flag: 'wx' }); return path; };
@@ -74,10 +109,12 @@ function readLogs(kind, files, options) {
     if (new Set(files.map(f => f.name)).size < files.length) throw Error('Choose the folder of one recording only.');
     const paths = files.map(f => store('/in/logs/' + f.name, f));
     source = importVdr({ output: '/out/logs', folder: '/in/logs' });
+    if (options.left) source.warnings.push(`${options.left === 1 ? 'One other file was' : `${options.left} other files were`} chosen with the export and not read. ${options.left === 1 ? 'It was' : 'They were'} not recognised as a log or a network capture.`);
     paths.forEach(remove);
   } else {
     const paths = files.map((f, i) => store(`/in/logs/${options.labels[i]}/${f.name}`, f));
     source = importLogs({ output: '/out/logs', zone: options.zone ?? null, sources: [...new Set(options.labels)].map(label => ({ label, path: '/in/logs/' + label })) });
+    if (options.zone) source.warnings.unshift(`The logger clock was entered as UTC${options.zone === '+00:00' ? '' : options.zone}. The times of lines without a time zone were converted with it.`);
     paths.forEach(remove);
   }
   return source.blocks.map(p => ({ name: p.name, prepared: '/out/logs/', source }));
@@ -132,12 +169,49 @@ async function networkReport(part, { moment, ship, clock }) {
   }
   return data;
 }
-export async function answer({ step, files, options, index, moment, ship, clock }) {
+// The text of the list with its byte order mark, so that the digest is that of the file. Another encoding would give wrong names and another digest.
+function readShip(list) {
+  const text = typeof list === 'string' ? list : new TextDecoder('utf-8', { ignoreBOM: true }).decode(list);
+  if (text.includes('\ufffd') && !/^(PK\x03\x04|\ufffd\ufffd\x11)/.test(text)) throw Error('The list of the ship holds letters that cannot be read. Save it as “CSV UTF-8” or as text in UTF-8 and choose it again.');
+  return parseShip(text);
+}
+
+// First and last time of a part in seconds. Every part except the network commands is a log.
+const seconds = bytes => {
+  const m = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d{1,9})?Z\s[\t -~]*\r?$/.exec(latin1(bytes.subarray(0, 4100))), t = m ? Date.parse(m[1] + 'Z') : NaN;
+  return Number.isFinite(t) ? t / 1000 + Number(m[2] ?? 0) : null;
+};
+function spanOf(part) {
+  if (part.network) return [part.data.start.t, part.data.end.t];
+  const bytes = part.prepared ? readFileSync(part.prepared + part.name) : part.files[0].bytes;
+  let first = null, last = null;
+  for (let i = 0; i < bytes.length && first === null;) { const n = bytes.indexOf(10, i), end = n < 0 ? bytes.length : n; first = seconds(bytes.subarray(i, end)); i = end + 1; }
+  for (let end = bytes.length; end > 0 && last === null;) { const i = bytes.lastIndexOf(10, end - 1) + 1; last = seconds(bytes.subarray(i, end)); end = i - 1; }
+  return [first ?? NaN, last ?? NaN];
+}
+// Find the part for the time of the event. With `keep` the part was chosen by the person and stays, also if the time does not fit.
+function locate(index, moment, keep) {
+  if (!moment) return { index, moment: null };
+  const at = Number(readMoment(moment)) / 1e9, day = moment.trim().slice(0, 10), own = parts[index], covers = p => { const [a, b] = spanOf(p); return at >= a && at <= b; };
+  if (new Date(day + 'T00:00:00Z').toISOString().slice(0, 10) !== day) throw Error('This date is not in the calendar.');
+  if (covers(own)) return { index, moment };
+  if (keep) return { index, moment: null, note: 'This part does not cover the time of the event. The report does not use it.' };
+  const same = parts.filter(p => p === own || own.source && p.source === own.source), better = same.find(covers), others = parts.filter(covers);
+  if (better) return { index: parts.indexOf(better), moment, note: `Part ${parts.indexOf(better) + 1} covers this time and was opened.` };
+  if (others.length) throw Error(`The chosen time is not in this part. By its own clock ${others.map(p => `“${p.name}”`).join(' and ')} covers it. Choose it beside “Part”.`);
+  const spans = same.map(spanOf), text = t => new Date(t * 1000).toISOString().slice(0, 19).replace('T', ' '), before = spans.filter(s => s[1] < at).at(-1), after = spans.find(s => s[0] > at);
+  if (before && after) throw Error(`No part of the recording covers the chosen time. One part ends at ${text(before[1])} and the next begins at ${text(after[0])} (UTC).`);
+  if (!before && !after) throw Error('The chosen time is outside the recording.');
+  throw Error(`The chosen time is outside the recording. ${same.length < parts.length ? `“${own.name}”` : 'It'} covers ${text(spans[0][0])} to ${text(spans.at(-1)[1])} (UTC).`);
+}
+
+export async function answer({ step, files, options, index, moment, keep, ship, clock }) {
+  if (step === 'look') return look(files);
   if (step === 'sample') return options?.network ? { ...start([{ name: 'synthetic-network.pcap', bytes: syntheticNetwork('stranger') }, syntheticBridge('stranger')]), ship: SHIP } : start([syntheticAccident()]);
   if (step === 'start') return start(files, options);
-  const part = parts[index], data = part.network ? await networkReport(part, { moment, ship, clock }) : await report(index, moment);
+  const found = locate(index, moment, keep), part = parts[found.index], data = part.network ? await networkReport(part, { moment: found.moment, ship, clock }) : await report(found.index, found.moment);
   const both = part.network ? { network: true, template: shipTemplate(part.data), logs: parts.some(p => !p.network && !p.capture) } : {};
-  return { page: part.network ? renderNetwork(data) : render(data), data: JSON.stringify(data, null, 1), ...both };
+  return { index: found.index, note: found.note, page: plain(part.network ? renderNetwork(data) : render(data)), data: plain(JSON.stringify(data, null, 1)), ...both };
 }
 if (typeof self !== 'undefined') self.onmessage = async ({ data }) => {
   try { self.postMessage({ id: data.id, result: await answer(data) }); }

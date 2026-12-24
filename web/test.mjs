@@ -15,7 +15,7 @@ import { inspect } from '../tools/report.mjs';
 import { readShip } from '../tools/ship.mjs';
 import { combine } from '../tools/timeline.mjs';
 import { render } from '../tools/report-page.mjs';
-import { importVdr } from '../tools/vdr.mjs';
+import { NEEDED, importVdr } from '../tools/vdr.mjs';
 import { ACCIDENT, syntheticAccident } from '../examples/accident.mjs';
 import { SHIP, STOP, network, syntheticBridge, syntheticNetwork } from '../examples/control.mjs';
 import { syntheticEvent } from '../examples/event.mjs';
@@ -230,6 +230,67 @@ try {
     await fails([], /No recording/);
     await fails([{ name: 'z.log', bytes: text(['2024-01-01T00:00:00Z $GPZDA,1*00']) }], /No position/, { labels: ['A'] });
     await fails([first], /Unsupported label/, { labels: ['../x'], zone: '+00:00' });
+
+    // A line with a time but no message decides nothing, however long the start is.
+    const stamp = (s, rest) => `2026-01-01T${two(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}.000Z ${rest}`, hdt2 = s => stamp(s, msg(`HEHDT,${value(s).toFixed(1)},T`));
+    const started = (...head) => ({ name: 'GYRO.txt', bytes: text([...head, ...numbers.map(hdt2)]) });
+    for (const head of [['Logger started'], ['DT,47.9,T*2B'], Array(1500).fill('Waiting for the device')]) {
+      const file = started(...head.map(h => stamp(0, h)));
+      same(await call({ step: 'start', files: [file] }), { ask: [{ name: 'GYRO.txt', label: 'GYRO' }], zone: false });
+      await call({ step: 'start', files: [file], options: { labels: ['GYRO'] } });
+      assert.equal(JSON.parse((await call({ step: 'report', index: 0 })).data).series[0].count, 120);
+    }
+    assert.equal(recognise({ name: 'a.log', bytes: text([stamp(0, 'Prepared'), stamp(1, 'GYRO: ' + msg('HEHDT,50.0,T'))]) }).kind, 'prepared');
+    await fails([{ name: 'a.txt', bytes: text([stamp(0, 'Logger started')]) }], /No position, heading/, { labels: ['A'] });
+
+    // Files of the same name: one folder for each day or for each device. Every place names its folder.
+    const inside = (folder, name, rows) => ({ name, path: `case/${folder}/${name}`, bytes: text(rows) });
+    const days = [inside('2026-01-01', 'GYRO.txt', numbers.map(hdt2)), inside('2026-01-02', 'GYRO.txt', numbers.map(s => hdt2(s + 300)))];
+    same(await call({ step: 'start', files: days }), { ask: days.map(f => ({ name: f.path, label: 'GYRO' })), zone: false });
+    await call({ step: 'start', files: days, options: { labels: ['GYRO', 'GYRO'] } });
+    result = await call({ step: 'report', index: 0 });
+    same(JSON.parse(result.data).files.map(f => f.name), days.map(f => f.path));
+    assert.ok(result.page.includes('Recording 2: <b>case/2026-01-02/GYRO.txt'));
+    const units = ['A1', 'A2', 'B1', 'B2'].map((folder, i) => inside(folder, 'data.log', numbers.map(s => stamp(s, msg(`HEHDT,${(value(s) + i).toFixed(1)},T`)))));
+    result = await call({ step: 'start', files: units });
+    same(result.ask.map(a => a.label), ['A1_data', 'A2_data', 'B1_data', 'B2_data']);
+    await call({ step: 'start', files: units, options: { labels: result.ask.map(a => a.label) } });
+    assert.match((await call({ step: 'report', index: 0 })).page, /case\/A1\/data\.log line \d+, case\/B2\/data\.log line \d+/);
+    same((await call({ step: 'start', files: units.map(({ name, bytes }) => ({ name, bytes })) })).ask.map(a => a.name), [1, 2, 3, 4].map(n => `data.log (no. ${n})`));
+    await fails([units[0], { ...units[1], bytes: new Uint8Array() }], /case\/A2\/data\.log is empty/);
+
+    // Other logs beside the export of a recorder are refused. Other files are counted.
+    const export1 = folder.filter(f => NEEDED.test(f.name));
+    await fails([...export1, split[0]], /is a log and was chosen together with the export/);
+    await fails([...export1, event], /event.* is a log and was chosen together/);
+    await call({ step: 'start', files: [...export1, { name: 'a.txt', bytes: text([stamp(0, 'Export finished')]) }, { name: 'b.jpg', bytes: new Uint8Array(9) }] });
+    assert.match((await call({ step: 'report', index: 0 })).page, /2 other files were chosen with the export and not read/);
+    await call({ step: 'start', files: export1 });
+    assert.doesNotMatch((await call({ step: 'report', index: 0 })).page, /not read\. (It|They) w/);
+
+    // The digest of the list is that of the file. A list in another encoding is refused.
+    const encoded = new TextEncoder().encode('\ufeff' + SHIP);
+    await call({ step: 'start', files: [plant] });
+    result = await call({ step: 'report', index: 0, ship: encoded });
+    assert.equal(JSON.parse(result.data).ship.sha256, createHash('sha256').update(encoded).digest('hex'));
+    await assert.rejects(call({ step: 'report', index: 0, ship: new Uint8Array([...encoded.subarray(3), 0x23, 0xfd]) }), /letters that cannot be read/);
+    await assert.rejects(call({ step: 'report', index: 0, ship: Uint8Array.of(0xd0, 0xcf, 0x11, 0xe0) }), /spreadsheet or document/);
+
+    // The time of the event lies in another part, between two parts, in another recording or nowhere.
+    const long = { name: 'LONG.txt', bytes: text([...numbers, ...numbers.map(s => s + 46000), ...numbers.map(s => s + 90000)].map(s => stamp(s % 86400, msg(`HEHDT,${value(s).toFixed(1)},T`)).replace('01-01', s < 86400 ? '01-01' : '01-02'))) };
+    const parts3 = (await call({ step: 'start', files: [long], options: { labels: ['G'] } })).parts, ask = (moment, more) => call({ step: 'report', index: 0, moment, ...more });
+    assert.ok(parts3.length > 1);
+    result = await ask('2026-01-02T01:00:30Z');
+    same([result.index, result.note], [parts3.length - 1, `Part ${parts3.length} covers this time and was opened.`]);
+    assert.ok(JSON.parse(result.data).moment);
+    result = await ask('2026-01-02T01:00:30Z', { keep: true });
+    same([result.index, JSON.parse(result.data).moment], [0, null]);
+    assert.match(result.note, /does not cover the time of the event/);
+    await assert.rejects(ask('2026-01-02T00:30:00Z'), /No part of the recording covers the chosen time\. One part ends at 2026-01-01 12:48:39 and the next begins at 2026-01-02 01:00:00/);
+    await assert.rejects(ask('2026-01-03T00:00:00Z'), /outside the recording\. It covers 2026-01-01 00:00:00 to 2026-01-02 01:01:59/);
+    await assert.rejects(ask('2026-02-30T00:00:00Z'), /not in the calendar/);
+    await call({ step: 'start', files: [hdt('a.log', STOP - 600), hdt('b.log', STOP + 90000)] });
+    await assert.rejects(ask(new Date((STOP + 90010) * 1000).toISOString().slice(0, 19) + 'Z'), /By its own clock “b\.log” covers it/);
 
     // The stored page is the one that these sources make, and it cannot reach the network.
     const stored = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
