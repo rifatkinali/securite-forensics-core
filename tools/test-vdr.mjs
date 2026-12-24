@@ -3,9 +3,13 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { syntheticEvent } from '../examples/event.mjs';
-import { LABELS, seal, syntheticVdr } from '../examples/vdr.mjs';
+import { BLOCK_LABELS, LABELS, pack, seal, sealBlocks, syntheticBlocks, syntheticVdr } from '../examples/vdr.mjs';
+import { gunzipSync as unpacked } from '../web/shim.mjs';
+import { importLogs } from './import.mjs';
+import { adviceFor, timeless } from './recorders.mjs';
 import { importVdr } from './vdr.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'securite-vdr-'));
@@ -13,7 +17,7 @@ let count = 0;
 function run(files, options) {
   const folder = join(root, 'in' + ++count), output = join(root, 'out' + count);
   mkdirSync(folder);
-  for (const [name, bytes] of files) writeFileSync(join(folder, name), bytes);
+  for (const [name, bytes] of files) { mkdirSync(dirname(join(folder, name)), { recursive: true }); writeFileSync(join(folder, name), bytes); }
   const report = importVdr({ output, folder, ...options });
   return { report, output, log: report.blocks.map(b => readFileSync(join(output, b.name), 'latin1')).join('') };
 }
@@ -114,5 +118,89 @@ try {
   for (const name of x.keys()) if (name.startsWith('serial.')) x.set(name, Buffer.from('other layout\n'));
   assert.throws(() => run(x), /unknown layout/);
   assert.deepEqual(readdirSync(root).filter(n => n === 'out' + count), []);
-  console.log('Recorder import: names, places, date order, digests, missing blocks, set-aside lines, carriage returns and refusals pass.');
+
+  // Packed blocks give the same log. The numbers of the inputs are those of the settings.
+  const packedLog = Buffer.from(syntheticEvent().bytes).toString('latin1').replace(/ (\w+): /g, (_, l) => ` ${BLOCK_LABELS[l]}: `) + '\n', membersOf = bytes => {
+    const tar = gunzipSync(bytes), out = new Map();
+    for (let at = 0; tar[at]; ) { const size = parseInt(tar.toString('latin1', at + 124, at + 135), 8); out.set(tar.toString('latin1', at, at + 100).replace(/\0+$/, ''), tar.subarray(at + 512, at + 512 + size)); at += 512 + Math.ceil(size / 512) * 512; }
+    return out;
+  };
+  for (const ending of ['', '.gz']) {
+    const b = syntheticBlocks({ ending });
+    r = run(b);
+    assert.equal(r.log, packedLog);
+    assert.equal(r.report.layout, 'FURUNO, packed blocks');
+    assert.deepEqual([r.report.files.length, r.report.files[0].name, r.report.files[0].member, r.report.check.sealed, r.report.closed], [80, 'block.1.5000' + ending, 'serial.5000', true, []]);
+    has(r, /^All 80 files .* agree/);
+    has(r, /counts inside the file serial\.5000 of block\.1\.5000/);
+    has(r, /worked out from published notes only/);
+    for (const f of r.report.files) assert.equal(f.sha256, createHash('sha256').update(b.get(f.name)).digest('hex'));
+    const rows = readFileSync(join(r.output, r.report.blocks[0].name.replace('.log', '.index.tsv')), 'latin1').split('\n').slice(1, -1), first = r.log.split('\n');
+    rows.forEach((row, i) => {
+      const [file, line, byte] = row.split('\t').map(Number), f = r.report.files[file - 1], own = membersOf(b.get(f.name)).get(f.member).toString('latin1'), original = own.split('\n')[line - 1];
+      assert.ok(own.startsWith(original, byte) && original.endsWith(first[i].slice(first[i].indexOf(': ') + 2)));
+    });
+  }
+  // The number of a block gets another digit, and the date order is found as before.
+  r = run(syntheticBlocks({ first: 9990, dayFirst: false, shift: 36 * day }));
+  assert.equal(r.report.dates, 'month first');
+  assert.ok(r.log === packedLog.replace(/^\S+/gm, t => new Date(Date.parse(t) + 36 * day).toISOString()));
+
+  // Changed, damaged, empty and foreign blocks are named. The others are still read.
+  const swap = (name, edit, ending) => { const b = syntheticBlocks({ ending }), m = membersOf(b.get(name)); b.set(name, edit(m, b.get(name))); return b; };
+  x = swap('block.1.5003', m => pack([...m].map(([n, v]) => [n, n === 'serial.5003' ? Buffer.from(v.toString('latin1').replace('HEHDT', 'HEHDM'), 'latin1') : v])));
+  has(run(x), /^1 of 80 files .* block\.1\.5003\. They may have been changed/);
+  const lost = (edit, reason, list = 80) => {
+    r = run(swap('block.1.5003', edit));
+    has(r, new RegExp(`^1 blocks could not be read, so their messages are missing: block\\.1\\.5003 ${reason}\\.$`));
+    assert.deepEqual([r.report.files.length, r.report.closed.length, r.report.closed[0].reason, r.report.check.listed], [79, 1, reason, list]);
+    assert.ok(r.log.length < packedLog.length && r.log.length > packedLog.length * 0.95);
+  };
+  lost((m, bytes) => bytes.subarray(0, bytes.length >> 1), 'cannot be unpacked');
+  lost(() => Buffer.from('not packed'), 'cannot be unpacked');
+  lost((m, bytes) => { const t = gunzipSync(bytes); t[3] ^= 1; return gzipSync(t); }, 'is damaged');
+  lost((m, bytes) => gzipSync(gunzipSync(bytes).subarray(0, 1024)), 'ends too early');
+  lost(m => pack([...m].filter(([n]) => !n.startsWith('serial'))), 'holds no messages');
+  lost(m => pack([...m].map(([n, v]) => [n.replace('serial.5003', 'serial.5004'), v])), 'holds messages of another block');
+  lost(m => pack([...m, ['serial.5003', Buffer.from('x')]]), 'holds messages of another block');
+  x = syntheticBlocks();
+  for (const n of x.keys()) if (n.startsWith('block.')) x.set(n, Buffer.from('x'));
+  assert.throws(() => run(x), /None of the 80 blocks could be read\. The first one, block\.1\.5000, cannot be unpacked/);
+  x = syntheticBlocks(); x.delete('block.1.5010'); x.set('block.2.7', x.get('block.1.5011'));
+  r = run(x);
+  has(r, /^1 blocks named/); has(r, /^1 files with messages have no time/);
+  x = syntheticBlocks(); x.set('viewerConfig.dat', Buffer.from('other'));
+  has(run(x), /differs from the check file/);
+  x = syntheticBlocks(); x.delete('viewerConfig.dat');
+  has(run(x), /list of digests itself could not be checked/);
+  x = syntheticBlocks(); x.set('block.1.5000.gz', x.get('block.1.5000'));
+  assert.throws(() => run(x), /two files for one block/);
+  assert.throws(() => run(new Map([...syntheticVdr(), ...syntheticBlocks()])), /two exports/);
+
+  // The page unpacks with its own program. Every form of packing gives what Node.js gives, and damage is noticed.
+  const noise = Buffer.from(Array.from({ length: 70000 }, (_, i) => Math.imul(i ^ i >>> 7, 2654435761) >>> 24)), samples = [Buffer.alloc(0), Buffer.from('a'), Buffer.alloc(100000, 7), noise, Buffer.concat([noise, Buffer.from(plain), noise])];
+  for (const s of samples) for (const level of [0, 1, 9]) for (const strategy of [0, 2, 4]) {
+    const z = gzipSync(s, { level, strategy });
+    assert.ok(s.equals(Buffer.from(unpacked(z))));
+    assert.ok(Buffer.concat([s, s]).equals(Buffer.from(unpacked(Buffer.concat([z, z])))));
+    for (const at of [12, z.length >> 1, z.length - 6]) { const d = Buffer.from(z); d[at] ^= 16; const both = [gunzipSync, unpacked].map(f => { try { return Buffer.from(f(d)).toString('latin1'); } catch { return null; } }); assert.equal(both[0], both[1]); }
+    assert.throws(() => unpacked(z.subarray(0, -1)));
+  }
+  assert.throws(() => unpacked(gzipSync(Buffer.alloc(5000)), { maxOutputLength: 4999 }), /too large/);
+
+  // Recorders that cannot be read are named by their files, with the export to ask for. Other names give no advice.
+  const other = [['log/202601010000/L_000012.log', /JCY-1900.*file with DD/], ['Log/202601010000/L0000012.log', /JCY-1800/], ['12345670101.vee', /Danelec.*Do not choose “Export raw data”/], ['260101,000000,DD,1234567.txt', /common file names.*do not publish/],
+    ['vdrdata/260101-0000/260101,000000,1234567.zip', /Consilium/], ['X-VDR.xml', /AMI/], ['MainNMEA/a.vdr', /Rutter/], ['2026010100/20260101000000.dat', /Highlander/], ['block.1.5000', /Track\.txt is missing/], ['serial.1.000000001', /Track\.txt is missing/]];
+  for (const [name, pattern] of other) {
+    assert.match(adviceFor(['readme.txt', name.replaceAll('/', '\\')]), pattern);
+    assert.doesNotMatch(adviceFor([name]), /1234567/);
+    assert.throws(() => run(new Map([[name, Buffer.from('x')]])), e => pattern.test(e.message) && /Only two FURUNO layouts/.test(e.message));
+    assert.throws(() => importLogs({ output: join(root, 'none'), sources: [{ label: 'A', path: join(root, 'in' + count) }] }), pattern);
+  }
+  for (const name of ['gyro.log', 'L01.log', '2026-01-01.txt', 'serial.txt', 'MainNMEA.txt', 'block.txt', '20260101000000.dat']) assert.equal(adviceFor([name]), null);
+  assert.match(timeless(Buffer.from('$HEHDT,1.0,T*00\r\n$HEHDT,1.1,T*00\r\n')), /without the time.*Export raw data/);
+  assert.equal(timeless(Buffer.from('2026-01-01T00:00:00Z $HEHDT,1.0,T\n2026-01-01T00:00:01Z $HEHDT,1.0,T\n')), null);
+  assert.throws(() => run(new Map([['a.txt', Buffer.from('$HEHDT,1.0,T*00\r\n$HEHDT,1.1,T*00\r\n')]])), /not a supported export/);
+  assert.throws(() => importLogs({ output: join(root, 'none'), sources: [{ label: 'A', path: join(root, 'in' + count) }] }), /No supported log line in a\.txt.*messages without the time/);
+  console.log('Recorder import: packed blocks, advice, names, places, date order, digests, missing blocks, set-aside lines, carriage returns and refusals pass.');
 } finally { rmSync(root, { recursive: true, force: true }); }

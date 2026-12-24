@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto';
 import { closeSync, mkdirSync, openSync, readSync, readdirSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { adviceFor, timeless } from './recorders.mjs';
 import { DEFAULT_TYPES, add, atReturns, blockLength, blockWriter, command, compared, outputFolder, typePattern, writeReport } from './shared.mjs';
 
 const FORMATS = {
@@ -61,6 +62,13 @@ function files(path) {
   if (!statSync(path).isDirectory()) return [path];
   return readdirSync(path, { withFileTypes: true }).filter(e => e.isFile()).map(e => join(path, e.name)).sort();
 }
+// What to ask for instead, if the names of the files or the first lines show it.
+function advice(path, file) {
+  const names = statSync(path).isDirectory() ? readdirSync(path, { recursive: true }) : [], known = adviceFor([path, ...names.map(n => join(path, String(n)))]);
+  if (known || !file) return known ? ' ' + known : '';
+  const start = Buffer.alloc(32768), fd = openSync(file, 'r');
+  try { const why = timeless(start.subarray(0, readSync(fd, start, 0, start.length))); return why ? ' ' + why : ''; } finally { closeSync(fd); }
+}
 function firstTime(path, zone) {
   for (const [text] of lines(path)) {
     const x = split(text, zone);
@@ -113,8 +121,8 @@ export function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null
     const found = files(path).filter(p => statSync(p).size || !warnings.push(`${label}: ${basename(p)} is empty.`))
       .map(p => ({ path: p, first: firstTime(p, shift) }));
     const bad = found.find(f => f.first === null);
-    if (bad) throw Error(`No supported log line in ${basename(bad.path)}. Remove it from the folder or name the files one by one.`);
-    if (!found.length) throw Error('No file for ' + label);
+    if (bad) throw Error(`No supported log line in ${basename(bad.path)}. Remove it from the folder or name the files one by one.${advice(path, bad.path)}`);
+    if (!found.length) throw Error(`No file for ${label}.${advice(path)}`);
     found.sort((a, b) => a.first - b.first);
     for (const f of found) {
       Object.assign(f, { id: all.length + 1, label, formats: new Set(), devices: new Set(), kept: 0, second60: 0, other: new Map(), aside: new Map(), largestStepBack: 0, cuts: 0, monthFirstProven: false });

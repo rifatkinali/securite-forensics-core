@@ -55,7 +55,7 @@ export function mkdirSync(path) { for (let p = clean(path); p !== '/'; p = dirna
 export const statSync = path => ({ isDirectory: () => folders.has(clean(path)), size: folders.has(clean(path)) ? 0 : found(path).length });
 export function readdirSync(path, options) {
   const inside = clean(path) + '/', names = [...files.keys()].filter(k => k.startsWith(inside) && !k.slice(inside.length).includes('/')).map(k => k.slice(inside.length));
-  return options ? names.map(name => ({ name, isFile: () => true })) : names;
+  return options?.withFileTypes ? names.map(name => ({ name, isFile: () => true })) : names;
 }
 export const readFileSync = found;
 export function writeFileSync(path, data, options) {
@@ -81,6 +81,100 @@ export const basename = path => clean(path).slice(clean(path).lastIndexOf('/') +
 export const dirname = path => clean(path).slice(0, clean(path).lastIndexOf('/')) || '/';
 export const fileURLToPath = () => '/program/tools/tool.mjs';
 export const pathToFileURL = path => ({ href: 'file://' + path });
+
+// node:zlib. GZIP (RFC 1952) with DEFLATE (RFC 1951), because the tools need it in one step and browsers offer it only in the background.
+const CRC = Int32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? n >>> 1 ^ 0xedb88320 : n >>> 1; return n; });
+const ladder = (first, step, count) => { const base = [first], extra = [0]; for (let i = 1; i < count; i++) { base.push(base[i - 1] + (1 << extra[i - 1])); extra.push(i < 2 * step ? 0 : (i >> Math.log2(step)) - 1); } return [base, extra]; };
+const [LENGTH, LENGTH_BITS] = ladder(3, 4, 28), [AWAY, AWAY_BITS] = ladder(1, 2, 30), ORDER = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+LENGTH.push(258); LENGTH_BITS.push(0);
+// A table that turns the next 15 bits into the symbol and the number of its bits.
+function codeTable(sizes) {
+  const table = new Uint16Array(32768), next = new Uint16Array(17), counts = new Uint16Array(16);
+  for (const s of sizes) counts[s]++;
+  counts[0] = 0;
+  let room = 32768;
+  for (let s = 1; s < 16; s++) { next[s + 1] = next[s] + counts[s] << 1; room -= counts[s] << 15 - s; }
+  if (room < 0) throw Error('Invalid code.');
+  sizes.forEach((s, symbol) => {
+    if (!s) return;
+    let code = next[s]++, turned = 0;
+    for (let i = 0; i < s; i++) { turned = turned << 1 | code & 1; code >>= 1; }
+    for (let i = turned; i < 32768; i += 1 << s) table[i] = symbol << 4 | s;
+  });
+  return table;
+}
+let usual;
+export function gunzipSync(bytes, { maxOutputLength = Infinity } = {}) {
+  let at = 0, hold = 0, count = 0, out = new Buffer(Math.min(Math.max(bytes.length * 4, 65536), maxOutputLength)), size = 0;
+  const byte = () => { if (at >= bytes.length) throw Error('unexpected end of file'); return bytes[at++]; };
+  const take = n => { while (count < n) { hold |= byte() << count; count += 8; } const x = hold & (1 << n) - 1; hold >>>= n; count -= n; return x; };
+  // Near the end fewer than 15 bits may be left. The missing ones are read as zero, and using them is an error.
+  const symbol = table => {
+    while (count < 15 && at < bytes.length) { hold |= bytes[at++] << count; count += 8; }
+    const x = table[hold & 32767], n = x & 15;
+    if (!n || n > count) throw Error('Invalid data.');
+    hold >>>= n; count -= n;
+    return x >> 4;
+  };
+  const room = n => {
+    if (size + n > maxOutputLength) throw Error('The file is too large.');
+    if (size + n > out.length) { const more = new Buffer(Math.min(Math.max(out.length * 2, size + n), maxOutputLength)); more.set(out.subarray(0, size)); out = more; }
+  };
+  do {
+    if (byte() !== 31 || byte() !== 139 || byte() !== 8) throw Error('incorrect header check');
+    const flags = byte(), begin = size;
+    for (let i = 0; i < 6; i++) byte();
+    if (flags & 4) for (let n = byte() | byte() << 8; n > 0; n--) byte();
+    for (const f of [8, 16]) if (flags & f) while (byte());
+    if (flags & 2) { byte(); byte(); }
+    for (let last = 0; !last;) {
+      last = take(1);
+      const kind = take(2);
+      if (kind === 0) {
+        at -= count >> 3; hold = count = 0;                        // go back to the first whole byte that was not used
+        const n = byte() | byte() << 8;
+        if ((byte() | byte() << 8) !== (n ^ 65535) || at + n > bytes.length) throw Error('Invalid data.');
+        room(n); out.set(bytes.subarray(at, at + n), size); size += n; at += n;
+        continue;
+      }
+      let letters, ways;
+      if (kind === 1) [letters, ways] = usual ??= [codeTable(Array.from({ length: 288 }, (_, i) => (i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8))), codeTable(Array(30).fill(5))];
+      else if (kind === 2) {
+        const many = take(5) + 257, far = take(5) + 1, few = take(4) + 4, first = Array(19).fill(0), sizes = [];
+        for (let i = 0; i < few; i++) first[ORDER[i]] = take(3);
+        const table = codeTable(first);
+        while (sizes.length < many + far) {
+          const s = symbol(table);
+          if (s < 16) { sizes.push(s); continue; }
+          if (s === 16 && !sizes.length) throw Error('Invalid data.');
+          const value = s === 16 ? sizes.at(-1) : 0;
+          for (let n = s === 16 ? 3 + take(2) : s === 17 ? 3 + take(3) : 11 + take(7); n > 0; n--) sizes.push(value);
+        }
+        if (sizes.length > many + far || !sizes[256]) throw Error('Invalid data.');
+        letters = codeTable(sizes.slice(0, many)); ways = codeTable(sizes.slice(many));
+      } else throw Error('Invalid data.');
+      for (;;) {
+        const s = symbol(letters);
+        if (s < 256) { if (size === out.length) room(1); out[size++] = s; continue; }
+        if (s === 256) break;
+        if (s > 285) throw Error('Invalid data.');
+        const n = LENGTH[s - 257] + take(LENGTH_BITS[s - 257]), way = symbol(ways);
+        if (way > 29) throw Error('Invalid data.');
+        const back = AWAY[way] + take(AWAY_BITS[way]);
+        if (back > size - begin) throw Error('Invalid data.');
+        room(n);
+        for (let i = 0; i < n; i++, size++) out[size] = out[size - back];
+      }
+    }
+    at -= count >> 3; hold = count = 0;
+    let crc = -1;
+    for (let i = begin; i < size; i++) crc = CRC[(crc ^ out[i]) & 255] ^ crc >>> 8;
+    const word = () => byte() | byte() << 8 | byte() << 16 | byte() << 24;
+    if (word() !== ~crc) throw Error('incorrect data check');
+    if (word() !== (size - begin | 0)) throw Error('incorrect length check');
+  } while (bytes[at] === 31 && bytes[at + 1] === 139);
+  return out.subarray(0, size);
+}
 
 // node:crypto. SHA-256 (FIPS 180-4), because the tools need it in small steps.
 const primes = Array.from({ length: 312 }, (_, i) => i).filter(n => n > 1 && !Array.from({ length: n }, (_, d) => d).some(d => d > 1 && n % d === 0));

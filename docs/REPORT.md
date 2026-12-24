@@ -9,7 +9,7 @@ After an accident or a failure the first question is often simple. What is in th
 Download [index.html](index.html) with *Download raw file* on GitHub, open it in a browser and drop the files on it. Nothing has to be installed. The page is one file that holds the core and the tools, and it also works without the internet. Its security policy forbids every network request, so the recording stays on the computer.
 
 - It reads PCAP and PCAPNG captures, the three logger formats of the [import](IMPORT.md) and prepared logs. Other files are refused with a reason.
-- It reads one export of a voyage data recorder, the [FURUNO layout](IMPORT.md#voyage-data-recorders) with one file per stream. Choose or drop the whole folder. This was checked with synthetic files only.
+- It reads two exports of voyage data recorders, both [from FURUNO](IMPORT.md#voyage-data-recorders). Choose or drop the whole folder. This was checked with synthetic files only. For some other recorders it says [what to ask for](IMPORT.md#other-recorders).
 - For logger files it asks which device is in which file, and for the clock of the logger if the file does not state it.
 - Long captures and logger files are divided into parts with one report each. Up to 512 MB can be chosen at once.
 - The digests and the places in the report belong to the files you chose, not to a prepared copy.
