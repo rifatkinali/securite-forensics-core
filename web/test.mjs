@@ -33,6 +33,38 @@ async function call(message) {
   if (error !== undefined) throw Error(error);
   return result;
 }
+// A small stand-in for the browser, so that the script of the page runs here with its own engine. It draws nothing.
+function browser() {
+  const listeners = {}, ids = new Map(), replies = [], inner = { postMessage: m => replies.push(m) }, source = page();
+  class Element {
+    constructor(tag) { Object.assign(this, { tag, hidden: false, children: [], textContent: '', text: '', style: {}, classList: { toggle() {} } }); }
+    get options() { return this.children; }
+    get value() { return this.tag === 'select' ? this.children[this.at ?? 0]?.value ?? '' : this.text; }
+    set value(v) { if (this.tag === 'select') this.at = this.children.findIndex(o => o.value === String(v)); else this.text = String(v); }
+    append(...list) { this.children.push(...list); }
+    replaceChildren(...list) { this.children = list; this.at = 0; }
+    setAttribute() {}
+    click() {}
+    querySelectorAll(tag) { return this.children.flatMap(c => [...(c.tag === tag ? [c] : []), ...c.querySelectorAll(tag)]); }
+  }
+  for (const [, tag, id] of source.matchAll(/<(\w+)[^>]*? id="([\w-]+)"/g)) ids.set(id, new Element(tag));
+  const $ = id => ids.get(id);
+  vm.runInNewContext(engine(), { self: inner, crypto: webcrypto, TextDecoder, TextEncoder, Uint8Array });
+  class Worker { async postMessage(data) { await inner.onmessage({ data }); this.onmessage({ data: replies.splice(replies.findIndex(m => m.id === data.id), 1)[0] }); } }
+  class Option extends Element { constructor(text, value) { super('option'); this.text = String(value); this.label = text; } }
+  let saved = '';
+  const screen = { document: { getElementById: $, createElement: tag => new Element(tag) }, Worker, Option, Blob: class { constructor([text]) { saved = text; } },
+    URL: { createObjectURL: () => '', revokeObjectURL() {} }, setTimeout() {}, Uint8Array, innerWidth: 1000, addEventListener: (type, f) => { listeners[type] = f; } };
+  vm.runInNewContext(source.slice(source.lastIndexOf('<script>') + 8, source.lastIndexOf('</script>')), screen);
+  const settle = async () => { const end = Date.now() + 60000; do await new Promise(yes => setTimeout(yes, 20)); while (!$('busy').hidden && Date.now() < end); assert.ok($('busy').hidden, 'The page does not finish.'); };
+  const file = f => Object.assign(new File([f.bytes], f.name), { webkitRelativePath: f.path ?? '' });
+  return { $, report: () => $('view').srcdoc, data: () => { $('data').onclick(); return saved; }, labels: () => $('names').querySelectorAll('input').map(i => i.value),
+    choose: async files => { $('file').onchange({ target: { files: files.map(file) } }); await settle(); },
+    list: async f => { await $('shipfile').onchange({ target: { files: [file(f)] } }); await settle(); },
+    drop: async entries => { listeners.drop({ type: 'drop', preventDefault() {}, dataTransfer: { files: [], items: entries.map(e => ({ webkitGetAsEntry: () => e })) } }); await settle(); },
+    turn: width => { screen.innerWidth = width; listeners.resize?.(); },
+    press: async (id, event) => { $(id)[event]({ preventDefault() {}, target: $(id) }); await settle(); } };
+}
 const same = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
 const root = mkdtempSync(join(tmpdir(), 'securite-web-'));
 let folders = 0;
@@ -292,11 +324,100 @@ try {
     await call({ step: 'start', files: [hdt('a.log', STOP - 600), hdt('b.log', STOP + 90000)] });
     await assert.rejects(ask(new Date((STOP + 90010) * 1000).toISOString().slice(0, 19) + 'Z'), /By its own clock “b\.log” covers it/);
 
+    // The page itself. Nothing that was entered for one recording reaches the next one.
+    const w = browser(), { $ } = w;
+    await w.choose([first, other]);
+    assert.ok(!$('ask').hidden && $('zone').required && $('zone').value === '');
+    $('zone').value = '+03:00';
+    await w.press('ask', 'onsubmit');
+    assert.match(w.report(), /The logger clock was entered as UTC\+03:00\./);
+    $('at').value = '2023-07-17 21:01:00'; $('clock2').value = '7';
+    await w.press('moment', 'onsubmit');
+    assert.match(w.report(), /<h2>At 21:01:00/);
+    await w.choose([second]);
+    same(['zone', 'at', 'clock2', 'offset'].map(id => $(id).value), ['', '', '', '+00:00']);
+    // An error after the question keeps the question and its answers.
+    $('names').querySelectorAll('input')[0].value = 'COM1'; $('zone').value = '+00:00';
+    await w.press('ask', 'onsubmit');
+    assert.match($('error').textContent, /Unsupported label: COM1/);
+    same([$('error').hidden, $('ask').hidden, w.labels(), $('zone').value], [false, false, ['COM1'], '+00:00']);
+    const allowed = new RegExp(`^(?:${$('names').querySelectorAll('input')[0].pattern})$`, 'v');
+    same(['COM1', 'UDP', 'TCP', '1A', 'COM', 'COM1A', 'GPS-1', 'UDP_x'].map(x => allowed.test(x)), [false, false, false, false, true, true, true, true]);
+    // The time of the event in the forms that people write.
+    await w.press('network', 'onclick');
+    assert.match(w.report(), /before 04:30:05/);
+    for (const [typed, field, zone] of [['2026-01-01T04:30:05Z', '2026-01-01 04:30:05', '+00:00'], ['2026-01-01T07:30:05+03:00', '2026-01-01 07:30:05', '+03:00'], ['2026-01-01  10:15:05 +05:45', '2026-01-01  10:15:05', '+05:45'], ['2026-01-01 4:30:05z', '2026-01-01 4:30:05', '+00:00']]) {
+      $('at').value = typed;
+      await w.press('moment', 'onsubmit');
+      same([$('error').hidden, $('at').value, $('offset').value], [true, field, zone]);
+      assert.match(w.report(), /before 04:30:05/);
+    }
+    $('at').value = '01.01.2026 04:30';
+    await w.press('moment', 'onsubmit');
+    assert.equal($('error').textContent, 'Write the time as 2026-03-14 22:16:00 and choose its clock beside it.');
+    // After the sample, the list of the ship does not bring its time back.
+    await w.choose([plant]);
+    await w.list({ name: 'ship.csv', bytes: encoded });
+    same([$('error').hidden, $('shipname').textContent, $('at').value], [true, 'ship.csv', '']);
+    assert.ok(w.data().includes(createHash('sha256').update(encoded).digest('hex')));
+    assert.match(w.report(), /Give the time of the event/);
+    await w.list({ name: 'bad.csv', bytes: Uint8Array.of(0x63, 0xfd) });
+    same([$('error').hidden, $('result').hidden, $('shipname').textContent], [false, false, 'ship.csv']);
+    // A list that is still being read when another recording is chosen does not reach it.
+    let ready;
+    const late = $('shipfile').onchange({ target: { files: [{ name: 'late.csv', arrayBuffer: () => new Promise(yes => { ready = yes; }) }] } });
+    await w.choose([plant]);
+    ready(encoded.buffer);
+    await late;
+    await w.press('moment', 'onsubmit');
+    assert.equal($('shipname').textContent, 'none');
+    // Another part is opened for the time, and a part without the time says so.
+    await w.choose([long]);
+    await w.press('ask', 'onsubmit');
+    $('at').value = '2026-01-02 01:00:30';
+    await w.press('moment', 'onsubmit');
+    same([$('part').value, $('note').hidden], [String(parts3.length - 1), false]);
+    $('part').value = '0';
+    await w.press('part', 'onchange');
+    assert.match($('note').textContent, /The report does not use it/);
+    assert.doesNotMatch(w.report(), /The minutes around it/);
+    $('part').value = String(parts3.length - 1);
+    await w.press('part', 'onchange');
+    assert.ok($('note').hidden && w.report().includes('The minutes around it'));
+    // A change of the part that fails leaves the shown report with its own number.
+    $('at').value = 'noon'; $('part').value = '0';
+    await w.press('part', 'onchange');
+    same([$('error').hidden, $('result').hidden, $('part').value], [false, false, String(parts3.length - 1)]);
+    // The frame follows the width of the screen, not the bars of a phone that come and go.
+    const content = { scrollHeight: 1500 };
+    $('view').contentDocument = { body: {}, documentElement: content };
+    $('view').onload();
+    content.scrollHeight = 3000;
+    w.turn(1000);
+    assert.equal($('view').style.height, '1504px');
+    w.turn(380);
+    assert.equal($('view').style.height, '3004px');
+    // The files beside the export of a recorder, also a capture without the usual ending.
+    await w.choose([...folder, split[0]]);
+    assert.match($('error').textContent, /is a log and was chosen together/);
+    await w.choose([...folder, { name: 'network.bin', bytes: plant.bytes }]);
+    assert.equal($('part').options.length, 2);
+    // A dropped folder, an empty one, and one that the browser does not hand over.
+    const reader = list => ({ isDirectory: true, createReader: () => { const steps = [list, []]; return { readEntries: yes => yes(steps.shift()) }; } });
+    const entry = f => ({ isFile: true, fullPath: '/' + f.path, file: yes => yes(new File([f.bytes], f.name)) });
+    await w.drop([reader(units.map(entry))]);
+    same($('names').children.map(row => row.children[0].textContent), units.map(f => f.path));
+    await w.drop([reader([])]);
+    assert.match($('error').textContent, /The folder holds no files/);
+    await w.drop([reader([{ isFile: true, file: (yes, no) => no(Error('A URI supplied to the API was malformed')) }])]);
+    assert.match($('error').textContent, /Use the button “Choose a folder”/);
+
     // The stored page is the one that these sources make, and it cannot reach the network.
     const stored = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
     assert.ok(stored === page(), 'docs/index.html is out of date. Run: node web/build.mjs > docs/index.html');
     assert.match(stored, /default-src 'none'/);
+    assert.match(stored, /@media\(max-width:600px\)\{[^\n]*#ask td\{display:block\}/);                      // names of files stay readable on a phone
     assert.ok(!/(src|href)="(?!https:\/\/github\.com\/rifatkinali\/)[^"]|@import|connect-src/.test(stored.slice(0, stored.indexOf('<script'))));
-    console.log('Page: logger files, captures, prepared logs, places in the original files, messages and the stored page pass.');
+    console.log('Page: logger files, captures, prepared logs, places in the original files, messages, the entries on the page and the stored page pass.');
   }
 } finally { rmSync(root, { recursive: true, force: true }); }
