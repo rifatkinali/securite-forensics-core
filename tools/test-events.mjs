@@ -153,12 +153,31 @@ assert.deepEqual(r.list[0].answer, { unknown: 'none' });
 r = await read([...rudderAt(500), ...series(0.5, 200, 2, t => ['R2', `IIRSA,${t < 102 ? 0 : 20},A,,V`])]);
 assert.deepEqual([orderRow(r).answer.seconds, orderRow(r).answer.others.map(a => a.seconds)], [2.5, [null]]);
 assert.match(r.page, /The rudder \(R2 IIRSA\) followed after 2\.5 s\. The rudder \(S AGRSA\) did not follow within 30 s/);
+// An order of HTD or a single order of ROR does not name a rudder. The page names the one that stays behind, also if a new order comes.
+const common = (order, angle) => [...series(0, 200, 1, t => ['A', `AGHTD,V,${order(t)}.0,R,M,N,,,,,,,,,A,A,A,`]), ...series(0.3, 200, 1, t => ['S', `AGRSA,${angle(t)[0]},A,${angle(t)[1]},A`])];
+r = await read(common(t => (t < 100 ? 0 : t < 110 ? 20 : 5), t => [t < 102 ? 0 : t < 112 ? 20 : 5, 0]));
+assert.match(r.page, /20\.0° starboard\. The starboard rudder followed after 2\.3 s\. The port rudder had not followed by the last message before the new order</);
+r = await read(common(t => (t < 100 ? 0 : 10), t => [t < 102 ? 0 : 10, 35]));                                                           // one is stuck far beyond the order
+assert.match(r.page, /The starboard rudder followed after 2\.3 s\. The port rudder did not follow within 30 s/);
+r = await read(common(t => (t < 100 ? 0 : 10), t => [t < 102 ? 0 : 10, 12]));
+assert.match(r.page, /The starboard rudder followed after 2\.3 s\. The port rudder already stood within 5° of this before the order/);
+r = await read([...series(0, 200, 1, t => ['S', `AGROR,${t < 100 ? 0 : 20},A,,V,B`]), ...series(0.3, 200, 1, t => ['S', `AGRSA,${t < 102 ? 0 : 20},A,0.0,A`])]);
+assert.match(r.page, /Rudder order<\/td><td>[^<]*The starboard rudder followed after 2\.3 s\. The port rudder did not follow within 30 s/);
+
+// A jammed rudder while the wheel is moved to and fro. No order stands for 30 s, but the page says that the rudder had not followed.
+r = await read(steer(t => (t < 40 ? 0 : Math.floor(t / 20) % 2 ? 20 : -20), () => 0));
+assert.deepEqual(r.list.slice(0, 7).map(c => [c.answer.replaced, c.answer.still]), Array(7).fill([20, true]));
+assert.match(r.page, /so this one is not judged\. The rudder had not followed by the last message before the new order/);
+r = await read(steer(t => (t < 100 ? 0 : t < 125 ? 20 : -20), () => 0).filter(([t, , body]) => body.startsWith('AGROR') || t < 105 || t > 120));      // not after a pause
+assert.deepEqual([r.list[0].answer.replaced, r.list[0].answer.still], [25, undefined]);
 
 // An order against a rudder that still moves the other way counts from where the rudder turns back.
 let angle = 0;
 const swung = Array.from({ length: 1001 }, (_, i) => { const t = i / 5, o = t < 102 ? 0 : t < 107 ? 35 : -35; angle += Math.max(-0.6, Math.min(0.6, o - angle)); return [t, 'R', `AGRSA,${angle.toFixed(1)},A,,V`]; });
 r = await read([...series(0, 200, 0.2, t => ['S', `AGROR,${t < 99.99 ? 0 : t < 104.99 ? 35 : -35},A,,V,B`]), ...swung]);
 assert.deepEqual(r.list.filter(c => c.what === 'rudder-order').map(c => c.answer.seconds), [2.2, 2.2]);
+r = await read([...series(0, 200, 1, t => ['S', `AGROR,${t < 101 ? 20 : -20},A,,V,B`]), ...series(0.3, 200, 1, t => ['S', `AGRSA,${{ 100: 10, 101: 12, 102: 13, 103: 11.5, 104: 9.5, 105: 8.5 }[Math.floor(t)] ?? (t < 100 ? 8 : 8.5)},A,,V`])]);
+assert.equal(orderRow(r).answer.seconds, 2.3);          // a short way too far, then back
 const shaking = i => (i % 2 ? 0.6 : -0.6);                                                                                              // a jammed rudder with a noisy sensor has not turned back
 assert.equal((await read(steer(t => (t < 100 ? 0 : 15), t => (t < 101 ? 0 : -10 + shaking(Math.floor(t)))))).list.find(c => c.what === 'rudder-order').answer.seconds, null);
 
@@ -213,6 +232,9 @@ assert.deepEqual([r.unusable, r.quantities.length], [20, 0]);
 // Packets, times and refusals.
 const packets = await inspect([{ name: 'a.pcap', bytes: capture(...Array.from({ length: 40 }, (_, i) => [1767236400 + i, 0, 1, msg(`AGRSA,${i < 20 ? 0 : 12},A,,V`) + '\r\n'])) }]);
 assert.deepEqual(packets.changes.list.map(c => [c.from.ref.packet, c.to.ref.packet, seconds(c.to.ns)]), [[20, 21, 20]]);
+const part = (from, to) => capture(...Array.from({ length: to - from }, (_, i) => [1767236400 + from + i, 0, 1, msg(`AGRSA,${from + i < 150 ? 0 : 20},A,,V`) + '\r\n']));
+const turned = await inspect([part(100, 200), part(0, 100)].map((bytes, i) => ({ name: i + '.pcap', bytes })));                         // captures given in the wrong order
+assert.deepEqual([brief(turned.changes.list), turned.silences], [[['rudder', 0, 20]], []]);
 assert.equal(readMoment('2026-01-01T06:25:00+03:00'), BigInt(START + 1500000) * 1000000n);
 assert.equal(readMoment('2026-01-01 03:25Z'), BigInt(START + 1500000) * 1000000n);
 assert.equal(readMoment('2028-02-29T00:00:00-14:00'), BigInt(Date.UTC(2028, 1, 29, 14)) * 1000000n);

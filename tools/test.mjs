@@ -94,8 +94,12 @@ try {
     const [, line, byte] = places[x.ref.line].split('\t').map(Number), start = new Date(Number(x.t / 1000000n)).toISOString() + ' $HEHDT,' + x.v.toFixed(2);
     assert.ok(original.startsWith(start, byte) && counted[line - 1].startsWith(start));
   }
-  r = importLogs({ output: fresh(), sources: [{ label: 'G', path: put('old.txt', iso, '\r') }] });
+  out = fresh();
+  const old = put('old.txt', iso, '\r');
+  r = importLogs({ output: out, sources: [{ label: 'G', path: old }] });
   assert.deepEqual([r.sources[0].files[0].kept, r.sources[0].files[0].cuts], [40, 39]);
+  const rows = readFileSync(join(out, r.blocks[0].name.replace('.log', '.index.tsv')), 'latin1').trim().split('\n').slice(1), lines = readFileSync(join(out, r.blocks[0].name), 'latin1').split('\n');
+  for (const [i, x] of rows.entries()) assert.ok(readFileSync(old, 'latin1').startsWith(lines[i].replace(' G: ', ' '), Number(x.split('\t')[2])));     // the byte behind a carriage return
 
   // Dates that cannot be month first, or cannot be told apart.
   assert.throws(() => importLogs({ output: fresh(), sources: [{ label: 'A', path: put('day.raw', ['07/08/2023,00:00:00.1,' + heading(1), '18/07/2023,00:00:00.1,' + heading(1)]) }], zone: '+00:00' }), /day first/);

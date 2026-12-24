@@ -103,5 +103,5 @@ export function clockCheck(groups) {
   const own = groups.find(g => g.meta.id === worst.id).data[0], [a, b] = [Number(own.t / 1000000n), Number(own.t / 1000000n) - worst.start * 1000].map(t => new Date(t));
   return { rules: CLOCK, reading: Math.max(-low, high) <= CLOCK.offset ? 'agrees' : spread > CLOCK.offset ? 'mixed' : 'differs', offset, range: [low, high], varies,
     zone: near(1800, half) && Math.abs(half) <= CLOCK.zones * 2 ? half / 2 : null, days: count,
-    swapped: count !== null && a.getUTCDate() === b.getUTCMonth() + 1 && a.getUTCMonth() + 1 === b.getUTCDate() && a.getUTCFullYear() === b.getUTCFullYear(), senders, few, jumps };
+    swapped: count !== null && a.getUTCDate() !== b.getUTCDate() && a.getUTCDate() === b.getUTCMonth() + 1 && a.getUTCMonth() + 1 === b.getUTCDate() && a.getUTCFullYear() === b.getUTCFullYear(), senders, few, jumps };
 }

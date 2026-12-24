@@ -1,4 +1,6 @@
 // Turn the data of report.mjs into one page for a browser or a printer.
+import { namesRudder } from './events.mjs';
+
 export const escape = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 const t = {
@@ -33,8 +35,8 @@ const t = {
   alert: { V: 'V, not acknowledged', S: 'S, silenced', A: 'A, acknowledged or active', O: 'O, responsibility transferred', U: 'U, ended, not acknowledged', N: 'N, normal' }, priorities: { E: 'emergency alarm', A: 'alarm', W: 'warning', C: 'caution' },
   side: ['port', 'starboard'], firstSeen: 'first seen', engineNo: 'engine', silent: 'No usable message', back: 'Messages again', set: 'Difference to the recorder clock changes', whenGap: s => `No message for ${s} in between`,
   answered: (s, who) => `${who} followed after ${s}`, notAnswered: (s, who) => `${who} did not follow within ${s}`, rudderWord: 'The rudder', rudders: { '': 'The starboard rudder', port: 'The port rudder' }, answerWord: 'The answer', starboard: 'starboard',
-  between: (a, b, who) => `${who} followed between ${a} and ${b} after the order, with no message in between`, already: who => `${who} already showed this before the order`,
-  replaced: s => `Replaced by a new order after ${s}, so this one is not judged`, notKnown: (s, who) => `It is not known whether ${who[0].toLowerCase()}${who.slice(1)} followed within ${s}`,
+  between: (a, b, who) => `${who} followed between ${a} and ${b} after the order, with no message in between`, already: (who, step) => `${who} already ${step ? `stood within ${step} of this` : 'showed this'} before the order`,
+  replaced: s => `Replaced by a new order after ${s}, so this one is not judged`, still: who => `${who} had not followed by the last message before the new order`, skipped: (s, who) => `${who} is not judged, because a new order came after ${s}`, notKnown: (s, who) => `It is not known whether ${who[0].toLowerCase()}${who.slice(1)} followed within ${s}`,
   why: { before: s => `It has no message in the ${s} before the order`, end: s => `The recording ends ${s} after the order`, stopped: a => `It has no message ${a ? `later than ${a} after` : 'after'} the order`,
     gap: (a, b, then) => `It has no message ${a ? `between ${a} and ${b}` : `in the first ${b}`} after the order. The next one ${then ? 'shows' : 'does not show'} it` },
   noAnswer: { 'rudder-order': 'The recording holds no valid angle of this rudder', any: 'The recording holds no valid rudder angle', 'telegraph-order': 'The recording holds no valid answer for this engine' },
@@ -52,6 +54,7 @@ const t = {
     nothing: 'It holds no position or heading that can be compared.',
     alone: 'No two senders gave the same quantity at about the same time, so nothing could be compared.',
     noSilence: 'No interruption of the positions and headings longer than the limit was found.', silence: (n, d, who, t) => `${n === 1 ? 'There is one interruption, ' : `There are ${n} interruptions. The longest is `}${d}: ${who}, from ${t}.`,
+    stopped: (n, d, who, t) => `${n === 1 ? 'There is one interruption of the rudder, steering, engine or thrusters, ' : `There are ${n} interruptions of the rudder, steering, engine or thrusters. The longest is `}${d}: ${who}, from ${t}.`,
     difference: (kind, x, a, b, t) => `The largest ${kind} difference is ${x}, between ${a} and ${b} at ${t}.`,
     agrees: x => `The clock of the recorder agrees with the time in the position messages, typically within ${x}.`,
     differs: (x, ahead) => `The clock of the recorder is typically ${x} ${ahead ? 'ahead of' : 'behind'} the time in the position messages. Correct the times before comparing with another recording.`,
@@ -84,8 +87,8 @@ tr{break-inside:avoid}h2{break-after:avoid}svg{display:block}.wide{overflow-x:au
 // Names and values of what changed, in the words of the page.
 export function describe(data, { number, duration, clock, ref, oneDay, name }) {
   const quantities = new Map(data.changes.quantities.map(q => [q.id, q])), all = data.changes.quantities;
-  // With two rudders the first field is the starboard one. HTD does not name a rudder.
-  const twin = all.some(q => /^rudder(-order)?$/.test(q.what) && q.part === 'port'), sided = q => twin && /^rudder(-order)?$/.test(q.what) && !q.header.endsWith('HTD') ? q.part || t.starboard : '';
+  // With two rudders the first field is the starboard one. HTD and a single order of ROR do not name a rudder.
+  const twin = all.some(q => /^rudder(-order)?$/.test(q.what) && q.part === 'port'), sided = q => twin && (q.what === 'rudder' || q.what === 'rudder-order' && namesRudder(q, all)) ? q.part || t.starboard : '';
   // Two senders of the same quantity are told apart by their source.
   const source = q => (all.some(x => x !== q && x.what === q.what && x.part === q.part) ? `, ${q.origin} ${q.header}` : '');
   const thing = q => (q.series ? `${t.things[q.what]}, ${name(q.series)}` : q.what === 'field' ? `${t.things.field} ${t.fieldPart(q.part)}${source(q)}` : [t.things[q.what], ['telegraph-order', 'telegraph-answer', 'sub-order', 'sub-answer', 'lever'].includes(q.what) ? q.part && `${t.engineNo} ${q.part}` : sided(q) || q.part].filter(Boolean).join(' ') + source(q));
@@ -106,11 +109,11 @@ export function describe(data, { number, duration, clock, ref, oneDay, name }) {
     return (q.what === 'rudder' ? (sides || q.part ? t.rudders[q.part] : t.rudderWord) : t.answerWord) + (source(q) && ` (${q.origin} ${q.header})`);
   };
   // What is recorded after an order. Where the messages do not show it, the reason is given and no judgement.
-  const reaction = (a, q) => {
+  const reaction = (a, q, further) => {
     if (a.unknown === 'none') return t.noAnswer[q.header.endsWith('HTD') ? 'any' : q.what];
-    if (a.replaced !== undefined) return t.replaced(s1(a.replaced));
     const who = whose(a.by), limit = `${data.changes.rules.answer} s`;
-    if (a.already) return t.already(who);
+    if (a.replaced !== undefined) return [!further && t.replaced(s1(a.replaced)), a.still ? t.still(who) : further && t.skipped(s1(a.replaced), who)].filter(Boolean).join('. ');
+    if (a.already) return t.already(who, q.what === 'rudder-order' && `${data.changes.rules.rudder.step}°`);
     if (a.unknown) return `${t.notKnown(limit, who)}. ${a.unknown === 'before' ? t.why.before(`${data.changes.rules.gap} s`) : a.unknown === 'end' ? t.why.end(s1(a.after)) : a.to === null ? t.why.stopped(a.from && s1(a.from)) : t.why.gap(a.from && s1(a.from), s1(a.to), a.then)}`;
     if (a.seconds === null) return t.notAnswered(limit, who);
     return a.since === undefined ? t.answered(s1(a.seconds), who) : t.between(s1(a.since), s1(a.seconds), who);
@@ -122,7 +125,7 @@ export function describe(data, { number, duration, clock, ref, oneDay, name }) {
     const q = quantities.get(c.id), notes = [], a = c.answer;
     if (c.gap) notes.push(t.whenGap(duration(c.gap)));
     if (c.from?.letter && c.to.letter && c.from.letter !== c.to.letter) notes.push(t.scales(c.from.letter, c.to.letter));
-    if (a) notes.push(...[a, ...(a.others ?? [])].map(x => reaction(x, q)));
+    if (a) notes.push(...[a, ...(a.others ?? [])].map((x, i) => reaction(x, q, i > 0)));
     const one = !c.from || !('low' in q || q.what === 'heading' || q.what === 'course');
     return { ns: one ? c.to.ns : c.from.ns, time: one ? clock(c.to.ns) : `${clock(c.from.ns)} → ${later(c.from.ns, c.to.ns)}`, what: thing(q),
       text: `${label(c.to)}${c.from ? `${value(q, c.from)} → ${value(q, c.to)}${c.turn === undefined ? '' : ` (${t.turned(c.turn === null ? null : [`${number(Math.abs(c.turn), 0)}°`, +(c.turn > 0)])})`}` : `${value(q, c.to)}, ${t.firstSeen}`}${notes.length ? `. ${notes.join('. ')}` : ''}`,
@@ -189,9 +192,10 @@ export function render(data) {
   };
 
   const said = [t.said.span(duration(data.seconds), full(data.start), full(data.end))];
-  const g = data.silences[0], pauses = data.series.filter(s => s.pauses).map(s => t.pauses(name(s.id), s.pauses.count, duration(s.pauses.longest), duration(s.pauses.seconds)));
+  // Both kinds are kept apart, so that thrusters that are switched off at sea do not hide a lost position.
+  const lost = data.silences.filter(g => !g.quantities), stopped = data.silences.filter(g => g.quantities), g = lost[0], pauses = data.series.filter(s => s.pauses).map(s => t.pauses(name(s.id), s.pauses.count, duration(s.pauses.longest), duration(s.pauses.seconds)));
   if (!data.series.length) said.push(t.said.nothing);
-  if (g) said.push(t.said.silence(data.silences.length, duration(g.seconds), whom(g), clock(g.from)));
+  if (g) said.push(t.said.silence(lost.length, duration(g.seconds), whom(g), clock(g.from)));
   if (data.series.length) {
     if (!g) said.push(t.said.noSilence);
     said.push(...pauses.slice(0, 2));
@@ -215,6 +219,7 @@ export function render(data) {
     }
   }
 
+  if (stopped.length) said.push(t.said.stopped(stopped.length, duration(stopped[0].seconds), whom(stopped[0]), clock(stopped[0].from)));
   if (m) {
     const last = [['speed', ''], ['heading', ''], ['rudder', ''], ['rudder', 'port']].map(([what, part]) => m.state.filter(s => quantities.get(s.id).what === what && quantities.get(s.id).part === part && s.age <= data.changes.rules.gap).sort((a, b) => quantities.get(b.id).count - quantities.get(a.id).count)[0]).filter(Boolean);
     if (last.length) said.push(t.said.moment(clock(m.at), last.map(s => t.said.last[quantities.get(s.id).what](value(quantities.get(s.id), s), sided(quantities.get(s.id)))).join(', ')));
@@ -222,7 +227,7 @@ export function render(data) {
   if (data.changes.list.length) said.push(t.said.changes(data.changes.list.length, Boolean(m)));
 
   const SHOWN = 8, more = list => (list.length > SHOWN ? `<p class="small">${t.more(list.length - SHOWN)}</p>` : '');
-  const crowded = data.pairs.filter(p => p.crowded);
+  const crowded = data.pairs.filter(p => p.crowded), listed = [...lost.slice(0, SHOWN), ...stopped.slice(0, SHOWN)];
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${t.title}</title><style>${STYLE}</style></head><body>
 <h1>${t.title}</h1>
@@ -234,8 +239,8 @@ ${table([['#'], [t.unknown], [t.path], [t.count, 1], [t.rate, 1], [t.when]], dat
     `<td class="path">${escape(s.origin)}</td>`, cell(number(s.count), 1), cell(`${number(s.averageMs / 1000, 1)} s`, 1), cell(presence(s))])))}
 <h2>${t.silences}</h2><p class="note">${t.silencesNote(data.rules.silenceMs / 1000)}</p>
 ${[...new Set(data.series.map(s => s.limitMs))].filter(ms => ms > data.rules.silenceMs).map(ms => `<p class="small">${t.limitOf(duration(ms / 1000), data.series.filter(s => s.limitMs === ms).map(s => name(s.id)).join(', '))}</p>`).join('')}
-${data.silences.length ? table([[t.unknown], [t.from], [t.to], [t.length], [t.place]], data.silences.slice(0, SHOWN).map(g => row([cell(escape(whom(g))), cell(clock(g.from)), cell(clock(g.to)),
-    cell(duration(g.seconds)), cell(g.id || g.quantities ? `${g.before ? ref(g.before) : t.start} → ${g.after ? ref(g.after) : t.end}` : '')]))) + more(data.silences) : `<p>${t.none}</p>`}
+${data.silences.length ? table([[t.unknown], [t.from], [t.to], [t.length], [t.place]], listed.map(g => row([cell(escape(whom(g))), cell(clock(g.from)), cell(clock(g.to)),
+    cell(duration(g.seconds)), cell(g.id || g.quantities ? `${g.before ? ref(g.before) : t.start} → ${g.after ? ref(g.after) : t.end}` : '')]))) + (data.silences.length > listed.length ? `<p class="small">${t.more(data.silences.length - listed.length)}</p>` : '') : `<p>${t.none}</p>`}
 ${pauses.map(p => `<p class="small">${p}</p>`).join('')}${data.unjudged.length ? `<p class="small">${t.unjudged(data.unjudged.map(id => escape(thing(quantities.get(id)))).join(', '))}</p>` : ''}
 <h2>${t.pairs}</h2><p class="note">${t.pairsNote(data.rules.windowMs)}</p>
 ${data.pairs.length ? table([[t.unknown], [t.compared, 1], [t.median, 1], [t.largest, 1], [t.over], [t.at], [t.repeat]], data.pairs.slice(0, SHOWN).map(p => row([

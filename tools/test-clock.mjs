@@ -64,6 +64,9 @@ const swap = Array.from({ length: 60 }, (_, s) => `${new Date(Date.UTC(2026, 4, 
 r = await inspect([{ name: 'swap.txt', bytes: new TextEncoder().encode(swap.join('\n')) }]);
 assert.deepEqual([r.time.days, r.time.swapped], [30, true]);
 assert.match(render(r), /equal if the day and the month are exchanged/);
+const may = Array.from({ length: 900 }, (_, s) => `${new Date(Date.UTC(2026, 4, s < 300 ? 5 : 35, 3, 0, s)).toISOString()} A: ${msg(`GPRMC,${new Date(Date.UTC(2026, 4, 5, 3, 0, s)).toISOString().slice(11, 19).replaceAll(':', '')}.00,A,4000.000,N,02900.000,E,1.0,1.0,050526,,,A`)}`);
+r = await inspect([{ name: 'may.txt', bytes: new TextEncoder().encode(may.join('\n')) }]);                  // 5 May says nothing about the order of day and month
+assert.deepEqual([r.time.days, r.time.swapped], [30, false]);
 
 // A clock that drifts slowly has different values at both ends and no sudden change.
 r = await check([['A', 'RMC']], { clock: s => s / 400 });

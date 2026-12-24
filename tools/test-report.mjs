@@ -51,9 +51,16 @@ data = await inspect(log([...ship, ...rudder, ...shaft, [100, 'L', 'RCPRC,50,A,,
 const named = x => x.quantities.map(id => data.changes.quantities[id - 1].what);
 assert.deepEqual(data.silences.map(x => [x.id, named(x), Math.round(x.seconds), x.after]), [[null, ['rpm', 'pitch'], 900, null], [null, ['rudder'], 600, null]]);
 page = render(data);
-assert.match(page, /There are 2 interruptions\. The longest is 15 min: Speed of shaft 1, Pitch of shaft 1, from/);
+assert.match(page, /No interruption of the positions and headings longer than the limit was found.*There are 2 interruptions of the rudder, steering, engine or thrusters\. The longest is 15 min: Speed of shaft 1, Pitch of shaft 1, from/s);
 assert.match(page, /irregularly: Engine lever engine 1\./);
 assert.match(page, /2026-01-01 23:50:00 … 2026-01-01 23:59:59|23:50:00 … 23:59:59/);
+
+// Thrusters that are switched off at sea do not hide a lost position.
+data = await inspect(log([...every(1, 0, 1200, 'G', i => (i < 500 || i > 560 ? fix('00.000') : 'GPGGA,120000,,,,,0,00,,,M,,M,,')), ...Array.from({ length: 10 }, (_, n) => every(1, 0, 300, 'T', `RCTRC,${n},50,P,,V,,B,R`)).flat()]));
+page = render(data);
+assert.equal(data.silences.length, 11);
+assert.match(page, /There is one interruption, 1 min 2 s: GPS GPGGA \(1\), from/);
+assert.match(page, /<td>GPS GPGGA \(1\)<\/td><td>2026-01-01 23:58:19<\/td>.*<td>Order to thruster 0 speed<\/td>.*2 more in the data/s);
 
 // A text log with a carriage return and no line feed. The place counts lines as the core does.
 const cut = Buffer.from(log(every(1, 0, 60, 'A', i => `HEHDT,${i < 30 ? 90 : 120}.0,T`))[0].bytes.toString().replace('\n', '\r'));

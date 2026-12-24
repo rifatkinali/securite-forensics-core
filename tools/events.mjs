@@ -141,6 +141,8 @@ export function readLog(files, groups, start = null, end = null) {
     if (meta.kind === 'heading') add('heading', '', '°', meta.header, origin, meta.id, { ...base, v: x.v });
     else if (speed >= 0) add('speed', '', ' kn', meta.header, origin, meta.id, { ...base, v: speed });
   }
+  // Several captures can be given in any order.
+  for (const { samples } of log.values()) if (samples.some((s, i) => i && s.ns < samples[i - 1].ns)) samples.sort((a, b) => (a.ns < b.ns ? -1 : a.ns > b.ns ? 1 : 0));
   const list = [...log.values()], zero = list.reduce((n, q) => (n === null || q.samples[0].ns < n ? q.samples[0].ns : n), null), last = list.reduce((n, q) => (q.samples.at(-1).ns > n ? q.samples.at(-1).ns : n), zero);
   for (const q of list) for (const s of q.samples) s.t = Number(s.ns - zero) / 1e9;
   for (const times of arrivals.values()) times.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
@@ -163,6 +165,7 @@ function turned(samples, a, b) {
 
 // Did one sender show the order? `find` returns the first message that does, `shows` tests one message. Without 30 s of its messages the answer is not known.
 // { seconds } counts from the order, and null means not within 30 s. `since` is the last message before a pause that hides the moment. `unknown` and `replaced` say why nothing can be told.
+// `still` is true if the messages before a new order came all the time and none shows the first one.
 function reaction({ given, next, end }, q, i, gap, find, shows, hides = true) {
   const { samples } = q, by = q.id, after = s => Number(s.ns - given.ns) / 1e9, window = [];
   for (let k = i + 1; k < samples.length && samples[k].t - given.t <= CHANGES.answer; k++) window.push(samples[k]);
@@ -171,8 +174,11 @@ function reaction({ given, next, end }, q, i, gap, find, shows, hides = true) {
     const before = window[window.indexOf(hit) - 1] ?? samples[i];
     return { seconds: after(hit), by, ...(hides && hit.t - Math.max(before?.t ?? -Infinity, given.t) > gap && { since: Math.max(0, before ? after(before) : 0) }), ...point(hit) };
   }
-  if (next && next.t - given.t <= CHANGES.answer) return { replaced: Number(next.ns - given.ns) / 1e9, by };
   let last = given;
+  if (next && next.t - given.t <= CHANGES.answer) {
+    const until = window.filter(s => s.ns <= next.ns), still = until.length > 0 && [...until, next].every(s => { const close = s.t - last.t <= gap; last = s; return close; });
+    return { replaced: Number(next.ns - given.ns) / 1e9, ...(still && { still }), by };
+  }
   for (const s of [...window, samples[i + 1 + window.length]].filter(Boolean)) {
     if (s.t - last.t > gap) return { unknown: 'gap', from: after(last), to: after(s), then: shows(s), by };
     if (s.t - given.t >= CHANGES.answer) return { seconds: null, by };
@@ -182,10 +188,12 @@ function reaction({ given, next, end }, q, i, gap, find, shows, hides = true) {
 }
 
 // The first movement of more than 1 degree in the direction of the order. A rudder that still moves the other way is measured from where it turns back.
+// A rudder that stands 5 degrees or more beyond the ordered angle has to come back to it.
 function rudderReaction(order, q) {
-  const { given, change, next } = order, { same, step } = CHANGES.rudder, i = q.samples.findLastIndex(s => s.ns <= given.ns), base = q.samples[i], sign = Math.sign(change.to.v - (change.from?.v ?? 0));
+  const { given, change, next } = order, { same, step } = CHANGES.rudder, i = q.samples.findLastIndex(s => s.ns <= given.ns), base = q.samples[i], asked = Math.sign(change.to.v - change.from.v);
   if (!base || given.t - base.t > CHANGES.gap) return { unknown: 'before', by: q.id };
-  if (sign * (change.to.v - base.v) <= same) return { already: true, by: q.id };
+  const need = change.to.v - base.v, sign = Math.sign(need);
+  if (asked * need <= same && Math.abs(need) < step) return { already: true, by: q.id };
   const find = later => {
     let far = base, back = null;
     for (const s of later) {
@@ -209,9 +217,13 @@ function telegraphReaction(order, q, again) {
 // The clearest answer comes first. Other senders are listed with it, because they can disagree.
 function together(answers) {
   if (!answers.length) return { unknown: 'none' };
-  const rank = a => (a.seconds > 0 || a.seconds === 0 ? 0 : a.seconds === null ? 1 : a.already ? 2 : a.replaced === undefined ? 3 : 4), [first, ...rest] = answers.sort((a, b) => rank(a) - rank(b) || (a.seconds ?? 0) - (b.seconds ?? 0));
-  return first.replaced !== undefined || !rest.length ? first : { ...first, others: rest.map(({ ns, v, ref, ...a }) => a) };
+  const rank = a => (a.seconds > 0 || a.seconds === 0 ? 0 : a.seconds === null ? 1 : a.already ? 2 : a.replaced === undefined ? 3 : a.still ? 4 : 5), [first, ...rest] = answers.sort((a, b) => rank(a) - rank(b) || (a.seconds ?? 0) - (b.seconds ?? 0));
+  const others = first.replaced === undefined ? rest : rest.filter(a => a.still);
+  return others.length ? { ...first, others: others.map(({ ns, v, ref, ...a }) => a) } : first;
 }
+
+// Does this order belong to one of two rudders? The first field of ROR is the starboard or the single order.
+export const namesRudder = (q, list) => q.header.endsWith('ROR') && list.some(x => x.what === q.what && x.part === 'port' && x.header === q.header && x.origin === q.origin);
 
 // All changes in the order of time.
 export function findChanges({ list, unusable, begin = 0, end = Infinity }) {
@@ -240,9 +252,9 @@ export function findChanges({ list, unusable, begin = 0, end = Infinity }) {
     }
     if (q.what === 'rudder-order' || q.what === 'telegraph-order') own.forEach((o, i) => orders.push({ ...o, end, next: own[i + 1]?.given, again: own.slice(i + 1).find(x => x.change.to.v === o.change.to.v)?.given }));
   }
-  // ROR names the rudder. HTD does not, so its order is compared with every rudder.
+  // ROR with an order for the port rudder names the rudders. A single order and HTD do not, so they are compared with every rudder.
   for (const o of orders) {
-    const rudder = o.q.what === 'rudder-order', named = rudder && o.q.header.endsWith('ROR');
+    const rudder = o.q.what === 'rudder-order', named = rudder && namesRudder(o.q, list);
     const answers = list.filter(q => (rudder ? q.what === 'rudder' && (!named || q.part === o.q.part) : q.what === 'telegraph-answer' && q.part === o.q.part)).map(q => (rudder ? rudderReaction(o, q) : telegraphReaction(o, q, o.again)));
     if (!rudder || !answers.length || answers.some(a => !a.already)) o.change.answer = together(answers);
   }
