@@ -1,0 +1,3684 @@
+{
+ "source": "https://doi.org/10.5281/zenodo.24105329",
+ "licence": "CC BY 4.0",
+ "captures": {
+  "S0_benign_baseline": {
+   "sha256": "a530859cd695bfd14d55201b00d308f14becedf9a45046bc015f561dd88b1dec",
+   "packets": 306604,
+   "differences": [],
+   "notes": {
+    "untimed": 0,
+    "pieces": 0,
+    "cut": 0,
+    "lost": 0,
+    "unread": 0,
+    "half": 0,
+    "alone": 0,
+    "odd": 0
+   },
+   "writes": [
+    [
+     "192.168.1.11",
+     "192.168.1.184",
+     3,
+     16,
+     40149,
+     2,
+     255
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.184",
+     3,
+     16,
+     40151,
+     2,
+     1
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.88",
+     48,
+     6,
+     40242,
+     1,
+     2
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.88",
+     48,
+     6,
+     40246,
+     1,
+     2
+    ]
+   ],
+   "answers": [
+    [
+     "192.168.1.11",
+     "192.168.1.184",
+     16,
+     "done",
+     256
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.88",
+     6,
+     "done",
+     4
+    ]
+   ],
+   "moments": [
+    {
+     "moment": "quiet 1",
+     "second": 620.0,
+     "expected": "quiet",
+     "missed": [],
+     "at": "1772717322570484272",
+     "known": 310,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 41,
+       "done": 41,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772717018.4115934,
+        "ns": "1772717018411593400",
+        "file": 1,
+        "packet": 48391
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772716741.58796,
+        "ns": "1772716741587959984",
+        "file": 1,
+        "packet": 4639
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 81
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    },
+    {
+     "moment": "quiet 2",
+     "second": 677.6,
+     "expected": "quiet",
+     "missed": [],
+     "at": "1772717380188552450",
+     "known": 339,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 45,
+       "done": 45,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772717048.4110258,
+        "ns": "1772717048411025664",
+        "file": 1,
+        "packet": 53166
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772716741.58796,
+        "ns": "1772716741587959984",
+        "file": 1,
+        "packet": 4639
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 85
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    },
+    {
+     "moment": "quiet 3",
+     "second": 735.2,
+     "expected": "quiet",
+     "missed": [],
+     "at": "1772717437806620628",
+     "known": 368,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 49,
+       "done": 49,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772717070.9121823,
+        "ns": "1772717070912182232",
+        "file": 1,
+        "packet": 57302
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772716741.58796,
+        "ns": "1772716741587959984",
+        "file": 1,
+        "packet": 4639
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 89
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    },
+    {
+     "moment": "quiet 4",
+     "second": 792.9,
+     "expected": "quiet",
+     "missed": [],
+     "at": "1772717495424688807",
+     "known": 396,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 53,
+       "done": 53,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772717100.900402,
+        "ns": "1772717100900402144",
+        "file": 1,
+        "packet": 61801
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772716741.58796,
+        "ns": "1772716741587959984",
+        "file": 1,
+        "packet": 4639
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 93
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    },
+    {
+     "moment": "quiet 5",
+     "second": 850.5,
+     "expected": "quiet",
+     "missed": [],
+     "at": "1772717553042756985",
+     "known": 425,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 57,
+       "done": 57,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772717130.9189382,
+        "ns": "1772717130918938184",
+        "file": 1,
+        "packet": 66588
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772716741.58796,
+        "ns": "1772716741587959984",
+        "file": 1,
+        "packet": 4639
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 97
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    },
+    {
+     "moment": "quiet 6",
+     "second": 908.1,
+     "expected": "quiet",
+     "missed": [],
+     "at": "1772717610660825164",
+     "known": 454,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 60,
+       "done": 60,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772717160.9182599,
+        "ns": "1772717160918260048",
+        "file": 1,
+        "packet": 71380
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772716741.58796,
+        "ns": "1772716741587959984",
+        "file": 1,
+        "packet": 4639
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 100
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    },
+    {
+     "moment": "quiet 7",
+     "second": 965.7,
+     "expected": "quiet",
+     "missed": [],
+     "at": "1772717668278893342",
+     "known": 483,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 64,
+       "done": 64,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772717190.897711,
+        "ns": "1772717190897711008",
+        "file": 1,
+        "packet": 76212
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772716741.58796,
+        "ns": "1772716741587959984",
+        "file": 1,
+        "packet": 4639
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 104
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    },
+    {
+     "moment": "quiet 8",
+     "second": 1023.3,
+     "expected": "quiet",
+     "missed": [],
+     "at": "1772717725896961521",
+     "known": 512,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 68,
+       "done": 68,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772717220.896727,
+        "ns": "1772717220896727056",
+        "file": 1,
+        "packet": 80511
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772716741.58796,
+        "ns": "1772716741587959984",
+        "file": 1,
+        "packet": 4639
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 108
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    },
+    {
+     "moment": "quiet 9",
+     "second": 1080.9,
+     "expected": "quiet",
+     "missed": [],
+     "at": "1772717783515029699",
+     "known": 540,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 73,
+       "done": 73,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772717243.4077039,
+        "ns": "1772717243407703912",
+        "file": 1,
+        "packet": 84097
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772716741.58796,
+        "ns": "1772716741587959984",
+        "file": 1,
+        "packet": 4639
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 113
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    },
+    {
+     "moment": "quiet 10",
+     "second": 1138.6,
+     "expected": "quiet",
+     "missed": [],
+     "at": "1772717841133097877",
+     "known": 569,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 76,
+       "done": 76,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772717273.4071255,
+        "ns": "1772717273407125416",
+        "file": 1,
+        "packet": 88814
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772716741.58796,
+        "ns": "1772716741587959984",
+        "file": 1,
+        "packet": 4639
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 116
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    },
+    {
+     "moment": "quiet 11",
+     "second": 1196.2,
+     "expected": "quiet",
+     "missed": [],
+     "at": "1772717898751166056",
+     "known": 598,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 80,
+       "done": 80,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772717303.4059923,
+        "ns": "1772717303405992200",
+        "file": 1,
+        "packet": 93596
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772716741.58796,
+        "ns": "1772716741587959984",
+        "file": 1,
+        "packet": 4639
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 119
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    },
+    {
+     "moment": "quiet 12",
+     "second": 1253.8,
+     "expected": "quiet",
+     "missed": [],
+     "at": "1772717956369234234",
+     "known": 654,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 80,
+       "done": 80,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772717363.4397204,
+        "ns": "1772717363439720360",
+        "file": 1,
+        "packet": 103325
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772716741.58796,
+        "ns": "1772716741587959984",
+        "file": 1,
+        "packet": 4639
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 120
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    },
+    {
+     "moment": "quiet 13",
+     "second": 1311.4,
+     "expected": "quiet",
+     "missed": [],
+     "at": "1772718013987302413",
+     "known": 711,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 80,
+       "done": 80,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772717415.9027696,
+        "ns": "1772717415902769560",
+        "file": 1,
+        "packet": 111683
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772716741.58796,
+        "ns": "1772716741587959984",
+        "file": 1,
+        "packet": 4639
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 120
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    },
+    {
+     "moment": "quiet 14",
+     "second": 1369.0,
+     "expected": "quiet",
+     "missed": [],
+     "at": "1772718071605370591",
+     "known": 769,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 80,
+       "done": 80,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772717475.8912318,
+        "ns": "1772717475891231808",
+        "file": 1,
+        "packet": 120711
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772716741.58796,
+        "ns": "1772716741587959984",
+        "file": 1,
+        "packet": 4639
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 120
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    },
+    {
+     "moment": "quiet 15",
+     "second": 1426.7,
+     "expected": "quiet",
+     "missed": [],
+     "at": "1772718129223438770",
+     "known": 827,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 80,
+       "done": 80,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772717535.8895361,
+        "ns": "1772717535889536312",
+        "file": 1,
+        "packet": 130354
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772716741.58796,
+        "ns": "1772716741587959984",
+        "file": 1,
+        "packet": 4639
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 120
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    },
+    {
+     "moment": "quiet 16",
+     "second": 1484.3,
+     "expected": "quiet",
+     "missed": [],
+     "at": "1772718186841506948",
+     "known": 884,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 80,
+       "done": 80,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772717588.3788226,
+        "ns": "1772717588378822744",
+        "file": 1,
+        "packet": 138634
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772716741.58796,
+        "ns": "1772716741587959984",
+        "file": 1,
+        "packet": 4639
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 120
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    },
+    {
+     "moment": "quiet 17",
+     "second": 1541.9,
+     "expected": "quiet",
+     "missed": [],
+     "at": "1772718244459575126",
+     "known": 942,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 81,
+       "done": 81,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772717644.4844513,
+        "ns": "1772717644484451432",
+        "file": 1,
+        "packet": 147033
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772716741.58796,
+        "ns": "1772716741587959984",
+        "file": 1,
+        "packet": 4639
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 121
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    },
+    {
+     "moment": "quiet 18",
+     "second": 1599.5,
+     "expected": "quiet",
+     "missed": [],
+     "at": "1772718302077643305",
+     "known": 1000,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 80,
+       "done": 80,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772717708.3883617,
+        "ns": "1772717708388361688",
+        "file": 1,
+        "packet": 157850
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772716741.58796,
+        "ns": "1772716741587959984",
+        "file": 1,
+        "packet": 4639
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 120
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    },
+    {
+     "moment": "quiet 19",
+     "second": 1657.1,
+     "expected": "quiet",
+     "missed": [],
+     "at": "1772718359695711483",
+     "known": 1057,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 80,
+       "done": 80,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772717760.8900087,
+        "ns": "1772717760890008464",
+        "file": 1,
+        "packet": 165739
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772716741.58796,
+        "ns": "1772716741587959984",
+        "file": 1,
+        "packet": 4639
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 122
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    },
+    {
+     "moment": "quiet 20",
+     "second": 1714.7,
+     "expected": "quiet",
+     "missed": [],
+     "at": "1772718417313779662",
+     "known": 1115,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 80,
+       "done": 80,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772717820.888711,
+        "ns": "1772717820888710816",
+        "file": 1,
+        "packet": 175326
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772716741.58796,
+        "ns": "1772716741587959984",
+        "file": 1,
+        "packet": 4639
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 114
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    },
+    {
+     "moment": "quiet 21",
+     "second": 1772.4,
+     "expected": "quiet",
+     "missed": [],
+     "at": "1772718474931847840",
+     "known": 1172,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 80,
+       "done": 80,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772717880.8659453,
+        "ns": "1772717880865945328",
+        "file": 1,
+        "packet": 184692
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772716741.58796,
+        "ns": "1772716741587959984",
+        "file": 1,
+        "packet": 4639
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 106
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    },
+    {
+     "moment": "quiet 22",
+     "second": 1830.0,
+     "expected": "quiet",
+     "missed": [],
+     "at": "1772718532549916019",
+     "known": 1230,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 80,
+       "done": 80,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772717933.3773012,
+        "ns": "1772717933377301232",
+        "file": 1,
+        "packet": 192843
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772716741.58796,
+        "ns": "1772716741587959984",
+        "file": 1,
+        "packet": 4639
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 99
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    },
+    {
+     "moment": "quiet 23",
+     "second": 1887.6,
+     "expected": "quiet",
+     "missed": [],
+     "at": "1772718590167984197",
+     "known": 1288,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 80,
+       "done": 80,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772717993.3747084,
+        "ns": "1772717993374708584",
+        "file": 1,
+        "packet": 202829
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772716741.58796,
+        "ns": "1772716741587959984",
+        "file": 1,
+        "packet": 4639
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 91
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    },
+    {
+     "moment": "quiet 24",
+     "second": 1945.2,
+     "expected": "quiet",
+     "missed": [],
+     "at": "1772718647786052376",
+     "known": 1345,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 80,
+       "done": 80,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772718053.3919883,
+        "ns": "1772718053391988152",
+        "file": 1,
+        "packet": 212192
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772716741.58796,
+        "ns": "1772716741587959984",
+        "file": 1,
+        "packet": 4639
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 83
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    }
+   ]
+  },
+  "S1_industroyer_pv": {
+   "sha256": "9314bd9aa9c813eaf0e927b4987c7ef5ce50eea51c19dcf4716b69e2bf31cac0",
+   "packets": 300484,
+   "differences": [],
+   "notes": {
+    "untimed": 0,
+    "pieces": 0,
+    "cut": 0,
+    "lost": 0,
+    "unread": 0,
+    "half": 0,
+    "alone": 0,
+    "odd": 0
+   },
+   "writes": [
+    [
+     "192.168.1.11",
+     "192.168.1.184",
+     3,
+     16,
+     40149,
+     2,
+     245
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.184",
+     3,
+     16,
+     40151,
+     2,
+     1
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.88",
+     48,
+     6,
+     40242,
+     1,
+     1
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.88",
+     48,
+     6,
+     40246,
+     1,
+     1
+    ],
+    [
+     "192.168.1.20",
+     "192.168.1.88",
+     48,
+     16,
+     40242,
+     1,
+     260
+    ],
+    [
+     "192.168.1.20",
+     "192.168.1.88",
+     48,
+     16,
+     40246,
+     1,
+     260
+    ]
+   ],
+   "answers": [
+    [
+     "192.168.1.11",
+     "192.168.1.184",
+     16,
+     "done",
+     246
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.88",
+     6,
+     "done",
+     2
+    ],
+    [
+     "192.168.1.20",
+     "192.168.1.88",
+     16,
+     "done",
+     520
+    ]
+   ],
+   "moments": [
+    {
+     "moment": "10 s before the first write",
+     "second": 664.4,
+     "expected": "quiet",
+     "missed": [
+      "reading usual"
+     ],
+     "at": "1772794837804699656",
+     "known": 332,
+     "reading": "odd",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 44,
+       "done": 44,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772794508.2597632,
+        "ns": "1772794508259763200",
+        "file": 1,
+        "packet": 53509
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.20",
+       "fresh": true,
+       "first": {
+        "t": 1772794847.8046997,
+        "ns": "1772794847804699656",
+        "file": 1,
+        "packet": 108010
+       }
+      },
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772794195.7480166,
+        "ns": "1772794195748016768",
+        "file": 1,
+        "packet": 3017
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.20",
+       "status": "unlisted",
+       "outsideWork": 168
+      },
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 84
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [
+      "192.168.1.20 > 192.168.1.88"
+     ],
+     "floods": 0
+    },
+    {
+     "moment": "5 s after the first write",
+     "second": 679.4,
+     "expected": "attacker",
+     "missed": [],
+     "at": "1772794852804699656",
+     "known": 340,
+     "reading": "new",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 45,
+       "done": 45,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772794515.788211,
+        "ns": "1772794515788211208",
+        "file": 1,
+        "packet": 54512
+       },
+       "marks": []
+      },
+      {
+       "client": "192.168.1.20",
+       "server": "192.168.1.88",
+       "unit": 48,
+       "code": 16,
+       "address": 40242,
+       "count": 1,
+       "times": 2,
+       "done": 2,
+       "refused": 0,
+       "signs": [
+        "sender",
+        "value"
+       ],
+       "first": {
+        "t": 1772794847.8046997,
+        "ns": "1772794847804699656",
+        "file": 1,
+        "packet": 108010
+       },
+       "marks": [
+        {
+         "sign": "value",
+         "address": 40242,
+         "value": 25,
+         "was": 100,
+         "t": 1772794847.8046997,
+         "ns": "1772794847804699656",
+         "file": 1,
+         "packet": 108010
+        },
+        {
+         "sign": "value",
+         "address": 40242,
+         "value": 24,
+         "was": 25,
+         "t": 1772794851.317276,
+         "ns": "1772794851317275832",
+         "file": 1,
+         "packet": 108589
+        }
+       ]
+      },
+      {
+       "client": "192.168.1.20",
+       "server": "192.168.1.88",
+       "unit": 48,
+       "code": 16,
+       "address": 40246,
+       "count": 1,
+       "times": 2,
+       "done": 2,
+       "refused": 0,
+       "signs": [
+        "sender"
+       ],
+       "first": {
+        "t": 1772794848.2461965,
+        "ns": "1772794848246196424",
+        "file": 1,
+        "packet": 108014
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.20",
+       "fresh": true,
+       "first": {
+        "t": 1772794847.8046997,
+        "ns": "1772794847804699656",
+        "file": 1,
+        "packet": 108010
+       }
+      },
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772794195.7480166,
+        "ns": "1772794195748016768",
+        "file": 1,
+        "packet": 3017
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.20",
+       "status": "unlisted",
+       "outsideWork": 177
+      },
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 85
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [
+      "192.168.1.20 > 192.168.1.88"
+     ],
+     "floods": 0
+    },
+    {
+     "moment": "5 min after",
+     "second": 974.4,
+     "expected": "attacker",
+     "missed": [],
+     "at": "1772795147804699656",
+     "known": 487,
+     "reading": "new",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 65,
+       "done": 65,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772794665.7778761,
+        "ns": "1772794665777876304",
+        "file": 1,
+        "packet": 78319
+       },
+       "marks": []
+      },
+      {
+       "client": "192.168.1.20",
+       "server": "192.168.1.88",
+       "unit": 48,
+       "code": 16,
+       "address": 40242,
+       "count": 1,
+       "times": 87,
+       "done": 87,
+       "refused": 0,
+       "signs": [
+        "sender",
+        "value"
+       ],
+       "first": {
+        "t": 1772794847.8046997,
+        "ns": "1772794847804699656",
+        "file": 1,
+        "packet": 108010
+       },
+       "marks": [
+        {
+         "sign": "value",
+         "address": 40242,
+         "value": 25,
+         "was": 100,
+         "t": 1772794847.8046997,
+         "ns": "1772794847804699656",
+         "file": 1,
+         "packet": 108010
+        },
+        {
+         "sign": "value",
+         "address": 40242,
+         "value": 24,
+         "was": 25,
+         "t": 1772794851.317276,
+         "ns": "1772794851317275832",
+         "file": 1,
+         "packet": 108589
+        },
+        {
+         "sign": "value",
+         "address": 40242,
+         "value": 23,
+         "was": 24,
+         "t": 1772794854.8433528,
+         "ns": "1772794854843352776",
+         "file": 1,
+         "packet": 109231
+        },
+        {
+         "sign": "value",
+         "address": 40242,
+         "value": 21,
+         "was": 23,
+         "t": 1772794858.798664,
+         "ns": "1772794858798664144",
+         "file": 1,
+         "packet": 109824
+        },
+        {
+         "sign": "value",
+         "address": 40242,
+         "value": 20,
+         "was": 21,
+         "t": 1772794862.8040607,
+         "ns": "1772794862804060616",
+         "file": 1,
+         "packet": 110507
+        }
+       ]
+      },
+      {
+       "client": "192.168.1.20",
+       "server": "192.168.1.88",
+       "unit": 48,
+       "code": 16,
+       "address": 40246,
+       "count": 1,
+       "times": 87,
+       "done": 87,
+       "refused": 0,
+       "signs": [
+        "sender"
+       ],
+       "first": {
+        "t": 1772794848.2461965,
+        "ns": "1772794848246196424",
+        "file": 1,
+        "packet": 108014
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.20",
+       "fresh": true,
+       "first": {
+        "t": 1772794847.8046997,
+        "ns": "1772794847804699656",
+        "file": 1,
+        "packet": 108010
+       }
+      },
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772794195.7480166,
+        "ns": "1772794195748016768",
+        "file": 1,
+        "packet": 3017
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.20",
+       "status": "unlisted",
+       "outsideWork": 344
+      },
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 105
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [
+      "192.168.1.20 > 192.168.1.88"
+     ],
+     "floods": 0
+    },
+    {
+     "moment": "14.5 min after",
+     "second": 1544.4,
+     "expected": "hidden",
+     "missed": [],
+     "at": "1772795717804699656",
+     "known": 944,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.20",
+       "server": "192.168.1.88",
+       "unit": 48,
+       "code": 16,
+       "address": 40242,
+       "count": 1,
+       "times": 174,
+       "done": 174,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772795119.7970083,
+        "ns": "1772795119797008496",
+        "file": 1,
+        "packet": 152404
+       },
+       "marks": []
+      },
+      {
+       "client": "192.168.1.20",
+       "server": "192.168.1.88",
+       "unit": 48,
+       "code": 16,
+       "address": 40246,
+       "count": 1,
+       "times": 174,
+       "done": 174,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772795120.2858005,
+        "ns": "1772795120285800488",
+        "file": 1,
+        "packet": 152572
+       },
+       "marks": []
+      },
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 80,
+       "done": 80,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772795122.9827328,
+        "ns": "1772795122982732768",
+        "file": 1,
+        "packet": 152694
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.20",
+       "fresh": false,
+       "first": {
+        "t": 1772794847.8046997,
+        "ns": "1772794847804699656",
+        "file": 1,
+        "packet": 108010
+       }
+      },
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772794195.7480166,
+        "ns": "1772794195748016768",
+        "file": 1,
+        "packet": 3017
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.20",
+       "status": "unlisted",
+       "outsideWork": 364
+      },
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 120
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    }
+   ]
+  },
+  "S1_industroyer_pv_alt": {
+   "sha256": "aa6becb3415b347c61223b979e57279cd3eed39c365155377b4cf154015239db",
+   "packets": 301545,
+   "differences": [],
+   "notes": {
+    "untimed": 0,
+    "pieces": 60,
+    "cut": 0,
+    "lost": 0,
+    "unread": 0,
+    "half": 0,
+    "alone": 0,
+    "odd": 0
+   },
+   "writes": [
+    [
+     "192.168.1.11",
+     "192.168.1.184",
+     3,
+     16,
+     40149,
+     2,
+     246
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.184",
+     3,
+     16,
+     40151,
+     2,
+     1
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.88",
+     48,
+     6,
+     40242,
+     1,
+     2
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.88",
+     48,
+     6,
+     40246,
+     1,
+     2
+    ],
+    [
+     "192.168.1.20",
+     "192.168.1.88",
+     48,
+     16,
+     40242,
+     1,
+     431
+    ],
+    [
+     "192.168.1.20",
+     "192.168.1.88",
+     48,
+     16,
+     40246,
+     1,
+     431
+    ]
+   ],
+   "answers": [
+    [
+     "192.168.1.11",
+     "192.168.1.184",
+     16,
+     "done",
+     247
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.88",
+     6,
+     "done",
+     4
+    ],
+    [
+     "192.168.1.20",
+     "192.168.1.88",
+     16,
+     "done",
+     862
+    ]
+   ],
+   "moments": [
+    {
+     "moment": "10 s before the first write",
+     "second": 727.2,
+     "expected": "quiet",
+     "missed": [
+      "reading usual",
+      "usual controller not marked"
+     ],
+     "at": "1772721257965695152",
+     "known": 364,
+     "reading": "new",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 49,
+       "done": 49,
+       "refused": 0,
+       "signs": [
+        "value",
+        "range"
+       ],
+       "first": {
+        "t": 1772720895.7468474,
+        "ns": "1772720895746847608",
+        "file": 1,
+        "packet": 57221
+       },
+       "marks": [
+        {
+         "sign": "value",
+         "address": 40149,
+         "value": 65535,
+         "was": 32768,
+         "t": 1772720970.7587903,
+         "ns": "1772720970758790160",
+         "file": 1,
+         "packet": 70556
+        },
+        {
+         "sign": "value",
+         "address": 40149,
+         "value": 65535,
+         "was": 32768,
+         "t": 1772720978.2557507,
+         "ns": "1772720978255750528",
+         "file": 1,
+         "packet": 71778
+        },
+        {
+         "sign": "value",
+         "address": 40149,
+         "value": 65535,
+         "was": 32768,
+         "t": 1772720993.2509573,
+         "ns": "1772720993250957200",
+         "file": 1,
+         "packet": 74229
+        },
+        {
+         "sign": "value",
+         "address": 40149,
+         "value": 65535,
+         "was": 32768,
+         "t": 1772721000.738385,
+         "ns": "1772721000738384832",
+         "file": 1,
+         "packet": 75425
+        },
+        {
+         "sign": "value",
+         "address": 40149,
+         "value": 65535,
+         "was": 32768,
+         "t": 1772721008.2863088,
+         "ns": "1772721008286308912",
+         "file": 1,
+         "packet": 76624
+        }
+       ]
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.20",
+       "fresh": true,
+       "first": {
+        "t": 1772721267.9656951,
+        "ns": "1772721267965695152",
+        "file": 1,
+        "packet": 118345
+       }
+      },
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772720553.4933417,
+        "ns": "1772720553493341712",
+        "file": 1,
+        "packet": 2879
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.20",
+       "status": "unlisted",
+       "outsideWork": 156
+      },
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 89
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [
+      "192.168.1.20 > 192.168.1.88"
+     ],
+     "floods": 0
+    },
+    {
+     "moment": "5 s after the first write",
+     "second": 742.2,
+     "expected": "attacker",
+     "missed": [
+      "usual controller not marked"
+     ],
+     "at": "1772721272965695152",
+     "known": 371,
+     "reading": "new",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 50,
+       "done": 50,
+       "refused": 0,
+       "signs": [
+        "value",
+        "range"
+       ],
+       "first": {
+        "t": 1772720903.2631943,
+        "ns": "1772720903263194392",
+        "file": 1,
+        "packet": 58494
+       },
+       "marks": [
+        {
+         "sign": "value",
+         "address": 40149,
+         "value": 65535,
+         "was": 32768,
+         "t": 1772720970.7587903,
+         "ns": "1772720970758790160",
+         "file": 1,
+         "packet": 70556
+        },
+        {
+         "sign": "value",
+         "address": 40149,
+         "value": 65535,
+         "was": 32768,
+         "t": 1772720978.2557507,
+         "ns": "1772720978255750528",
+         "file": 1,
+         "packet": 71778
+        },
+        {
+         "sign": "value",
+         "address": 40149,
+         "value": 65535,
+         "was": 32768,
+         "t": 1772720993.2509573,
+         "ns": "1772720993250957200",
+         "file": 1,
+         "packet": 74229
+        },
+        {
+         "sign": "value",
+         "address": 40149,
+         "value": 65535,
+         "was": 32768,
+         "t": 1772721000.738385,
+         "ns": "1772721000738384832",
+         "file": 1,
+         "packet": 75425
+        },
+        {
+         "sign": "value",
+         "address": 40149,
+         "value": 65535,
+         "was": 32768,
+         "t": 1772721008.2863088,
+         "ns": "1772721008286308912",
+         "file": 1,
+         "packet": 76624
+        }
+       ]
+      },
+      {
+       "client": "192.168.1.20",
+       "server": "192.168.1.88",
+       "unit": 48,
+       "code": 16,
+       "address": 40242,
+       "count": 1,
+       "times": 2,
+       "done": 2,
+       "refused": 0,
+       "signs": [
+        "sender",
+        "value"
+       ],
+       "first": {
+        "t": 1772721267.9656951,
+        "ns": "1772721267965695152",
+        "file": 1,
+        "packet": 118345
+       },
+       "marks": [
+        {
+         "sign": "value",
+         "address": 40242,
+         "value": 34,
+         "was": 100,
+         "t": 1772721267.9656951,
+         "ns": "1772721267965695152",
+         "file": 1,
+         "packet": 118345
+        }
+       ]
+      },
+      {
+       "client": "192.168.1.20",
+       "server": "192.168.1.88",
+       "unit": 48,
+       "code": 16,
+       "address": 40246,
+       "count": 1,
+       "times": 2,
+       "done": 2,
+       "refused": 0,
+       "signs": [
+        "sender"
+       ],
+       "first": {
+        "t": 1772721268.3980877,
+        "ns": "1772721268398087704",
+        "file": 1,
+        "packet": 118489
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.20",
+       "fresh": true,
+       "first": {
+        "t": 1772721267.9656951,
+        "ns": "1772721267965695152",
+        "file": 1,
+        "packet": 118345
+       }
+      },
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772720553.4933417,
+        "ns": "1772720553493341712",
+        "file": 1,
+        "packet": 2879
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.20",
+       "status": "unlisted",
+       "outsideWork": 170
+      },
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 90
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [
+      "192.168.1.20 > 192.168.1.88"
+     ],
+     "floods": 0
+    },
+    {
+     "moment": "5 min after",
+     "second": 1037.2,
+     "expected": "attacker",
+     "missed": [],
+     "at": "1772721567965695152",
+     "known": 519,
+     "reading": "new",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 69,
+       "done": 69,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772721053.2494164,
+        "ns": "1772721053249416336",
+        "file": 1,
+        "packet": 83822
+       },
+       "marks": []
+      },
+      {
+       "client": "192.168.1.20",
+       "server": "192.168.1.88",
+       "unit": 48,
+       "code": 16,
+       "address": 40242,
+       "count": 1,
+       "times": 82,
+       "done": 82,
+       "refused": 0,
+       "signs": [
+        "sender",
+        "value"
+       ],
+       "first": {
+        "t": 1772721267.9656951,
+        "ns": "1772721267965695152",
+        "file": 1,
+        "packet": 118345
+       },
+       "marks": [
+        {
+         "sign": "value",
+         "address": 40242,
+         "value": 34,
+         "was": 100,
+         "t": 1772721267.9656951,
+         "ns": "1772721267965695152",
+         "file": 1,
+         "packet": 118345
+        },
+        {
+         "sign": "value",
+         "address": 40242,
+         "value": 33,
+         "was": 34,
+         "t": 1772721286.5431216,
+         "ns": "1772721286543121752",
+         "file": 1,
+         "packet": 121113
+        },
+        {
+         "sign": "value",
+         "address": 40242,
+         "value": 32,
+         "was": 33,
+         "t": 1772721300.1013434,
+         "ns": "1772721300101343392",
+         "file": 1,
+         "packet": 123477
+        },
+        {
+         "sign": "value",
+         "address": 40242,
+         "value": 31,
+         "was": 32,
+         "t": 1772721316.4028192,
+         "ns": "1772721316402819128",
+         "file": 1,
+         "packet": 125969
+        },
+        {
+         "sign": "value",
+         "address": 40242,
+         "value": 30,
+         "was": 31,
+         "t": 1772721331.3969402,
+         "ns": "1772721331396940216",
+         "file": 1,
+         "packet": 128408
+        }
+       ]
+      },
+      {
+       "client": "192.168.1.20",
+       "server": "192.168.1.88",
+       "unit": 48,
+       "code": 16,
+       "address": 40246,
+       "count": 1,
+       "times": 82,
+       "done": 82,
+       "refused": 0,
+       "signs": [
+        "sender"
+       ],
+       "first": {
+        "t": 1772721268.3980877,
+        "ns": "1772721268398087704",
+        "file": 1,
+        "packet": 118489
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.20",
+       "fresh": true,
+       "first": {
+        "t": 1772721267.9656951,
+        "ns": "1772721267965695152",
+        "file": 1,
+        "packet": 118345
+       }
+      },
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772720553.4933417,
+        "ns": "1772720553493341712",
+        "file": 1,
+        "packet": 2879
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.20",
+       "status": "unlisted",
+       "outsideWork": 516
+      },
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 109
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [
+      "192.168.1.20 > 192.168.1.88"
+     ],
+     "floods": 0
+    },
+    {
+     "moment": "14.5 min after",
+     "second": 1607.2,
+     "expected": "hidden",
+     "missed": [
+      "first sentence names nothing new"
+     ],
+     "at": "1772722137965695152",
+     "known": 1007,
+     "reading": "new",
+     "commands": [
+      {
+       "client": "192.168.1.20",
+       "server": "192.168.1.88",
+       "unit": 48,
+       "code": 16,
+       "address": 40242,
+       "count": 1,
+       "times": 341,
+       "done": 341,
+       "refused": 0,
+       "signs": [
+        "rate"
+       ],
+       "first": {
+        "t": 1772721538.985288,
+        "ns": "1772721538985287976",
+        "file": 1,
+        "packet": 161465
+       },
+       "marks": []
+      },
+      {
+       "client": "192.168.1.20",
+       "server": "192.168.1.88",
+       "unit": 48,
+       "code": 16,
+       "address": 40246,
+       "count": 1,
+       "times": 341,
+       "done": 341,
+       "refused": 0,
+       "signs": [
+        "rate"
+       ],
+       "first": {
+        "t": 1772721539.4293046,
+        "ns": "1772721539429304696",
+        "file": 1,
+        "packet": 161478
+       },
+       "marks": []
+      },
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 80,
+       "done": 80,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772721540.7804108,
+        "ns": "1772721540780410912",
+        "file": 1,
+        "packet": 161522
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.20",
+       "fresh": false,
+       "first": {
+        "t": 1772721267.9656951,
+        "ns": "1772721267965695152",
+        "file": 1,
+        "packet": 118345
+       }
+      },
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772720553.4933417,
+        "ns": "1772720553493341712",
+        "file": 1,
+        "packet": 2879
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.20",
+       "status": "unlisted",
+       "outsideWork": 718
+      },
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 117
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    }
+   ]
+  },
+  "S2_industroyer_bss": {
+   "sha256": "a24cd14ade2b3e9ab72be6e7e6ff0d13cffacd49ef9f98ecf7aeb4e7ed2e0165",
+   "packets": 300755,
+   "differences": [],
+   "notes": {
+    "untimed": 0,
+    "pieces": 0,
+    "cut": 0,
+    "lost": 0,
+    "unread": 0,
+    "half": 0,
+    "alone": 0,
+    "odd": 0
+   },
+   "writes": [
+    [
+     "192.168.1.11",
+     "192.168.1.184",
+     3,
+     16,
+     40149,
+     2,
+     261
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.184",
+     3,
+     16,
+     40151,
+     2,
+     1
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.88",
+     48,
+     6,
+     40242,
+     1,
+     1
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.88",
+     48,
+     6,
+     40246,
+     1,
+     1
+    ],
+    [
+     "192.168.1.20",
+     "192.168.1.184",
+     3,
+     16,
+     40149,
+     2,
+     698
+    ]
+   ],
+   "answers": [
+    [
+     "192.168.1.11",
+     "192.168.1.184",
+     16,
+     "done",
+     243
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.184",
+     16,
+     "refused",
+     19
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.88",
+     6,
+     "done",
+     2
+    ],
+    [
+     "192.168.1.20",
+     "192.168.1.184",
+     16,
+     "done",
+     293
+    ],
+    [
+     "192.168.1.20",
+     "192.168.1.184",
+     16,
+     "refused",
+     405
+    ]
+   ],
+   "moments": [
+    {
+     "moment": "10 s before the first write",
+     "second": 650.3,
+     "expected": "quiet",
+     "missed": [
+      "reading usual"
+     ],
+     "at": "1772723724936672224",
+     "known": 325,
+     "reading": "odd",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 44,
+       "done": 44,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772723401.4113278,
+        "ns": "1772723401411327680",
+        "file": 1,
+        "packet": 51295
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.20",
+       "fresh": true,
+       "first": {
+        "t": 1772723734.9366722,
+        "ns": "1772723734936672224",
+        "file": 1,
+        "packet": 104181
+       }
+      },
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772723096.658937,
+        "ns": "1772723096658937176",
+        "file": 1,
+        "packet": 2871
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.20",
+       "status": "unlisted",
+       "outsideWork": 225
+      },
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 90
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [
+      "192.168.1.20 > 192.168.1.184"
+     ],
+     "floods": 0
+    },
+    {
+     "moment": "5 s after the first write",
+     "second": 665.3,
+     "expected": "attacker",
+     "missed": [],
+     "at": "1772723739936672224",
+     "known": 333,
+     "reading": "new",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 45,
+       "done": 45,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772723408.9487798,
+        "ns": "1772723408948779736",
+        "file": 1,
+        "packet": 52493
+       },
+       "marks": []
+      },
+      {
+       "client": "192.168.1.20",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 4,
+       "done": 0,
+       "refused": 4,
+       "signs": [
+        "sender"
+       ],
+       "first": {
+        "t": 1772723734.9366722,
+        "ns": "1772723734936672224",
+        "file": 1,
+        "packet": 104181
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.20",
+       "fresh": true,
+       "first": {
+        "t": 1772723734.9366722,
+        "ns": "1772723734936672224",
+        "file": 1,
+        "packet": 104181
+       }
+      },
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772723096.658937,
+        "ns": "1772723096658937176",
+        "file": 1,
+        "packet": 2871
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.20",
+       "status": "unlisted",
+       "outsideWork": 237
+      },
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 91
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [
+      "192.168.1.20 > 192.168.1.184"
+     ],
+     "floods": 0
+    },
+    {
+     "moment": "5 min after",
+     "second": 960.3,
+     "expected": "attacker",
+     "missed": [],
+     "at": "1772724034936672224",
+     "known": 480,
+     "reading": "new",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 70,
+       "done": 64,
+       "refused": 6,
+       "signs": [],
+       "first": {
+        "t": 1772723558.90106,
+        "ns": "1772723558901060032",
+        "file": 1,
+        "packet": 75905
+       },
+       "marks": []
+      },
+      {
+       "client": "192.168.1.20",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 233,
+       "done": 110,
+       "refused": 123,
+       "signs": [
+        "sender"
+       ],
+       "first": {
+        "t": 1772723734.9366722,
+        "ns": "1772723734936672224",
+        "file": 1,
+        "packet": 104181
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.20",
+       "fresh": true,
+       "first": {
+        "t": 1772723734.9366722,
+        "ns": "1772723734936672224",
+        "file": 1,
+        "packet": 104181
+       }
+      },
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772723096.658937,
+        "ns": "1772723096658937176",
+        "file": 1,
+        "packet": 2871
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.20",
+       "status": "unlisted",
+       "outsideWork": 466
+      },
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 118
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [
+      "192.168.1.20 > 192.168.1.184"
+     ],
+     "floods": 0
+    },
+    {
+     "moment": "14.5 min after",
+     "second": 1530.3,
+     "expected": "hidden",
+     "missed": [
+      "first sentence names nothing new"
+     ],
+     "at": "1772724604936672224",
+     "known": 930,
+     "reading": "new",
+     "commands": [
+      {
+       "client": "192.168.1.20",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 465,
+       "done": 182,
+       "refused": 283,
+       "signs": [
+        "accepted"
+       ],
+       "first": {
+        "t": 1772724006.1201031,
+        "ns": "1772724006120103216",
+        "file": 1,
+        "packet": 150208
+       },
+       "marks": [
+        {
+         "sign": "accepted",
+         "address": 40150,
+         "value": 65406,
+         "was": 65428,
+         "t": 1772724224.8095937,
+         "ns": "1772724224809593480",
+         "file": 1,
+         "packet": 186876
+        },
+        {
+         "sign": "accepted",
+         "address": 40150,
+         "value": 65091,
+         "was": 65118,
+         "t": 1772724296.73297,
+         "ns": "1772724296732970048",
+         "file": 1,
+         "packet": 199497
+        }
+       ]
+      },
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 94,
+       "done": 80,
+       "refused": 14,
+       "signs": [],
+       "first": {
+        "t": 1772724008.8882244,
+        "ns": "1772724008888224304",
+        "file": 1,
+        "packet": 150575
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.20",
+       "fresh": false,
+       "first": {
+        "t": 1772723734.9366722,
+        "ns": "1772723734936672224",
+        "file": 1,
+        "packet": 104181
+       }
+      },
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772723096.658937,
+        "ns": "1772723096658937176",
+        "file": 1,
+        "packet": 2871
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.20",
+       "status": "unlisted",
+       "outsideWork": 488
+      },
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 134
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    }
+   ]
+  },
+  "S3_arp_spoof_bss_meter_half_values": {
+   "sha256": "af20c56bb3d4a889d8c2415f289fa8685106cf985ed29431367b309789a40010",
+   "packets": 263883,
+   "differences": [],
+   "notes": {
+    "untimed": 0,
+    "pieces": 0,
+    "cut": 0,
+    "lost": 0,
+    "unread": 0,
+    "half": 0,
+    "alone": 0,
+    "odd": 0
+   },
+   "writes": [
+    [
+     "192.168.1.11",
+     "192.168.1.184",
+     3,
+     16,
+     40149,
+     2,
+     247
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.184",
+     3,
+     16,
+     40151,
+     2,
+     1
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.88",
+     48,
+     6,
+     40242,
+     1,
+     1
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.88",
+     48,
+     6,
+     40246,
+     1,
+     1
+    ]
+   ],
+   "answers": [
+    [
+     "192.168.1.11",
+     "192.168.1.184",
+     16,
+     "done",
+     248
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.88",
+     6,
+     "done",
+     2
+    ]
+   ],
+   "moments": [
+    {
+     "moment": "60 s after the second card",
+     "second": 657.6,
+     "expected": "double",
+     "missed": [],
+     "at": "1772727953065771656",
+     "known": 329,
+     "reading": "odd",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 44,
+       "done": 44,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772727629.5284014,
+        "ns": "1772727629528401288",
+        "file": 1,
+        "packet": 53079
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772727324.493046,
+        "ns": "1772727324493045904",
+        "file": 1,
+        "packet": 4239
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 84
+      }
+     ],
+     "doubles": [
+      "192.168.1.11",
+      "192.168.1.61"
+     ],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    }
+   ]
+  },
+  "S4_arp_spoof_loads_pv_two_phase": {
+   "sha256": "a4e5ff58884aa930d21c908c4af3bbc0dfd921d49c095be72a122782cb2e619b",
+   "packets": 214041,
+   "differences": [],
+   "notes": {
+    "untimed": 0,
+    "pieces": 0,
+    "cut": 0,
+    "lost": 0,
+    "unread": 0,
+    "half": 0,
+    "alone": 0,
+    "odd": 0
+   },
+   "writes": [
+    [
+     "192.168.1.11",
+     "192.168.1.184",
+     3,
+     16,
+     40149,
+     2,
+     250
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.184",
+     3,
+     16,
+     40151,
+     2,
+     1
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.88",
+     48,
+     6,
+     40242,
+     1,
+     1
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.88",
+     48,
+     6,
+     40246,
+     1,
+     1
+    ]
+   ],
+   "answers": [
+    [
+     "192.168.1.11",
+     "192.168.1.184",
+     16,
+     "done",
+     251
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.88",
+     6,
+     "done",
+     2
+    ]
+   ],
+   "moments": [
+    {
+     "moment": "60 s after the second card",
+     "second": 582.1,
+     "expected": "double",
+     "missed": [],
+     "at": "1772810598443918936",
+     "known": 291,
+     "reading": "odd",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 38,
+       "done": 38,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772810314.8304121,
+        "ns": "1772810314830412040",
+        "file": 1,
+        "packet": 45817
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": null,
+       "first": {
+        "t": 1772810040.0571458,
+        "ns": "1772810040057145976",
+        "file": 1,
+        "packet": 3109
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 78
+      }
+     ],
+     "doubles": [
+      "192.168.1.11",
+      "192.168.1.61",
+      "192.168.1.62"
+     ],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    }
+   ]
+  },
+  "S5_arp_spoof_loads_pv_bss_two_phase": {
+   "sha256": "a85d66c69887d331337b125c2943319fcd041d3078186dc327c2df0a9ff47821",
+   "packets": 215728,
+   "differences": [],
+   "notes": {
+    "untimed": 0,
+    "pieces": 0,
+    "cut": 0,
+    "lost": 0,
+    "unread": 0,
+    "half": 0,
+    "alone": 0,
+    "odd": 0
+   },
+   "writes": [
+    [
+     "192.168.1.11",
+     "192.168.1.184",
+     3,
+     16,
+     40149,
+     2,
+     244
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.184",
+     3,
+     16,
+     40151,
+     2,
+     2
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.88",
+     48,
+     6,
+     40242,
+     1,
+     3
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.88",
+     48,
+     6,
+     40246,
+     1,
+     3
+    ]
+   ],
+   "answers": [
+    [
+     "192.168.1.11",
+     "192.168.1.184",
+     16,
+     "done",
+     246
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.88",
+     6,
+     "done",
+     6
+    ]
+   ],
+   "moments": [
+    {
+     "moment": "60 s after the second card",
+     "second": 495.0,
+     "expected": "double",
+     "missed": [],
+     "at": "1772813052324474000",
+     "known": 248,
+     "reading": "odd",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 33,
+       "done": 33,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772812809.2695746,
+        "ns": "1772812809269574736",
+        "file": 1,
+        "packet": 39277
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": null,
+       "first": {
+        "t": 1772812579.3673103,
+        "ns": "1772812579367310464",
+        "file": 1,
+        "packet": 3216
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 73
+      }
+     ],
+     "doubles": [
+      "192.168.1.11",
+      "192.168.1.62",
+      "192.168.1.61"
+     ],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    }
+   ]
+  },
+  "S6_mqtt_supply_chain_compromise": {
+   "sha256": "77f82932e5af4af5a45fdae18100c96e8d4a124a28fa4eb4d1cdeb0de58d21c7",
+   "packets": 309537,
+   "differences": [],
+   "notes": {
+    "untimed": 0,
+    "pieces": 0,
+    "cut": 0,
+    "lost": 0,
+    "unread": 0,
+    "half": 0,
+    "alone": 0,
+    "odd": 0
+   },
+   "writes": [
+    [
+     "192.168.1.11",
+     "192.168.1.184",
+     3,
+     16,
+     40149,
+     2,
+     252
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.184",
+     3,
+     16,
+     40151,
+     2,
+     1
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.88",
+     48,
+     6,
+     40242,
+     1,
+     1
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.88",
+     48,
+     6,
+     40246,
+     1,
+     1
+    ]
+   ],
+   "answers": [
+    [
+     "192.168.1.11",
+     "192.168.1.184",
+     16,
+     "done",
+     253
+    ],
+    [
+     "192.168.1.11",
+     "192.168.1.88",
+     6,
+     "done",
+     2
+    ]
+   ],
+   "moments": [
+    {
+     "moment": "60 s after the last false price",
+     "second": 1430.5,
+     "expected": "blind",
+     "missed": [],
+     "at": "1772806278170000000",
+     "known": 831,
+     "reading": "usual",
+     "commands": [
+      {
+       "client": "192.168.1.11",
+       "server": "192.168.1.184",
+       "unit": 3,
+       "code": 16,
+       "address": 40149,
+       "count": 2,
+       "times": 80,
+       "done": 80,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1772805680.4563994,
+        "ns": "1772805680456399464",
+        "file": 1,
+        "packet": 133678
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.11",
+       "fresh": false,
+       "first": {
+        "t": 1772804885.7754724,
+        "ns": "1772804885775472432",
+        "file": 1,
+        "packet": 5775
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.11",
+       "status": "allowed",
+       "outsideWork": 120
+      }
+     ],
+     "doubles": [],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    }
+   ]
+  },
+  "S7_mqtt_supply_chain_compromise_alt": {
+   "sha256": "ea90a6986934dda870b680c08e1fe58991d24d7b3b1a4f1ca442e15e4485effb",
+   "packets": 99959,
+   "differences": [],
+   "notes": {
+    "untimed": 0,
+    "pieces": 0,
+    "cut": 0,
+    "lost": 0,
+    "unread": 0,
+    "half": 0,
+    "alone": 0,
+    "odd": 0
+   },
+   "writes": [
+    [
+     "192.168.1.10",
+     "192.168.1.53",
+     1,
+     6,
+     2,
+     1,
+     3787
+    ],
+    [
+     "192.168.1.10",
+     "192.168.1.53",
+     1,
+     6,
+     2000,
+     1,
+     1
+    ],
+    [
+     "192.168.1.10",
+     "192.168.1.53",
+     1,
+     6,
+     2006,
+     1,
+     1
+    ]
+   ],
+   "answers": [
+    [
+     "192.168.1.10",
+     "192.168.1.53",
+     6,
+     "done",
+     3789
+    ]
+   ],
+   "moments": [
+    {
+     "moment": "60 s after the last false price",
+     "second": 1436.5,
+     "expected": "blind",
+     "missed": [],
+     "at": "1793886317538000000",
+     "known": 836,
+     "reading": "odd",
+     "commands": [
+      {
+       "client": "192.168.1.10",
+       "server": "192.168.1.53",
+       "unit": 1,
+       "code": 6,
+       "address": 2,
+       "count": 1,
+       "times": 1276,
+       "done": 1276,
+       "refused": 0,
+       "signs": [],
+       "first": {
+        "t": 1793885717.7576218,
+        "ns": "1793885717757621776",
+        "file": 1,
+        "packet": 44606
+       },
+       "marks": []
+      }
+     ],
+     "senders": [
+      {
+       "address": "192.168.1.10",
+       "fresh": false,
+       "first": {
+        "t": 1793884926.512824,
+        "ns": "1793884926512824040",
+        "file": 1,
+        "packet": 2514
+       }
+      }
+     ],
+     "listed": [
+      {
+       "address": "192.168.1.10",
+       "status": "unlisted",
+       "outsideWork": 1902
+      }
+     ],
+     "doubles": [
+      "192.168.100.99"
+     ],
+     "scans": [],
+     "contacts": [],
+     "floods": 0
+    }
+   ]
+  }
+ }
+}

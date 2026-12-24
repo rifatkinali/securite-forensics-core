@@ -41,7 +41,7 @@ If you use an AI assistant that can run commands, let it read [AGENTS.md](AGENTS
 | Part | Tested with | Not tested |
 |---|---|---|
 | Reading of control commands | 551,790 commands in 100 published laboratory captures, all counts equal to Wireshark | A capture from a ship |
-| Marks for unusual commands | Normal laboratory recordings: no mark at 24 moments of one long recording. A published attack that floods and cuts connections, but it was seen while the rules were made | A real capture in which an intruder gives a command. This case is synthetic |
+| Marks for unusual commands | [Three laboratory recordings](docs/ATTACK_CHECK.md) in which an attacker writes to a controller, with a plan written before the run: the attacker was named at all six moments after the first command, and the usual computer was marked wrongly in one recording. Normal recordings: no mark at 24 moments in each of two | A ship, and an intruder on the usual computer |
 | List of the ship and common time line | Synthetic recordings | Recordings of a real event |
 | Navigation messages | [Published recordings](docs/FIELD_CHECKS.md) of five research vessels and a short log of a merchant ship. 12.5 million pairs equal to a separate program | A recording of a real accident |
 | Export of a voyage data recorder | Synthetic files | A real export |

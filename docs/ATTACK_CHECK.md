@@ -43,4 +43,38 @@ The list of the ship holds one line, the usual computer, taken from the descript
 
 ## Result
 
-Not run yet.
+The tool of commit `faeec6c`, which also holds the plan, was run once on 24 December 2026 with Node.js 22.24.0, Python 3.13.18 and Wireshark 4.2.2. [The stored result](../validation/writes-results.json) is that run. Only the sentences of the page were taken out of it, because they name an address outside the laboratory.
+
+**Reading: as planned.** In all nine recordings with 2,312,536 packets the 7,902 write requests, 2,080 of them from the attacker, their answers and the number of packets were equal to Wireshark.
+
+**Moments: 35 of 41 as planned.** At the six moments that are not, one thing in the plan or in the tool was wrong.
+
+| Recording | Moments as planned | What happened |
+|---|---|---|
+| S0 | 24 of 24 | Nothing was called unusual |
+| S1, S1-alt, S2, after the first write | 5 of 6 | **At all six the first sentence named new commands and the attacker was marked as a new sender**, with the right packet, and not on the list. In S1-alt the usual computer was marked too, 5 s after the first write. This is a false mark |
+| S1, S1-alt, S2, 10 s before | 0 of 3 | The plan was wrong. The report also looks at the 5 minutes after the time entered, so it already named the attacker as someone who came later. In S1-alt the same false mark appeared |
+| S1, S1-alt, S2, 14.5 min after | 1 of 3 | In S1 the attacker's commands were called usual, as expected. In S1-alt and S2 they were still marked, for a higher rate and for a first acceptance after refusals |
+| S3, S4, S5 | 3 of 3 | The report named the addresses that two network cards claimed |
+| S6, S7 | 2 of 2 | Nothing pointed to the attack |
+
+**The false mark.** About 7 minutes after the start of S1-alt the usual computer sent the battery a number below zero for the first time. The number has a sign and fills two registers. The first of them went from 0 to 65535, a value that was not sent before, and the report called it a new command. The rules before the last change did not mark it. This is the [known weakness](NETWORK.md#how-it-was-checked) with little recording before the event, and the change made it worse. The rule was not changed after this run.
+
+**A wrong sentence.** In S2 the report said that the attacker's computer “stopped answering”. It had never answered anything. It had only stopped sending. The plan did not ask for this. It was found while the result was read.
+
+**A comparison that was not planned.** The rules before the last change were run at the same moments afterwards. They too named the attacker at all six moments after the first write. They were as planned at 37 of 41 moments, without the false mark, and they called the attacker's commands in S2 usual 14.5 minutes after the first write.
+
+## What follows
+
+- Enter the time when something **began**. The report looks at 10 minutes before the time that is entered. A new computer that gives commands for longer than that can be called usual, as in S1.
+- The list of the ship showed the attacker at all nine moments of S1, S1-alt and S2 after its first write. It does not depend on how long the recording is.
+- “New” next to a usual computer needs a look at the values, above all for numbers with a sign.
+- These recordings are used up as a test. If a rule is changed because of them, they can no longer check it.
+
+## Run it again
+
+Download and unpack [the set](https://doi.org/10.5281/zenodo.24105329) outside this repository. You need Node.js 22 or later, Python 3.11 or later and `tshark` with `capinfos`. It takes about a minute on four cores.
+
+~~~sh
+python3 -B validation/writes.py ../data4cyber_dataset
+~~~

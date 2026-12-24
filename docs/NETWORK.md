@@ -123,6 +123,7 @@ The question “malfunction or attack?” and the checks for recent maintenance,
 - **Silent device.** No message for 10 s, or for five of the interval that 90% of its messages keep. Devices that stop within 5 s of each other are listed together, because a loss of power or of the network can look like that. A pause of the whole capture is listed once and not blamed on the devices.
 - **New addresses.** Fifty within a minute, after the first minute of the capture.
 - **Search.** Ten different ports or devices tried within a minute.
+- **Numbers in two registers.** Each register is compared by itself. When a number with a sign goes below zero for the first time, its first register takes a new value and is marked.
 - **Combinations.** If every value of a block was sent before, but not together, nothing is marked. The page says so.
 - **Connections.** When packets are missing, the reading waits up to 3 s for them and then goes on at the next complete message, and the gap is counted. A packet that is far behind the others, or comes after five quiet minutes, begins a new connection on the same ports.
 
@@ -137,7 +138,7 @@ The question “malfunction or attack?” and the checks for recent maintenance,
 
 ## How it was checked
 
-**No capture from a ship was available.** The checks use two published sets from laboratories. This page gives totals only.
+**No capture from a ship was available.** The checks use published sets from laboratories. This page gives totals only.
 
 | Set | Content | Files | Packets | Commands |
 |---|---|---|---|---|
@@ -158,11 +159,12 @@ The question “malfunction or attack?” and the checks for recent maintenance,
 - At 24 moments of the long normal recording of Zero-SWARM and 30 moments of two normal recordings of Cyber4OT, the first sentence named nothing unusual, with both sets of rules. The weaker remark that a changing value left its earlier range appeared at 3 of these 54 moments before and at 16 now.
 - Near the end of the 36 files that are long enough, commands were called new in 4 files before and in 8 now. In all 8 they are usual commands of the usual controller, so these are **false marks**. One of the 8 is a normal recording. Only 5 minutes were known there. In that time a process value had stood still or taken up to three values, and then it moved. A rule that leaves this out would also hide a real switch with several positions, so it was not changed. With little recording before the event, look at the values in the row before you read “new” as a sign.
 
+**A real attacker who gives commands** is in three recordings of a third set, Data4Cyber. The plan for this check was written down before the tool was run on it, see [the plan and the result](ATTACK_CHECK.md). The report named the attacker as a new sender at all six moments chosen after the first command. At 35 of 41 moments it said what was planned. It also marked the usual computer once more than it should, when a number with a sign went below zero for the first time.
+
 **What was missed.**
 
 - Of 65 port searches in Cyber4OT the 52 faster ones were listed. The 13 slowest ones stayed below ten ports a minute.
 - None of the 10 searches for devices was listed. They use address messages, which the tool does not count as a search.
 - The two attack files of Zero-SWARM contain only the two usual computers. No flood and no search is visible in them, so they could not be used to test this.
-- No published capture was found in which an attacker sends a command to a controller and that could be used without registration. This case, the main one of this report, was checked with synthetic captures only.
 
 [A synthetic test](../tools/test-network.mjs) covers all kinds of requests, divided, repeated, reordered and missing packets, refused commands, new senders, places, values and rates, blocks of registers and outputs, messages of a maker, packets that cannot be opened, silent devices, pauses, several link layers and IPv6. The list of the ship and the common time line have [their own test](../tools/test-timeline.mjs). **No published set holds a control network, the bridge messages of the same event and a list of the allowed computers, so both were checked with synthetic recordings only.** None of the 99 laboratory captures that were read again for this holds messages of a time server, so that part was compared with Wireshark on a synthetic capture only. In these 99 captures the results of the older parts did not change. Of 36 errors put into copies of the program on purpose, the tests first missed nine. They were extended and now notice all 36. Of 62 errors put into the newer parts they first missed 21, and then noticed all 62. This was before the review, and it was not repeated for the changed rules.

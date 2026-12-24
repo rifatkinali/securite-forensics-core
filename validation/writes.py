@@ -113,6 +113,8 @@ def run(path, wanted, t):
         tool = json.loads(subprocess.run(command, capture_output=True, text=True, check=True).stdout)
     rows = [{'moment': name, 'second': round((at - t['start']) / SECOND, 1), 'expected': expected, 'missed': judge(expected, m, t), **m}
             for (name, at, expected), m in zip(wanted, tool['moments'])]
+    for row in rows:
+        del row['glance']                     # sentences of the page. They hold addresses outside the laboratory
     return {'sha256': tool['sha256'], 'packets': tool['packets'], 'differences': compare(tool, t), 'notes': tool['notes'],
             'writes': [[*k, n] for k, n in sorted(t['requests'].items())], 'answers': [[*k, n] for k, n in sorted(t['answers'].items())], 'moments': rows}
 
