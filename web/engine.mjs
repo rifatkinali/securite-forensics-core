@@ -6,7 +6,7 @@ import { renderNetwork } from '../tools/network-page.mjs';
 import { NEEDED, importVdr } from '../tools/vdr.mjs';
 import { readMoment } from '../tools/events.mjs';
 import { readShip, shipTemplate } from '../tools/ship.mjs';
-import { combine, readClock } from '../tools/timeline.mjs';
+import { combineAll, readClock } from '../tools/timeline.mjs';
 import { inspect } from '../tools/report.mjs';
 import { render } from '../tools/report-page.mjs';
 import { syntheticAccident } from '../examples/accident.mjs';
@@ -126,10 +126,10 @@ export async function report(index, moment = null) {
 // The report of the control network. With a time of the event, the changes on the bridge at that time go on the same time line.
 async function networkReport(part, { moment, ship, clock }) {
   const at = moment ? readMoment(moment) : null, data = at || ship ? inspectNetwork(part.network, { at, ship: ship ? readShip(ship) : null }) : part.data, given = clock ? readClock(clock) : null;
-  if (at) for (const [i, p] of parts.entries()) if (!p.network && !(data.timeline?.covered && data.timeline.clock.kind !== 'unknown')) {
-    const found = combine(data, await report(i), p.capture ? 'same' : given);
-    if (!data.timeline || found.covered) data.timeline = found;
-  }
+  // All parts of all logs. Parts with one source come from one recording and share its clock.
+  const logs = [];
+  if (at) for (const [i, p] of parts.entries()) if (!p.network) logs.push({ nav: p.nav ??= await report(i), given: p.capture ? 'same' : given, source: p.source ?? p });
+  if (logs.length) data.timeline = combineAll(data, logs);
   return data;
 }
 export async function answer({ step, files, options, index, moment, ship, clock }) {
