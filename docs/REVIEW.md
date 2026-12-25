@@ -21,9 +21,25 @@ Four AI agents searched the software for faults in December 2026, each with its 
 | Packet numbers were cut off on paper | They are printed in full |
 | The README did not name a missed attacker and the false marks | It does |
 
+## The control network
+
+| Finding | Now |
+|---|---|
+| After a jump of the packet numbers all later messages of a connection were dropped as repeats, and the page said that no command was seen | Only bytes that were read before are a repeat |
+| A second packet with the same number and other content was dropped. It could be the command that the device took | Both are read, and the page says so |
+| Two packets that changed places could hide an S7 stop or turn the order of two commands around | The order of the connection counts |
+| Some S7 messages were ignored, such as a password, a transfer to a numerical control, and jobs of the test tool | They are commands. Answers without a question and blocks without a beginning are counted |
+| “Refused” was said when the device was still working, or when one of two values was accepted | The page says that the result is open |
+| Data that could not be read shortly before a change was not mentioned beside that change | It is |
+| A clock that went back, and packets that the recording computer missed by its own count, were not mentioned | Both are named |
+| Another program block or timer counted as usual | It is marked |
+| A device on the list of the ship was called unlisted when it gave a command | The page says that it is listed as a device |
+
+In 75 synthetic captures with random division, repeats, wrong order and losses, no difference to the true commands was left without a remark. Before the change 24 of 60 had one.
+
 ## Speed and safety
 
-The audit found no way to run code through a recording and no request to the internet. Twenty devices in one hour of recording took more than a minute, because the file was read again for every pair. It is read once now, and the results are equal. The page has a Stop button, saved reports forbid scripts and requests, and [SECURITY.md](../SECURITY.md) says how to report a weakness.
+The audit found no way to run code through a recording and no request to the internet. Twenty devices in one hour of recording took more than a minute, because the file was read again for every pair. It is read once now, and the results are equal. A capture with 3,000 connections that all miss a packet took four minutes and takes six seconds now. The page has a Stop button, saved reports forbid scripts and requests, and [SECURITY.md](../SECURITY.md) says how to report a weakness.
 
 ## Not corrected
 
@@ -31,4 +47,7 @@ The audit found no way to run code through a recording and no request to the int
 - The core does not use RMC of receivers that give no navigation status. See [the report](REPORT.md#interruptions).
 - A gyro that stays on one value while the rudder moves gets no remark.
 - Recorder ports with more than four digits could share one label. No such export is known.
+- A flood of more than a million new connections in a capture can need several gigabytes of memory.
+- The published sets of the network report were not read again. See [what was checked](NETWORK.md#how-it-was-checked).
+- No real capture of the engineering software of Siemens was available. Its usual watching of values may appear as a job of the test tool.
 - Safari, Firefox and screen readers were not tested.

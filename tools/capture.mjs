@@ -6,7 +6,7 @@ import { basename, join } from 'node:path';
 import { channelPcap } from '../core/src/capture/pcap.mjs';
 import { DEFAULT_TYPES, add, blockLength, blockName, command, compared, outputFolder, printable, typePattern, writeReport } from './shared.mjs';
 
-const SECTION = 0x0a0d0d0a, INTERFACE = 1, OLD_PACKET = 2, SIMPLE = 3, PACKET = 6;
+const SECTION = 0x0a0d0d0a, INTERFACE = 1, OLD_PACKET = 2, SIMPLE = 3, PACKET = 6, STATISTICS = 5;
 const CLASSIC = new Map([[0xa1b2c3d4, [false, 1000n]], [0xd4c3b2a1, [true, 1000n]], [0xa1b23c4d, [false, 1n]], [0x4d3cb2a1, [true, 1n]]]);
 const MAX_BLOCK = 64 * 1024 * 1024, BILLION = 1000000000n, MINUTE = 60n * BILLION;
 
@@ -121,6 +121,15 @@ function* blockPackets(r, name, note) {
         packet.exact = scaled % at.units === 0n;
       }
       yield packet;
+    } else if (type === STATISTICS && note?.dropped) {
+      let lost = 0;                                                // what the network card and the operating system counted as not recorded
+      for (let i = 20; i + 4 <= b.length - 4;) {
+        const code = u16(i), size = u16(i + 2);
+        if (!code) break;
+        if ((code === 5 || code === 7) && size === 8 && i + 12 <= b.length - 4) lost += Number(little ? b.readBigUInt64LE(i + 4) : b.readBigUInt64BE(i + 4));
+        i += 4 + size + (4 - size % 4) % 4;
+      }
+      note.dropped(u32(8), lost);
     } else note?.other(type);
   }
 }

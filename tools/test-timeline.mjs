@@ -59,6 +59,7 @@ try {
   assert.match(renderNetwork(d), /Work is noted for this time: Remote support\./);
   for (const extra of ['work, 2026-01-01T04:29:00Z, 2026-01-01T04:31:00Z, 10.10.0.2, Another computer\n', 'work, 2026-01-01T04:30:01Z, 2026-01-01T04:31:00Z, any, Later\n']) assert.deepEqual(state(read(stranger, at, SHIP + extra), '10.10.0.77'), ['unlisted', 1, 1]);
   assert.equal(state(read(stranger, at, SHIP + 'computer, 10.10.0.77, reads, Office\n'), '10.10.0.77')[0], 'reads-only');
+  assert.equal(state(read(stranger, at, SHIP + 'device, 10.10.0.77, Pump\n'), '10.10.0.77')[0], 'device');
   assert.match(renderNetwork(read(stranger, at, SHIP + 'computer, 10.10.0.77, reads, Office <b>\n')), /Office &#60;b&#62; \(10\.10\.0\.77\).*as a computer that gives no commands/);
   d = read(console_, at, SHIP);
   assert.match(renderNetwork(d), /All commands from 04:20:05 to 04:35:05 came from computers that may give commands/);

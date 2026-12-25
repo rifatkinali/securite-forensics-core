@@ -71,7 +71,7 @@ export function compareShip(ship, sent, from, to) {
   return [...sent].map(([address, times]) => {
     const entry = ship.computers.get(address), near = times.filter(t => t >= from && t <= to), works = ship.works.filter(w => (w.address === null || w.address === address) && near.some(t => t >= w.from && t <= w.to));
     const open = near.filter(t => !works.some(w => t >= w.from && t <= w.to));
-    return { address, name: entry?.name ?? ship.devices.get(address)?.name ?? null, status: !ship.computers.size ? 'no-list' : !entry ? 'unlisted' : entry.commands ? 'allowed' : 'reads-only', commands: near.length, first: near[0] ?? null, works: works.map(w => w.what), outsideWork: open.length };
+    return { address, name: entry?.name ?? ship.devices.get(address)?.name ?? null, status: !ship.computers.size ? 'no-list' : !entry ? (ship.devices.has(address) ? 'device' : 'unlisted') : entry.commands ? 'allowed' : 'reads-only', commands: near.length, first: near[0] ?? null, works: works.map(w => w.what), outsideWork: open.length };
   }).filter(x => x.commands);
 }
 
