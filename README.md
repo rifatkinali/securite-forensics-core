@@ -97,7 +97,7 @@ To use your own logger files or network captures, [prepare them](docs/IMPORT.md)
 |---|---|
 | [examples/](examples/README.md) | Executable walkthroughs with assertions and expected results |
 | [docs/](docs/METHODS.md) | Scientific methods, interpretation limits and reproducibility |
-| [tools/](docs/IMPORT.md) | The report on [control commands](docs/NETWORK.md) with the list of the ship and the common time line, the [one-page report](docs/REPORT.md) of the bridge and the [search for repeated headings](docs/RELAY.md). Import of four ship logger formats, of network captures and of two layouts of FURUNO voyage data recorders, with an index back to the original bytes |
+| [tools/](docs/IMPORT.md) | The report on [control commands](docs/NETWORK.md) with the list of the ship and the common time line, the [one-page report](docs/REPORT.md) of the bridge and the [search for repeated headings](docs/RELAY.md). Import of five ship logger formats, of network captures and of two layouts of FURUNO voyage data recorders, with an index back to the original bytes |
 | [web/](docs/REPORT.md#in-the-browser) | Source of the page in `docs/index.html`, which runs the core and the tools in a browser |
 | [validation/](docs/FIELD_CHECKS.md) | Scripts and results for the checks on published ship recordings |
 | [core/src/](core/src/index.mjs) | ES module entry point for `analyzeSession` and `analyzeTiming` |

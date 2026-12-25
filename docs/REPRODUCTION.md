@@ -45,7 +45,7 @@ node web/test.mjs
 | Criteria | Copies stay at or above 0.95 and simulated independent sensors below 0.8 |
 | Generation | Five input names and matching SHA-256 values |
 | Examples | Assertions pass and the [worked results](../examples/README.md) appear |
-| Log import | Four logger formats, time zones, set-aside lines, division and refusals pass |
+| Log import | Five logger formats, time zones, set-aside lines, division and refusals pass |
 | Capture import | PCAPNG and classic PCAP, byte orders, clock units, sections, interfaces, device headers, set-aside packets and refusals pass |
 | Recorder import | Packed blocks, advice, names, places, date order, digests, missing blocks, set-aside lines and refusals pass on synthetic files |
 | Clock check | Offsets, midnight, drift, sudden changes, time zone and counter overflow pass on synthetic records |

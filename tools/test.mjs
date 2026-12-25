@@ -79,6 +79,12 @@ try {
   assert.throws(() => importLogs({ output: fresh(), sources: [{ label: 'VDR', path: dd }, { label: 'VDR_33', path: c }], zone: '+00:00' }), /VDR_33, which is used by another source/);
   assert.throws(() => importLogs({ output: fresh(), sources: [{ label: 'V'.repeat(63), path: dd }], zone: '+00:00' }), /too long/);
 
+  // A blank between date and time and a comma after it, with or without parts of a second.
+  r = importLogs({ output: out = fresh(), sources: [{ label: 'S', path: put('blank.log', [`2023-07-18 00:00:01, ${heading(1)}`, `2023-07-18 00:00:02.007, ${heading(2)}`, '2023-07-18 00:00:03, logger started']) }], zone: '+00:00' });
+  assert.deepEqual([r.sources[0].files[0].formats, r.sources[0].files[0].setAside], [['YYYY-MM-DD'], { 'No supported time prefix': 1 }]);
+  assert.equal(readFileSync(join(out, r.blocks[0].name), 'latin1'), `2023-07-18T00:00:01Z S: ${heading(1)}\n2023-07-18T00:00:02.007Z S: ${heading(2)}\n`);
+  assert.throws(() => importLogs({ output: fresh(), sources: [{ label: 'S', path: join(root, 'blank.log') }] }), /time zone/);
+
   // Nothing is dropped without a record.
   const odd = [...iso.slice(0, 10), iso[4], '2023-07-18T00:00:60.000Z ' + heading(1), '2023-02-30T00:00:00Z ' + heading(1), 'power\x01loss', ...iso.slice(10),
     '2023-07-18T00:01:00Z $HEHDT,12.3'];
@@ -132,7 +138,7 @@ try {
   assert.throws(() => importLogs({ output: fileURLToPath(new URL('../import-output', import.meta.url)), sources: [{ label: 'C', path: c }] }), /outside the repository/);
   assert.throws(() => importLogs({ output: fresh(), sources: [{ label: 'C', path: put('binary.dat', ['\x00\x01']) }] }), /No supported log line/);
   assert.throws(() => importLogs({ output: fresh(), sources: [{ label: 'COM1', path: c }] }), /Unsupported label/);
-  console.log('Log import: four logger formats, time zones, set-aside lines, carriage returns, division and refusals pass.');
+  console.log('Log import: five logger formats, time zones, set-aside lines, carriage returns, division and refusals pass.');
 } finally {
   rmSync(root, { recursive: true });
 }

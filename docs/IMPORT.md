@@ -24,6 +24,7 @@ node tools/import.mjs ../case-01 --types=GGA --zone=+00:00 GPS1=../logs/gps1 GPS
 | ISO Z | `2024-02-11T00:00:00.010612Z $GPGGA,...` |
 | MM/DD/YYYY | `07/17/2023,20:41:25.953,$GPGGA,...` |
 | NAV | `NAV 2025/01/09 14:25:20.432 DPS112 $GPGGA,...` |
+| YYYY-MM-DD | `2026-01-01 00:00:00.000, $GPGGA,...` |
 | YYYY/MM/DD with a channel | `2026/01/01 00:00:00.100,33,$HEHDT,...` |
 
 The last format comes from the software of a voyage data recorder. The number after the time is the channel, so one file holds several devices. Each channel gets a label of its own, such as `VDR_33` when the source is called `VDR`. Give all files of the recording as one folder.

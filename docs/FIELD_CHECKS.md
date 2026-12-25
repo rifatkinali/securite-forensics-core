@@ -166,7 +166,9 @@ The device names follow the talker codes HE, IN, EI and GP. The second question 
 - **The repeat search found one of the three heading links.** It read `partial` for INS and ECDIS, with 75 matching changes in a row. It could not test the gyro against the others, because they send another sentence type. The [relay search](RELAY.md) was written after this check and finds these links.
 - **Both GPS receivers use the talker GP.** The log does not name the input, so the core holds them as one series. 317 of 549 GPS GGA sentences found no unique partner.
 
-Agreement between these displays is therefore not three separate confirmations. The wiring of the ship is not published, so the shared source is an inference from the values. The tracing rules came from a first look at this log. The comparison with older values and separate gyros was fixed before it was run. The sample is too short, and the course too steady, to measure error rates. The [result file](../validation/merchant-results.json) holds totals only.
+**The two receivers can be told apart by the place of their antennas.** The log gives these places as 8.7 m apart across the ship and 2.8 m along it. With the gyro heading, the two positions of one fix time were 8.08 to 9.16 m apart across and 2.95 to 3.85 m along, at all 274 fix times with two positions. The one on the starboard side was always the one further forward. This fits the log if it counts to starboard and from the stern, which it does not say. The order in which they arrive does not help, because it changed 129 times. The tools do not separate them yet. The report compares them as one sender and says that the series may hold more than one device. This rests on less than five minutes on a steady course. [receivers.py](../validation/receivers.py) repeats it, and also shows that the import now reads this log directly.
+
+Agreement between these displays is therefore not three separate confirmations. The wiring of the ship is not published, so the shared source is an inference from the values. The provider of the data was asked and could not confirm it, because the display or a device that collects the sensors may process the heading. The tracing rules came from a first look at this log. The comparison with older values and separate gyros was fixed before it was run. The sample is too short, and the course too steady, to measure error rates. The [result file](../validation/merchant-results.json) holds totals only.
 
 ## A voyage data recorder and a collision
 
@@ -224,6 +226,7 @@ python3 -B faults.py ../../field-work
 python3 -B attack.py ../../field-work
 python3 -B merchant.py ../../field-work
 python3 -B relay.py ../../field-work
+python3 -B receivers.py ../../field-work/merchant/original.log
 python3 -B recorders.py FOLDER_OF_VDR_FILES RECORDING.cevdr
 ~~~
 
