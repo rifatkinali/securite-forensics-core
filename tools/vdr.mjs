@@ -5,14 +5,13 @@ import { mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { adviceFor } from './recorders.mjs';
-import { DEFAULT_TYPES, add, atReturns, below, blockLength, blockWriter, command, compared, outputFolder, typePattern, writeReport } from './shared.mjs';
+import { DEFAULT_TYPES, add, atReturns, below, blockLength, blockWriter, command, compared, outputFolder, printable, typePattern, visible, writeReport } from './shared.mjs';
 
 // The files that are read. Sound, pictures and all other files of the recorder stay closed.
 export const NEEDED = /^(?:Track(?:Info)?\.txt|VdrCheck(?:List|File)\.dat|viewerConfig\.dat|(?:serial|configure)\.\d+\.\d+|block\.\d+\.\d+(?:\.gz)?)$/;
 const LINE = /^\d{3}\/[\d/]+:<([0-9a-f]+),([0-9a-f]+),\w+>:[^|]*\|(\d\d)\/(\d\d)\/(\d{4}) (\d\d):(\d\d):(\d\d)\.(\d{3}) (.*)$/s;
 const EARLY = 30, LATE = 75;                                      // seconds around the start of a block of 15 s
 const LARGEST = 256 * 1024 * 1024, HELD = 128 * 1024 * 1024;      // bytes of one unpacked block, and of messages kept in memory
-const visible = s => s.replace(/[^ -~]|\\/g, c => '\\x' + c.charCodeAt(0).toString(16).padStart(2, '0'));
 const digest = (name, bytes) => createHash(name).update(bytes).digest('hex');
 
 // The recorder lists the MD5 of its files as a Windows program reads text: up to the byte 1A, with CRLF as LF.
@@ -78,9 +77,14 @@ function checkList(folder, names, digests, packed) {
 // Device names from the settings. The ship's name and all other entries are not read.
 function deviceNames(texts) {
   const names = new Map();
-  for (const text of new Set(texts)) for (const [, group, body] of text.matchAll(/<category id="(Serial|Sensor)">(.*?)<\/category>/gs)) {
-    for (const [, id, channel] of body.matchAll(/<channel id="(\d+)"[^>]*>(.*?)<\/channel>/gs)) {
-      const name = /<parameter [^>]*name="Data Name" value="([^"]*)"/.exec(channel)?.[1] ?? '', key = group + id;
+  // Every opening tag ends the piece before it, so a tag that is never closed costs no time.
+  const inside = (text, tag) => text.split(`<${tag} `).slice(1).map(x => x.slice(0, Math.max(0, x.indexOf(`</${tag}>`))));
+  for (const text of new Set(texts)) for (const category of inside(text, 'category')) {
+    const group = /^id="(Serial|Sensor)">/.exec(category)?.[1];
+    if (group) for (const channel of inside(category, 'channel')) {
+      const id = /^id="(\d+)"[^>]*>/.exec(channel)?.[1];
+      if (!id) continue;
+      const name = channel.split('<parameter ').slice(1).map(x => /^[^>]*name="Data Name" value="([^"]*)"/.exec(x)).find(Boolean)?.[1] ?? '', key = group + id;
       names.set(key, names.has(key) && names.get(key) !== name ? '' : name);     // changed during the recording
     }
   }
@@ -278,5 +282,5 @@ command(import.meta.url, { types: true }, ([output, folder, ...more], options) =
   const r = importVdr({ output, folder, ...options });
   for (const s of r.sources) console.log(`${s.label}: ${s.kept} sentences${s.first ? `, ${s.first} to ${s.last}` : ''}`);
   console.log(`${r.blocks.length} logs of up to ${r.blockMinutes} minutes`);
-  for (const w of r.warnings) console.log('Check: ' + w);
+  for (const w of r.warnings) console.log('Check: ' + printable(w));
 });

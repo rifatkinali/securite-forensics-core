@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { closeSync, mkdirSync, openSync, readSync, readdirSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { adviceFor, timeless } from './recorders.mjs';
-import { DEFAULT_TYPES, add, atReturns, below, blockLength, blockWriter, command, compared, outputFolder, typePattern, writeReport } from './shared.mjs';
+import { DEFAULT_TYPES, add, atReturns, below, blockLength, blockWriter, command, compared, outputFolder, printable, typePattern, visible, writeReport } from './shared.mjs';
 
 const FORMATS = {
   'ISO Z': /^(?<y>\d{4})-(?<m>\d\d)-(?<d>\d\d)T(?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?Z (?<s>.*)$/s,
@@ -15,7 +15,6 @@ const FORMATS = {
   'YYYY/MM/DD': /^(?<y>\d{4})\/(?<m>\d\d)\/(?<d>\d\d) (?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?,(?<ch>\d{1,3}),(?<s>.*)$/s
 };
 const two = n => String(n).padStart(2, '0');
-const visible = s => s.replace(/[^ -~]|\\/g, c => '\\x' + c.charCodeAt(0).toString(16).padStart(2, '0'));
 
 // Yield [text, line number, byte offset, cut]. One character is one byte. `cut` is true for what follows a single carriage return.
 function* lines(path, hash) {
@@ -100,8 +99,30 @@ function firstTime(path, zone, dates) {
 }
 
 // Yield the kept lines of one source in recorded order. `note` receives everything else.
+// Every channel of a logger has its own order. Lines of different channels can be a little out of order, so they are sorted.
+const AHEAD = 60, APART = 10;             // seconds: a jump ahead that is checked against the next line, and how far channels may be apart
+const apart = (a, b) => (a.minute - b.minute) * 60 + (a.ns - b.ns) / 1e9;
 function* read(source, wanted, zone, note) {
-  let last = null;
+  const last = new Map();                                          // the last line of every channel
+  let waiting = [], newest = null, gone = null, ahead = null;
+  const ready = [];
+  const use = row => {
+    if (!row.channel) { ready.push(row); return; }
+    if (gone && apart(row, gone) < 0) { note.aside(row, `More than ${APART} s behind another channel`); return; }
+    waiting.push(row);
+    if (waiting.length < 2 || waiting.length % 64 && apart(newest, waiting[0]) <= 2 * APART) return;
+    release(x => apart(newest, x) > APART);
+  };
+  const release = old => {
+    waiting.sort((a, b) => a.minute - b.minute || a.ns - b.ns);
+    const n = waiting.findIndex(x => !old(x)), out = n < 0 ? waiting : waiting.slice(0, n);
+    waiting = n < 0 ? [] : waiting.slice(n);
+    ready.push(...out);
+    gone = out.at(-1) ?? gone;
+  };
+  const accept = row => { last.set(row.channel, row); if (!newest || apart(row, newest) > 0) newest = row; use(row); };
+  // A line far ahead of all others is used once the next one does not show that its time is wrong.
+  const settle = () => { if (ahead) { const row = ahead; ahead = null; accept(row); } };
   for (const file of source.files) {
     const hash = createHash('sha256');
     for (const [text, line, byte, cut] of lines(file.path, hash)) {
@@ -111,19 +132,31 @@ function* read(source, wanted, zone, note) {
       if (x.reason) { note.aside(at, x.reason); continue; }
       note.line(file, x.sentence);
       if (!wanted.test(x.sentence)) continue;
-      const leap = x.g.S === '60';                                // the core excludes and counts these
-      if (leap) note.leap(file);
-      else if (last && (x.minute < last.minute || (x.minute === last.minute && x.ns < last.ns))) {
-        note.aside(at, 'Time runs backwards', (last.minute - x.minute) * 60 + (last.ns - x.ns) / 1e9);
-        continue;
-      }
-      const order = leap ? last ?? { minute: x.minute, ns: 59e9 } : { minute: x.minute, ns: x.ns };
-      if (!leap) last = order;
+      const channel = x.g.ch ?? '', leap = x.g.S === '60';          // the core excludes and counts these
       const iso = new Date(x.minute * 60000).toISOString().slice(0, 17);
-      yield { ...order, file, line, byte, leap, text: `${iso}${x.g.S}${x.g.f ?? ''}Z ${source.label}${x.g.ch ? '_' + x.g.ch : ''}: ${x.sentence}\n` };
+      const row = { minute: x.minute, ns: x.ns, file, line, byte, leap, channel, source: text, text: `${iso}${x.g.S}${x.g.f ?? ''}Z ${source.label}${channel && '_' + channel}: ${x.sentence}\n` };
+      if (leap) {
+        settle();
+        note.leap(file);
+        const { minute, ns } = last.get(channel) ?? { minute: x.minute, ns: 59e9 };
+        use({ ...row, minute, ns });
+      } else {
+        if (ahead && apart(ahead, row) > AHEAD && !(last.has(channel) && apart(row, last.get(channel)) < 0)) {
+          note.aside(ahead, 'Time jumps ahead in this line only');
+          ahead = null;
+        }
+        settle();
+        const before = last.get(channel);
+        if (before && apart(row, before) < 0) { note.aside(at, 'Time runs backwards', -apart(row, before)); continue; }
+        if (!newest || apart(row, newest) > AHEAD) ahead = row; else accept(row);
+      }
+      if (ready.length) { yield* ready; ready.length = 0; }
     }
     note.done(file, hash.digest('hex'));
   }
+  settle();
+  release(() => true);
+  yield* ready;
 }
 
 export function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null, dates = null }) {
@@ -181,10 +214,10 @@ export function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null
     },
     leap(file) { file.second60++; },
     cut(file) { file.cuts++; },
-    aside({ file, line, byte, text }, reason, step = 0) {
+    aside({ file, line, byte, text, source: own }, reason, step = 0) {
       add(file.aside, reason);
       file.largestStepBack = Math.max(file.largestStepBack, step);
-      asides.push([file.id, line, byte, reason, visible(text)].join('\t'));
+      asides.push([file.id, line, byte, reason, visible(own ?? text)].join('\t'));
     },
     done(file, digest) { file.sha256 = digest; }
   };
@@ -269,5 +302,5 @@ command(import.meta.url, { types: true, zone: true, dates: true }, ([output, ...
   const r = importLogs({ output, sources, ...options });
   for (const s of r.sources) console.log(`${s.label}: ${s.files.length} files, ${s.files.reduce((n, f) => n + f.kept, 0)} sentences, ${s.first} to ${s.last}`);
   console.log(`${r.blocks.length} logs of up to ${r.blockMinutes} minutes`);
-  for (const w of r.warnings) console.log('Check: ' + w);
+  for (const w of r.warnings) console.log('Check: ' + printable(w));
 });

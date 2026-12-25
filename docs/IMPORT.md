@@ -44,6 +44,8 @@ Only the time prefix and the line end are rewritten. The sentence keeps its reco
 
 A line ends at a line feed, and at a carriage return that is followed by more text, because the core ends a line there too. This happens when a logger loses a line feed. The text after the return is then read as a line of its own. Without a time it is set aside. The tool warns and gives the number, as `cuts` in `import.json`. The line numbers in the index count these lines, so a program that counts only line feeds gives lower numbers after them. The byte offset is exact in both cases. Several carriage returns directly before a line feed belong to one line end.
 
+A single line with a time more than a minute ahead of the lines before and after it is set aside too. If a logger file holds several channels, each has its own order, and lines of different channels may be up to 10 s apart.
+
 A line whose time runs backwards is set aside, because the core refuses such a log. If a logger clock was corrected backwards, all lines up to the earlier time are set aside. Read the warnings and `set-aside.tsv` before you rely on the result. Overlapping files of two devices under one label look the same. The NAV format names the device in each line, so the tool warns when one label joins several names.
 
 Each block is short enough for the core limits, with at most 99,000 sentences and 31 MB. A block border also divides the comparison, so record it with the result.

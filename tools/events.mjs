@@ -1,9 +1,9 @@
 // List what changed in a recording: rudder, steering, engine, thrusters, alarms, turns and speed. See docs/REPORT.md#what-changed.
-import { channelScan } from '../core/src/index.mjs';
+import { channelScan, compareDecode } from '../core/src/index.mjs';
 import { COMPARED, EVENT_TYPES } from './shared.mjs';
 
 // A change is listed from `step`. Values up to `same` apart count as one value, and a new value must stay for `hold` seconds.
-// A share is a part of the largest value of that shaft or thruster in the recording.
+// A share is a part of the largest value of that shaft or thruster that three messages in a row reached, so one wrong message does not hide the others.
 export const CHANGES = {
   rudder: { step: 5, same: 1, hold: 5 }, 'rudder-order': { step: 5, same: 1, hold: 5 }, course: { step: 5, same: 0.5, hold: 5 },
   heading: { step: 10, same: 2, hold: 15 }, speed: { step: 2, same: 0.5, hold: 60, calm: 10, past: 300 },     // medians of 10 s, because a GPS speed jumps in waves
@@ -45,14 +45,14 @@ export function readMessage(type, f) {
     if (/^[PR]$/.test(f[3])) put(what, `${f[1]} speed`, num(f[2]), f[3] === 'P' ? '%' : ' rpm');
     if (/^[PD]$/.test(f[5])) put(what, `${f[1]} pitch`, num(f[4]), f[5] === 'P' ? '%' : '°');
     put('field', f[1], num(f[6]));
-  } else if (type === 'ALR' && /^[AV]$/.test(f[3]) && /^[AV]$/.test(f[4])) put('alarm', f[2], f[3] + f[4]);
+  } else if (type === 'ALR' && /^[AV]$/.test(f[3]) && /^[AV]$/.test(f[4])) put('alarm', f[2] || f[5] || '', f[3] + f[4]);          // without a number the text names the alarm
   else if (type === 'ALF' && f[2] === '1' && /^[ASNOUV]$/.test(f[7])) put('alert', [f[8], f[9], f[10]].join('.'), f[7]);
   return out;
 }
 const rulesOf = (what, unit, samples) => {
   if (CHANGES[what] && what !== 'rpm') return CHANGES[what];
   if (unit === '%' || unit === '°' || what === 'field') return CHANGES.percent;
-  const r = CHANGES.rpm, top = samples.reduce((n, s) => Math.max(n, Math.abs(s.v)), 0);
+  const r = CHANGES.rpm, size = i => Math.abs(samples[Math.min(i, samples.length - 1)].v), top = samples.reduce((n, _, i) => Math.max(n, i && i > samples.length - 3 ? 0 : Math.min(size(i), size(i + 1), size(i + 2))), 0);
   return { step: Math.max(r.step, r.share * top), same: Math.max(r.same, r.sameShare * top), hold: r.hold };
 };
 
@@ -116,10 +116,15 @@ const ns = r => {
 const UNITS = { RPM: f => f[1] + f[2], PRC: f => (f.length > 8 ? f[8] : f[7]), TRC: f => f[1], TRD: f => f[1], ETL: f => f[2] + f[6] };
 export const streamOf = (header, layout, origin, f = []) => JSON.stringify([header, layout, origin, UNITS[header.slice(2)]?.(f) ?? '']);
 
+// Types that carry a measured value in every message. An alarm or a telegraph can be there without one.
+const MEASURED = /(GGA|RMC|HDT|THS|RSA|ROR|HTD|RPM|PRC|TRC|TRD)$/;
+const reasonOf = (state, bytes) => (state !== 'XOR OK' ? state : compareDecode(String.fromCharCode(...bytes))?.reason ?? 'No valid value');
+
 // Read every message of the types above, and heading and speed from the usable messages of the core. `start` and `end` are those of the recording.
 // `arrivals` holds the times of all messages of a stream, with and without a usable value.
 export function readLog(files, groups, start = null, end = null) {
   const log = new Map(), arrivals = new Map(), wanted = new RegExp(`^\\$(?!P)[A-Z]{2}(${EVENT_TYPES.join('|')})$`), known = new RegExp(`^\\$(?!P)[A-Z]{2}(${[...COMPARED, ...EVENT_TYPES].join('|')})$`);
+  const senders = new Map(), frames = new Map();                      // what every stream sent first, and packets that the core does not read
   let unusable = 0;
   const add = (what, part, unit, header, origin, series, sample, stream = null) => {
     const key = JSON.stringify([what, part, unit, header, origin]);
@@ -127,9 +132,10 @@ export function readLog(files, groups, start = null, end = null) {
     log.get(key).samples.push(sample);
   };
   for (const [index, { bytes }] of files.entries()) if (bytes.length) channelScan(bytes, (g, r) => {
+    if (g.layout === 'PCAP') frames.set(g.state, (frames.get(g.state) ?? 0) + 1);
     if (!known.test(g.address)) return;
     const [a, z] = r.sentenceRange, f = String.fromCharCode(...bytes.subarray(a, z - 3)).split(','), t = r.logUTCText || r.pcapSeconds ? ns(r) : null, stream = streamOf(g.address.slice(1), g.layout, Object.values(g.origin).join(' '), f);
-    if (t !== null) if (arrivals.has(stream)) arrivals.get(stream).push(t); else arrivals.set(stream, [t]);
+    if (t !== null) if (arrivals.has(stream)) arrivals.get(stream).push(t); else { arrivals.set(stream, [t]); senders.set(stream, { header: g.address.slice(1), origin: Object.values(g.origin).join(' '), reason: reasonOf(g.state, bytes.subarray(a, z)), ref: { file: index + 1, packet: r.packet || null, line: r.line, range: r.range, sentence: r.sentenceRange } }); }
     if (g.state !== 'XOR OK' || !wanted.test(g.address)) return;
     const values = t === null ? [] : readMessage(g.address.slice(3), f), text = /ALR$/.test(g.address) ? f[5] : /ALF$/.test(g.address) ? f[13] : null;
     if (!values.length) unusable++;
@@ -146,7 +152,10 @@ export function readLog(files, groups, start = null, end = null) {
   const list = [...log.values()], zero = list.reduce((n, q) => (n === null || q.samples[0].ns < n ? q.samples[0].ns : n), null), last = list.reduce((n, q) => (q.samples.at(-1).ns > n ? q.samples.at(-1).ns : n), zero);
   for (const q of list) for (const s of q.samples) s.t = Number(s.ns - zero) / 1e9;
   for (const times of arrivals.values()) times.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-  return { list, unusable, arrivals, begin: zero === null || start === null ? 0 : Number(start - zero) / 1e9, end: zero === null ? 0 : Number((end ?? last) - zero) / 1e9 };
+  // Senders whose messages were all useless. They are in no other list, so nothing else would show that they were there.
+  const heard = new Set([...list.map(q => q.stream), ...groups.map(({ meta }) => streamOf(meta.header, meta.layout, Object.values(meta.origin).join(' ')))]);
+  const mute = [...senders].filter(([stream, s]) => !heard.has(stream) && MEASURED.test(s.header)).map(([stream, s]) => ({ ...s, count: arrivals.get(stream).length, first: String(arrivals.get(stream)[0]), last: String(arrivals.get(stream).at(-1)) }));
+  return { list, unusable, arrivals, mute, frames: [...frames].map(([reason, count]) => ({ reason, count })).sort((x, y) => y.count - x.count), begin: zero === null || start === null ? 0 : Number(start - zero) / 1e9, end: zero === null ? 0 : Number((end ?? last) - zero) / 1e9 };
 }
 
 const point = s => ({ ns: String(s.ns), v: s.v, ref: s.ref, ...(s.text && { text: s.text, priority: s.priority }), ...(s.letter && { letter: s.letter }) });
@@ -225,6 +234,9 @@ function together(answers) {
 // Does this order belong to one of two rudders? The first field of ROR is the starboard or the single order.
 export const namesRudder = (q, list) => q.header.endsWith('ROR') && list.some(x => x.what === q.what && x.part === 'port' && x.header === q.header && x.origin === q.origin);
 
+// The text of an alarm without its numbers, because a distance or a pressure in it can change with every message.
+const wording = s => (s.text ?? '').replace(/\d+/g, '#');
+
 // All changes in the order of time.
 export function findChanges({ list, unusable, begin = 0, end = Infinity }) {
   const changes = [], orders = [], widest = (samples, a, b) => { let n = 0; for (let i = a + 1; i <= b; i++) n = Math.max(n, samples[i].t - samples[i - 1].t); return n; };
@@ -240,7 +252,7 @@ export function findChanges({ list, unusable, begin = 0, end = Infinity }) {
       for (let i = 0; i < samples.length; i++) {
         const before = samples[i - 1], { v } = samples[i];
         // An alarm that is not active when it is first seen is only a device reporting that all is well.
-        if (before ? before.v !== v : alarm ? /^(A|U$|S$|O$|V$)/.test(v) : v !== idle && late(samples)) put({ id: q.id, what: q.what, from: before ? point(before) : null, to: point(samples[i]), gap: null }, samples[i]);
+        if (before ? before.v !== v || alarm && /^(A|U$|S$|O$|V$)/.test(v) && (wording(before) !== wording(samples[i]) || before.priority !== samples[i].priority) : alarm ? /^(A|U$|S$|O$|V$)/.test(v) : v !== idle && late(samples)) put({ id: q.id, what: q.what, from: before ? point(before) : null, to: point(samples[i]), gap: null }, samples[i]);
       }
     } else {
       const rules = rulesOf(q.what, q.unit, samples), circular = q.what === 'heading' || q.what === 'course' || q.what === 'field' && samples.every(s => s.v >= 0 && s.v <= 360);

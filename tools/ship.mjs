@@ -34,7 +34,9 @@ export function readShip(text) {
   if (/^(PK\x03\x04|\xd0\xcf|\ufffd\ufffd\x11)/.test(text)) throw Error('The list of the ship is a spreadsheet or document. Save it as text or CSV first.');
   const ship = { sha256: createHash('sha256').update(Buffer.from(text)).digest('hex'), computers: new Map(), devices: new Map(), places: new Map(), works: [] };
   for (const [i, raw] of text.replace(/^\uFEFF/, '').split(/\r?\n/).entries()) {
-    const line = raw.replace(/[;,\s]+$/, '').trim();
+    let end = raw.length;
+    while (end && /[;,\s]/.test(raw[end - 1])) end--;
+    const line = raw.slice(0, end).trim();
     if (!line || /^"?#/.test(line)) continue;
     const fail = why => { throw Error(`Line ${i + 1} of the list of the ship: ${why}`); };
     const mark = /^[^,;]*;/.test(line) ? ';' : ',', all = divide(line, mark), kind = all[0].toLowerCase();

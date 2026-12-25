@@ -24,6 +24,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
 table{border-collapse:collapse;width:100%}th{text-align:left;font-size:13px;color:#5a5a5a}td,th{padding:5px 12px 5px 0;overflow-wrap:anywhere}
 input[type=text],select{font:inherit;padding:6px 8px;border:1px solid #9aa4b0;border-radius:6px;background:#fff;max-width:100%}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+#result:focus{outline:none}
 iframe{display:block;width:100%;height:600px;margin-top:12px;border:1px solid #dcdfe3;border-radius:10px;background:#fff}
 #ask table{table-layout:fixed}#ask input{width:100%}
 @media(max-width:600px){#ask thead{display:none}#ask tr,#ask td{display:block}#ask td{padding-right:0}#ask td:first-child{padding-bottom:0}}
@@ -44,7 +45,7 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
   <p class="quiet">Try a synthetic recording: <button class="second" id="network">Control network and bridge</button> <button class="second" id="sample">Bridge only</button></p>
 </div>
 
-<p id="busy" class="box" role="status" hidden>Reading …</p>
+<p id="busy" class="box" role="status" hidden>Reading … <button type="button" class="second" id="stop">Stop</button></p>
 <p id="error" class="box" role="alert" hidden></p>
 
 <form id="ask" class="box" hidden>
@@ -56,7 +57,7 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
   <p><button>Write the report</button></p>
 </form>
 
-<div id="result" hidden>
+<div id="result" tabindex="-1" aria-label="The report is ready" hidden>
   <div class="bar">
     <label id="choose">Part <select id="part"></select></label>
     <button id="print">Print or save as PDF</button>
@@ -104,16 +105,24 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
 <script>
 'use strict';
 const $ = id => document.getElementById(id), LIMIT = 512 * 1024 * 1024;
-const worker = new Worker(URL.createObjectURL(new Blob([$('engine').textContent], { type: 'text/javascript' })));
+const code = URL.createObjectURL(new Blob([$('engine').textContent], { type: 'text/javascript' }));
+let worker;
 const NEEDED = /* NEEDED */;               // the only files of a voyage data recorder that are read
 const waiting = new Map();
 let count = 0, chosen = [], options = {}, names = [], shown = null, turn = 0, ship = null;
-worker.onmessage = ({ data }) => {
-  const { yes, no } = waiting.get(data.id);
-  waiting.delete(data.id);
-  if (data.error === undefined) yes(data.result); else no(Error(data.error));
-};
-worker.onerror = event => { for (const { no } of waiting.values()) no(Error(event.message || 'The page could not start.')); waiting.clear(); };
+// A new worker forgets everything. It takes the place of one that is still busy with a recording that nobody waits for.
+function restart() {
+  worker?.terminate();
+  waiting.clear();
+  worker = new Worker(code);
+  worker.onmessage = ({ data }) => {
+    const { yes, no } = waiting.get(data.id);
+    waiting.delete(data.id);
+    if (data.error === undefined) yes(data.result); else no(Error(data.error));
+  };
+  worker.onerror = event => { for (const { no } of waiting.values()) no(Error(event.message || 'The page could not start.')); waiting.clear(); };
+}
+restart();
 const call = message => new Promise((yes, no) => { waiting.set(++count, { yes, no }); worker.postMessage({ ...message, id: count }); });
 
 function show(...ids) { for (const id of ['busy', 'error', 'ask', 'result']) $(id).hidden = !ids.includes(id); }
@@ -149,6 +158,7 @@ async function next(result, current) {
   $('join').hidden = !result.join;
   if (result.open) $('part').value = result.open;
   await open(result.open ?? 0, current, true);
+  if (current()) { $('result').focus({ preventScroll: true }); $('result').scrollIntoView(); }
 }
 // The time of the event as the engine reads it. An offset typed after the time goes to the list beside it.
 function moment() {
@@ -201,6 +211,7 @@ function fresh(list) {
 }
 function take(list) {
   if (!list.length) return;
+  if (waiting.size) restart();
   fresh(list.filter(f => !f.name.startsWith('.')));
   begin({});
 }
@@ -225,10 +236,11 @@ for (const type of ['dragover', 'dragleave', 'drop']) addEventListener(type, eve
     if (current()) take(all);
   });
 });
-for (const [id, at] of [['sample', '2026-01-01 03:25:00'], ['network', '2026-01-01 04:30:05']]) $(id).onclick = () => run(async current => {
+for (const [id, at] of [['sample', '2026-01-01 03:25:00'], ['network', '2026-01-01 04:30:05']]) $(id).onclick = () => (waiting.size && restart(), run(async current => {
   const result = await call({ step: 'sample', options: { network: id === 'network' } });
   if (current()) { fresh([]); ship = result.ship ? { name: 'synthetic example', data: result.ship } : null; $('at').value = at; await next(result, current); }
-});
+}));
+$('stop').onclick = () => { turn++; restart(); show(); $('file').focus(); };
 $('ask').onsubmit = event => {
   event.preventDefault();
   begin({ labels: [...$('names').querySelectorAll('input')].map(i => i.value), zone: $('clock').hidden ? null : $('zone').value, dates: $('order').hidden ? null : $('dates').value }, 'ask');

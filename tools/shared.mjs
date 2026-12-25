@@ -11,6 +11,10 @@ const LENGTHS = [1440, 720, 480, 360, 240, 180, 120, 60, 30, 10, 5, 1];         
 
 // Printed in every report and equal to the version in CITATION.cff. The core in core/ has a version of its own.
 export const VERSION = '0.10.0';
+// A set-aside line as it is written in a table. Signs that a spreadsheet would run as a formula are written as codes too.
+export const visible = s => s.replace(/^[=+@-]|[^ -~]|\\/g, c => '\\x' + c.charCodeAt(0).toString(16).padStart(2, '0'));
+// For the terminal. The name of a file can hold control characters.
+export const printable = s => s.replace(/[\x00-\x1f\x7f-\x9f]/g, '?');
 export const COMPARED = ['GGA', 'RMC', 'HDT', 'THS'];                                      // the types that the core compares
 export const EVENT_TYPES = ['RSA', 'ROR', 'HTD', 'ETL', 'RPM', 'PRC', 'TRC', 'TRD', 'ALR', 'ALF'];   // read by events.mjs
 export const DEFAULT_TYPES = [...COMPARED, ...EVENT_TYPES];
@@ -122,7 +126,7 @@ export function command(url, valued, main) {
     }
     main(rest, options);
   } catch (error) {
-    console.error(error.message);
+    console.error(error.message.split('\n').map(printable).join('\n'));
     process.exitCode = 1;
   }
 }

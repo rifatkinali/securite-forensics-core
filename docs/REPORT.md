@@ -54,6 +54,8 @@ The report sets no alarm. It shows the largest difference and where it is, not w
 ## Interruptions
 
 - **Limit.** The limit is 10 s. A slow sender is allowed five of the interval that 90% of its messages keep, or of the middle interval if there are fewer than 20. Messages without a usable value count for this interval. A GPS that loses its fix again and again but still sends every second is therefore held to 10 s, and every longer loss is listed. Messages without a fix are also counted under “Not usable”. The page prints each limit of a position or heading above 10 s.
+- **Senders without any usable value.** A device can send all the time and never give a position, a heading or a rudder angle. It is named with the number of its messages and the reason of the first one, and then the page does not say that nothing was interrupted.
+- **Receivers of the newer standard.** The core reads RMC with 13 fields only if the last field, the navigation status, is S for safe. Many receivers always send V there, which means that they give no such status. Their RMC is not used and the page says so. Their GGA is.
 - **Pauses that are not listed.** If a sender is often silent and sends nothing meanwhile, a burst of a slow sender and a lost signal look the same. The page then gives the number, the longest and the sum of these pauses and says that it cannot tell.
 - **Rudder, steering, engine and thrusters.** They are judged only if their messages come regularly, with a limit of 10 s or five of the middle interval. They have their own sentence and stand below the positions and headings in the table, so that thrusters switched off at sea do not hide a lost position. The page names the others. Telegraph, alarms and alerts are often sent only when something changes, so they are never judged. The table of quantities gives the time of the first and last message of all.
 - **Whole recording.** A pause of all senders is listed once.
@@ -72,11 +74,11 @@ With `--at` the page starts with two tables. The first gives what every sender l
 | Heading | HDT, THS | 10° or more |
 | Course set on the autopilot | HTD | 5° or more |
 | Speed over ground | RMC | 2 knots or more, on medians of 10 s |
-| Shaft and engine speed | RPM | 10% of the largest value, at least 5 rpm |
+| Shaft and engine speed | RPM | 10% of the largest value that three messages in a row reached, at least 5 rpm |
 | Pitch, engine lever, thrusters | RPM, PRC, TRC, TRD | 10% or 10° (thruster speed in rpm as for shafts) |
 | Steering mode, override, limits, telegraph | HTD, ETL | Every change, and the first message if it comes more than 10 s after the start and is not the usual rhythm of the sender |
 | Direction of a thruster, heading reference | Field 6 of TRC and TRD, field 13 of HTD | 10 or more, every change. Shown as recorded, see below |
-| Alarms and alerts | ALR, ALF | Every change of state, and the first message of an active one |
+| Alarms and alerts | ALR, ALF | Every change of state, the first message of an active one, and another text or priority of an active one. Numbers in the text do not count |
 
 [events.mjs](../tools/events.mjs) holds the rules.
 
@@ -99,7 +101,7 @@ With `--at` the page starts with two tables. The first gives what every sender l
 Every position message carries the UTC of its fix. The report compares it with the time that the recorder gave to the same message. [clock.mjs](../tools/clock.mjs) holds the rules. They were fixed before this check ran on ship recordings.
 
 - **Difference.** A difference of more than 2 s is reported, whether it is typical for the recording or holds only at its start or end. A receiver needs time to send, often up to a second, so a small plus is normal. A clear minus is not, because a message cannot arrive before its fix. Then the recorder is behind, or the time in the message is wrong.
-- **Changing difference.** If the difference changes by more than 1 s during the recording, the report gives the range and not one number. Senders disagree only if they differ from each other by more than 2 s at the same time, compared in parts of 10 minutes.
+- **Changing difference.** If the difference changes by more than 1 s during the recording, the report gives the range and not one number. It is taken from the start, the end and the middle value of every 10 minutes, so a slow excursion that comes back is seen as well. Senders disagree only if they differ from each other by more than 2 s at the same time, compared in parts of 10 minutes.
 - **Sudden change.** The median of the minute before is compared with the minute after. A step of more than 1 s is listed with its place. For a recorder that notes whole seconds the limit is 1.9 s. If all senders show the step at the same time, the recorder was probably set. If only one does, that sender or its connection changed.
 - **Time zone.** A difference close to whole or half hours, up to 14 hours, suggests that the chosen time zone is wrong.
 - **Whole days.** A difference close to whole days suggests a wrong date. The page adds if both dates are equal once the day and the month are exchanged.
@@ -108,7 +110,7 @@ Every position message carries the UTC of its fix. The report compares it with t
 
 ## What to keep in mind
 
-- **Work on a copy and keep the original.** The report prints the digest of the file that was read. If you imported the recording first, that is the prepared file. The import index leads back to the original.
+- **Work on a copy and keep the original.** The report prints the digest of the file that was read. If you imported the recording first, that is the prepared file. The import index leads back to the original. Keep the prepared log beside its `import.json`, because the report takes the remarks of the import from there.
 - **Names are not proof.** “Gyro” or “ECDIS” comes from the two letters at the start of the message. A device can be set to send others.
 - **Differences include time.** Messages up to 500 ms apart are compared by their arrival. A ship at 10 knots moves about 5 m in a second, so a receiver that sends late appears behind.
 - **Line numbers.** The core ends a line at a carriage return, also without a line feed. If a text log holds such returns, the page gives their number, because other programs can count fewer lines.
@@ -121,7 +123,7 @@ A separate Python program calculated the counts, interruptions, differences and 
 
 The list of changes was compared with known events in synthetic recordings. No open recording of a ship with rudder and engine messages was found, so these were checked with synthetic data only. Alarms were read from a short log of a merchant ship and from [two more recordings](FIELD_CHECKS.md#a-voyage-data-recorder-and-a-collision), where they never changed. Heading and speed were checked on ship recordings. The rules were adjusted on 53 prepared logs from research vessels, and one small correction followed after 100 more. They then ran unchanged on 59 logs that had not been used. A separate Python program found all 527 changes of these logs at the named messages. It also searched 29,091 intervals of three minutes for a change of more than 1.5 times the limit and found none that was missing. Two gyros on one ship gave 126 and 127 changes. This shows that the list follows the messages. It does not show that the limits are the best ones for an accident.
 
-The rules for interruptions, orders, turns and whole days were changed after these checks, because an audit with synthetic recordings found wrong or missing statements. The new rules were tested on synthetic recordings only. The runs on ship recordings were not repeated with them.
+The rules for interruptions, orders, turns and whole days were changed after these checks, because an audit with synthetic recordings found wrong or missing statements. The new rules were tested on synthetic recordings only. The runs on ship recordings were not repeated with them. A second audit in December 2026 led to more changes, listed in [REVIEW.md](REVIEW.md).
 
 The repeat results have their own [check](RELAY.md#how-it-was-checked). [A synthetic test](../tools/test-report.mjs) covers late starts, early ends, slow senders, unusable messages, packets and refusals.
 

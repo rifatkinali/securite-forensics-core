@@ -39,7 +39,7 @@ export function renderNetwork(d) {
   const several = day(d.start.t) !== day(d.end.t), m = d.moment;
   const time = (t, fine = false) => { const x = new Date(Math.floor(t * 1000)).toISOString(); return (several ? x.slice(0, 10) + ' ' : '') + x.slice(11, fine ? 23 : 19); };
   const place = p => `${d.files.length > 1 ? `file ${p.file} ` : ''}packet ${p.packet}`;
-  const table = (heads, rows, right = [], widths = null) => `<div class="wide"><table${widths ? ' style="table-layout:fixed;min-width:760px"' : ''}>${widths ? `<colgroup>${widths.map(w => `<col style="width:${w}%">`).join('')}</colgroup>` : ''}<thead><tr>${heads.map((h, i) => `<th${right.includes(i) ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td${right.includes(i) ? ' class="n"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const table = (heads, rows, right = [], widths = null) => `${widths ? '<p class="small slide">Slide the table sideways to see all columns.</p>' : ''}<div class="wide"><table${widths ? ' style="table-layout:fixed;min-width:760px"' : ''}>${widths ? `<colgroup>${widths.map(w => `<col style="width:${w}%">`).join('')}</colgroup>` : ''}<thead><tr>${heads.map((h, i) => `<th${right.includes(i) ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td${right.includes(i) ? ' class="n"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   const some = (list, n, row) => [...list.slice(0, n).map(row)], more = (list, n) => (list.length > n ? `<p class="small">${number(list.length - n)} more in the data (--json).</p>` : '');
   const list = a => { const u = [...new Set(a)]; return escape(u.slice(0, 5).join(', ')) + (u.length > 5 ? ` and ${u.length - 5} more` : ''); };
 
@@ -203,7 +203,7 @@ export function renderNetwork(d) {
     d.plain.length ? `<p class="small">Packets of other kinds, which cannot hold Modbus TCP or S7: ${d.plain.map(x => `${escape(x.what)} ${number(x.count)}`).join(', ')}.</p>` : '');
 
   return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${TITLE}</title><style>${STYLE}</style></head><body>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width"><title>${TITLE}</title><style>${STYLE}</style></head><body>
 <h1>${TITLE}</h1>
 ${d.files.slice(0, 3).map((f, i) => `<p class="small">Recording${d.files.length > 1 ? ' ' + (i + 1) : ''}: <b>${escape(f.name)}</b>, ${number(f.bytes)} B, ${number(f.packets)} packets<br><span class="hash">SHA-256 ${f.sha256}</span></p>`).join('')}${more(d.files, 3)}${line ? line.files.slice(0, 8).map((f, i) => `<p class="small">Navigation log${line.files.length > 1 ? ' ' + (i + 1) : ''}: <b>${escape(f.name)}</b><br><span class="hash">SHA-256 ${f.sha256}</span></p>`).join('') + (line.files.length > 8 ? `<p class="small">${number(line.files.length - 8)} more files of the logs: ${line.files.slice(8, 48).map(f => escape(f.name)).join(', ')}${line.files.length > 48 ? ' …' : ''}</p>` : '') : ''}${d.ship ? `<p class="small">List of the ship<br><span class="hash">SHA-256 ${d.ship.sha256}</span></p>` : ''}
 <div class="glance"><h2>At a glance</h2><ul>${glance.map(x => `<li>${x.replace(/^one /, 'One ')}</li>`).join('')}</ul></div>

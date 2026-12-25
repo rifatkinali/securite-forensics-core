@@ -122,6 +122,7 @@ function stream(emit, miss, sizeOf = modbusFrame) {
   return {
     waiting: () => held.length > 0,
     open(seq, t) { finish(); next = (seq + 1) >>> 0; last = read = t; },
+    oldest: () => held[0]?.t ?? Infinity,
     expire(t) { while (held.length && t - held[0].t > NETWORK.wait) skip(); },
     add(x) {
       if (!x.size || next === null && x.size === 1) return;                             // one byte at the start is the sign of life of an idle connection
@@ -321,10 +322,12 @@ export function inspectNetwork(paths, { at = null, ship = null } = {}) {
     for (const m of list) (link.port === S7_PORT ? s7 : modbus)(link, m.request, m.b, m.place);
   }
 
+  let oldest = Infinity;                                                                  // nothing that waits is older, so nothing can expire before
+  const held = link => { for (const w of link.ways) oldest = Math.min(oldest, w.oldest()); };
   for (const p of inOrder(files, note)) {
     const t = Number(p.ns) / 1e9, x = dissect(p.data, p.at.link & 0xffff), place = { t, ns: String(p.ns), file: p.file, packet: p.number };
     start ??= place; end = place; count++; tick(alive, t);
-    for (const l of waiting) { for (const w of l.ways) w.expire(t); settle(l); }
+    if (t - oldest > NETWORK.wait) { oldest = Infinity; for (const l of waiting) { for (const w of l.ways) w.expire(t); settle(l); } for (const l of waiting) held(l); }
     if (x.closed) { closed.set(x.closed, (closed.get(x.closed) ?? 0) + 1); dark.add(Math.floor(t)); }
     if (x.plain) plain.set(x.plain, (plain.get(x.plain) ?? 0) + 1);
     if (!x.arp && !x.src) continue;
@@ -358,7 +361,7 @@ export function inspectNetwork(paths, { at = null, ship = null } = {}) {
     if (x.flags & 2) way.open(x.seq, t);
     else way.add({ seq: x.seq, size: x.size, data: x.data, place, t });
     settle(link);
-    if (link.pending.length) waiting.add(link);
+    if (link.pending.length) { waiting.add(link); held(link); }
   }
   for (const s of streams.values()) s.close();
   for (const l of links.values()) settle(l, true);
@@ -372,12 +375,16 @@ export function inspectNetwork(paths, { at = null, ship = null } = {}) {
   const judged = clock !== null && history >= NETWORK.known, inside = t => t >= from && t <= to, all = [...groups.values()];
 
   // Who gave commands, and since when.
-  const senders = [...new Set(all.map(g => g.client))].map(client => {
-    const own = all.filter(g => g.client === client), first = own.map(g => g.places.reduce((a, b) => (b.t < a.t ? b : a))).sort((a, b) => a.t - b.t)[0];
+  const given = new Map();
+  for (const g of all) get(given, g.client, () => []).push(g);
+  const senders = [...given].map(([client, own]) => {
+    const first = own.map(g => g.places.reduce((a, b) => (b.t < a.t ? b : a))).sort((a, b) => a.t - b.t)[0];
     const times = own.flatMap(g => g.times);
     return { address: client, seen: hosts.get(client).first, first, devices: [...new Set(own.map(g => g.server))], commands: times.length, before: clock === null ? null : times.filter(t => t >= from && t <= clock).length,
       fresh: judged ? first.t >= from : null, arrived: judged ? hosts.get(client).first.t >= from : null };
   }).sort((a, b) => Number(b.fresh) - Number(a.fresh) || b.commands - a.commands);
+
+  const firsts = new Map(senders.map(s => [s.address, s.first.t]));
 
   // What was given up to a moment, for every single register and output, and for whole messages where no value can be read. `ok` holds the values that were not refused.
   const whole = g => `${g.server} ${g.unit} ${g.code} ${g.part ?? ''} ${g.address}`, family = g => `${g.server} ${g.unit} ${g.code}`;
@@ -432,7 +439,7 @@ export function inspectNetwork(paths, { at = null, ship = null } = {}) {
       if (judged) {
         const by = new Map();
         for (const i of rows) get(by, g.runs[g.which[i]], () => []).push(i);
-        const first = senders.find(s => s.address === g.client).first.t;
+        const first = firsts.get(g.client);
         if (base === sure ? first >= from : first > clock) signs.add('sender');
         for (const r of runs) {
           const own = by.get(r), done = own.find(i => g.state[i] === 1), found = compare(g, r, done !== undefined, base);
@@ -480,7 +487,7 @@ export function inspectNetwork(paths, { at = null, ship = null } = {}) {
   const places = [...new Map(all.filter(g => g.address !== null && g.table !== 'device' && g.table !== 'file').flatMap(g => Array.from({ length: Math.min(g.count ?? 1, 64) }, (_, k) => g.s7 ? [`${g.server} s7 ${nameOf(g.s7, k)}`, { server: g.server, unit: 0, table: g.table, address: nameOf(g.s7, k) }] : [`${g.server} ${g.unit} ${g.table} ${g.address + k}`, { server: g.server, unit: g.unit, table: g.table, address: g.address + k }]))).values()]
     .sort((a, b) => (a.server < b.server ? -1 : a.server > b.server ? 1 : a.unit !== b.unit ? a.unit - b.unit : a.table < b.table ? -1 : a.table > b.table ? 1 : typeof a.address === 'number' ? a.address - b.address : a.address.localeCompare(b.address, 'en', { numeric: true })));
   const clocks = [...timers].map(([address, x]) => { const s = [...x.all].sort((a, b) => a - b); return { address, count: s.length, offset: s[s.length >> 1], low: s[0], high: s.at(-1), first: x.first }; }).sort((a, b) => b.count - a.count);
-  const sent = new Map(senders.map(s => [s.address, all.filter(g => g.client === s.address).flatMap(g => g.times).sort((a, b) => a - b)]));
+  const sent = new Map(senders.map(s => [s.address, given.get(s.address).flatMap(g => g.times).sort((a, b) => a - b)]));
   const present = new Set([...hosts.keys(), ...macs.keys(), ...[...links.values()].flatMap(l => [l.client, l.server])]);
   const listed = ship && { sha256: ship.sha256, computers: [...ship.computers].map(([address, x]) => ({ address, ...x })), devices: [...ship.devices].map(([address, x]) => ({ address, ...x })), places: [...ship.places].map(([key, name]) => ({ key, name })), works: ship.works,
     senders: compareShip(ship, sent, from, to), unseen: [...new Set([...ship.computers.keys(), ...ship.devices.keys()])].filter(a => !present.has(a)) };

@@ -61,9 +61,10 @@ export function follow(a, b, digitsA, digitsB) {
   return { reading, digits: [digitsA, digitsB], changes: changes.length, ...best, share: share(best), olderShare: usual };
 }
 
-export async function findRelays(files) {
-  const { view } = await analyzeSession({ files });
-  const series = view.groups.filter(g => g.meta.kind === 'heading').map(({ meta, data }) => ({
+// A view that was already read can be given with the ids of the series to test.
+export async function findRelays(files, view = null, ids = null) {
+  view ??= (await analyzeSession({ files })).view;
+  const series = view.groups.filter(g => g.meta.kind === 'heading' && (!ids || ids.has(g.meta.id))).map(({ meta, data }) => ({
     id: meta.id, header: meta.header, origin: meta.origin, count: data.length, data, digits: digits(data.map(x => x.body.split(',')[0]))
   }));
   const start = series.reduce((t, s) => s.data[0].t < t ? s.data[0].t : t, series[0]?.data[0].t);

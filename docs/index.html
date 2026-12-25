@@ -24,6 +24,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
 table{border-collapse:collapse;width:100%}th{text-align:left;font-size:13px;color:#5a5a5a}td,th{padding:5px 12px 5px 0;overflow-wrap:anywhere}
 input[type=text],select{font:inherit;padding:6px 8px;border:1px solid #9aa4b0;border-radius:6px;background:#fff;max-width:100%}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+#result:focus{outline:none}
 iframe{display:block;width:100%;height:600px;margin-top:12px;border:1px solid #dcdfe3;border-radius:10px;background:#fff}
 #ask table{table-layout:fixed}#ask input{width:100%}
 @media(max-width:600px){#ask thead{display:none}#ask tr,#ask td{display:block}#ask td{padding-right:0}#ask td:first-child{padding-bottom:0}}
@@ -44,7 +45,7 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
   <p class="quiet">Try a synthetic recording: <button class="second" id="network">Control network and bridge</button> <button class="second" id="sample">Bridge only</button></p>
 </div>
 
-<p id="busy" class="box" role="status" hidden>Reading …</p>
+<p id="busy" class="box" role="status" hidden>Reading … <button type="button" class="second" id="stop">Stop</button></p>
 <p id="error" class="box" role="alert" hidden></p>
 
 <form id="ask" class="box" hidden>
@@ -56,7 +57,7 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
   <p><button>Write the report</button></p>
 </form>
 
-<div id="result" hidden>
+<div id="result" tabindex="-1" aria-label="The report is ready" hidden>
   <div class="bar">
     <label id="choose">Part <select id="part"></select></label>
     <button id="print">Print or save as PDF</button>
@@ -377,7 +378,7 @@ const { createHash } = $get("web/shim.mjs");
 const { closeSync, mkdirSync, openSync, readSync, statSync, writeFileSync } = $get("web/shim.mjs");
 const { basename, join } = $get("web/shim.mjs");
 const { channelPcap } = $get("core/src/capture/pcap.mjs");
-const { DEFAULT_TYPES, add, blockLength, blockName, command, compared, outputFolder, typePattern, writeReport } = $get("tools/shared.mjs");
+const { DEFAULT_TYPES, add, blockLength, blockName, command, compared, outputFolder, printable, typePattern, writeReport } = $get("tools/shared.mjs");
 
 const SECTION = 0x0a0d0d0a, INTERFACE = 1, OLD_PACKET = 2, SIMPLE = 3, PACKET = 6;
 const CLASSIC = new Map([[0xa1b2c3d4, [false, 1000n]], [0xd4c3b2a1, [true, 1000n]], [0xa1b23c4d, [false, 1n]], [0x4d3cb2a1, [true, 1n]]]);
@@ -509,7 +510,9 @@ function sentencesOf(p, wanted) {
     if (bytes.toString('latin1', start, start + 6) === 'UdPbC\0') start += 6;
     for (const line of bytes.toString('latin1', start, row.payloadEnd).split(/(\r\n|\r|\n)/)) {
       if (line.match(wanted)) {
-        const plain = /[\t -~]*$/.exec(line)[0], at = plain.search(/[$!\\]/), text = at < 0 ? '' : plain.slice(at);
+        let from = line.length;
+        while (from && (line[from - 1] === '\t' || line[from - 1] >= ' ' && line[from - 1] <= '~')) from--;
+        const plain = line.slice(from), at = plain.search(/[$!\\]/), text = at < 0 ? '' : plain.slice(at);
         if (text.match(wanted)) {
           found.lines.push({ text, byte: p.byte + start - 40 + line.length - text.length });
           if (text !== line) found.hidden++;
@@ -537,6 +540,7 @@ function* read(files, wanted, text, note) {
       if (p.ns < last.get(track)) { note.aside(file, p, 'Time runs backwards', Number(last.get(track) - p.ns) / 1e9); continue; }
       const found = sentencesOf(p, wanted), base = { ...p, file, track, hidden: found.hidden, minute: Number(p.ns / MINUTE) };
       if (text && (found.reason || !found.lines.length)) { note.aside(file, p, found.reason || 'No readable sentence in the UDP data'); continue; }
+      if (!text && (found.reason || !found.lines.length && !found.binary)) note.unreadable(file, found.reason || 'No readable sentence in the UDP data');
       if (text && found.binary) note.aside(file, p, 'Sentence with binary bytes left out');
       last.set(track, p.ns);
       const rows = text ? found.lines.map(l => [l.byte, Buffer.from(`${time(p.ns)} ${found.label}: ${l.text}\n`)]) : [[p.byte, Buffer.concat(record(p))]];
@@ -576,7 +580,7 @@ function importCaptures({ output, files, types = DEFAULT_TYPES, join: joined = f
   };
   files = files.map(path => ({ path, name: basename(path), start: firstTime(path) }))
     .sort((a, b) => a.start < b.start ? -1 : a.start > b.start ? 1 : 0)
-    .map((f, i) => ({ ...f, id: i + 1, packets: 0, kept: 0, plain: 0, hidden: 0, rounded: 0, unread: 0, blocks: new Map(), aside: new Map(), step: 0 }));
+    .map((f, i) => ({ ...f, id: i + 1, packets: 0, kept: 0, plain: 0, hidden: 0, rounded: 0, unread: 0, blocks: new Map(), aside: new Map(), unreadable: new Map(), step: 0 }));
 
   // First pass: count. No output is written if a file cannot be read.
   const asides = [], tracks = new Map(), slots = new Map();
@@ -589,6 +593,7 @@ function importCaptures({ output, files, types = DEFAULT_TYPES, join: joined = f
       tracks.get(key).packets++;
     },
     plain(file) { file.plain++; },
+    unreadable(file, reason) { add(file.unreadable, reason); },
     aside(file, p, reason, step = 0) {
       add(file.aside, reason);
       file.step = Math.max(file.step, step);
@@ -617,7 +622,7 @@ function importCaptures({ output, files, types = DEFAULT_TYPES, join: joined = f
   const lengths = new Map([...slots].map(([place, minutes]) => [place, blockLength(minutes)]));
 
   // Second pass: write. A file that changed in between stops the run.
-  const none = () => {}, check = { blocks: () => null, packet: none, plain: none, aside: none, done(file, digest) {
+  const none = () => {}, check = { blocks: () => null, packet: none, plain: none, unreadable: none, aside: none, done(file, digest) {
     if (digest !== file.sha256) throw Error(file.name + ' changed while it was read. Discard this output.');
   } };
   mkdirSync(output, { recursive: true });
@@ -647,6 +652,7 @@ function importCaptures({ output, files, types = DEFAULT_TYPES, join: joined = f
 
   for (const f of files) {
     for (const [reason, n] of f.aside) warnings.push(`${f.name} has ${n} packets set aside: ${reason}${f.step && reason === 'Time runs backwards' ? `, by up to ${f.step.toFixed(6)} s` : ''}.`);
+    for (const [reason, n] of f.unreadable) warnings.push(`${f.name} has ${n} packets with such messages that the report cannot read: ${reason}. The messages in them are missing there.`);
     if (f.hidden) warnings.push(text ? `${f.name} has ${f.hidden} sentences behind a device header. The header was left out.`
       : `${f.name} has ${f.hidden} sentences behind a device header. The core does not read them from a capture. Use --text.`);
     if (f.unread) warnings.push(`${f.name} ends inside a block or packet. The last ${f.unread} bytes were not read.`);
@@ -673,7 +679,7 @@ command('', { types: true, join: false, text: false }, ([output, ...files], opti
   const r = importCaptures({ output, files, ...options });
   for (const t of r.interfaces) console.log(`Interface ${t.id}${t.name ? ' ' + JSON.stringify(t.name) : ''}: ${t.packets} packets, ${t.kept} kept${t.first ? `, ${t.first} to ${t.last}` : ''}`);
   console.log(`${r.parts.length} ${r.text ? 'logs' : 'captures'} written`);
-  for (const w of r.warnings) console.log('Check: ' + w);
+  for (const w of r.warnings) console.log('Check: ' + printable(w));
 });
 
 Object.assign($out, { packets, importCaptures });
@@ -686,7 +692,7 @@ const { createHash } = $get("web/shim.mjs");
 const { closeSync, mkdirSync, openSync, readSync, readdirSync, statSync } = $get("web/shim.mjs");
 const { basename, join } = $get("web/shim.mjs");
 const { adviceFor, timeless } = $get("tools/recorders.mjs");
-const { DEFAULT_TYPES, add, atReturns, below, blockLength, blockWriter, command, compared, outputFolder, typePattern, writeReport } = $get("tools/shared.mjs");
+const { DEFAULT_TYPES, add, atReturns, below, blockLength, blockWriter, command, compared, outputFolder, printable, typePattern, visible, writeReport } = $get("tools/shared.mjs");
 
 const FORMATS = {
   'ISO Z': /^(?<y>\d{4})-(?<m>\d\d)-(?<d>\d\d)T(?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?Z (?<s>.*)$/s,
@@ -697,7 +703,6 @@ const FORMATS = {
   'YYYY/MM/DD': /^(?<y>\d{4})\/(?<m>\d\d)\/(?<d>\d\d) (?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?,(?<ch>\d{1,3}),(?<s>.*)$/s
 };
 const two = n => String(n).padStart(2, '0');
-const visible = s => s.replace(/[^ -~]|\\/g, c => '\\x' + c.charCodeAt(0).toString(16).padStart(2, '0'));
 
 // Yield [text, line number, byte offset, cut]. One character is one byte. `cut` is true for what follows a single carriage return.
 function* lines(path, hash) {
@@ -782,8 +787,30 @@ function firstTime(path, zone, dates) {
 }
 
 // Yield the kept lines of one source in recorded order. `note` receives everything else.
+// Every channel of a logger has its own order. Lines of different channels can be a little out of order, so they are sorted.
+const AHEAD = 60, APART = 10;             // seconds: a jump ahead that is checked against the next line, and how far channels may be apart
+const apart = (a, b) => (a.minute - b.minute) * 60 + (a.ns - b.ns) / 1e9;
 function* read(source, wanted, zone, note) {
-  let last = null;
+  const last = new Map();                                          // the last line of every channel
+  let waiting = [], newest = null, gone = null, ahead = null;
+  const ready = [];
+  const use = row => {
+    if (!row.channel) { ready.push(row); return; }
+    if (gone && apart(row, gone) < 0) { note.aside(row, `More than ${APART} s behind another channel`); return; }
+    waiting.push(row);
+    if (waiting.length < 2 || waiting.length % 64 && apart(newest, waiting[0]) <= 2 * APART) return;
+    release(x => apart(newest, x) > APART);
+  };
+  const release = old => {
+    waiting.sort((a, b) => a.minute - b.minute || a.ns - b.ns);
+    const n = waiting.findIndex(x => !old(x)), out = n < 0 ? waiting : waiting.slice(0, n);
+    waiting = n < 0 ? [] : waiting.slice(n);
+    ready.push(...out);
+    gone = out.at(-1) ?? gone;
+  };
+  const accept = row => { last.set(row.channel, row); if (!newest || apart(row, newest) > 0) newest = row; use(row); };
+  // A line far ahead of all others is used once the next one does not show that its time is wrong.
+  const settle = () => { if (ahead) { const row = ahead; ahead = null; accept(row); } };
   for (const file of source.files) {
     const hash = createHash('sha256');
     for (const [text, line, byte, cut] of lines(file.path, hash)) {
@@ -793,19 +820,31 @@ function* read(source, wanted, zone, note) {
       if (x.reason) { note.aside(at, x.reason); continue; }
       note.line(file, x.sentence);
       if (!wanted.test(x.sentence)) continue;
-      const leap = x.g.S === '60';                                // the core excludes and counts these
-      if (leap) note.leap(file);
-      else if (last && (x.minute < last.minute || (x.minute === last.minute && x.ns < last.ns))) {
-        note.aside(at, 'Time runs backwards', (last.minute - x.minute) * 60 + (last.ns - x.ns) / 1e9);
-        continue;
-      }
-      const order = leap ? last ?? { minute: x.minute, ns: 59e9 } : { minute: x.minute, ns: x.ns };
-      if (!leap) last = order;
+      const channel = x.g.ch ?? '', leap = x.g.S === '60';          // the core excludes and counts these
       const iso = new Date(x.minute * 60000).toISOString().slice(0, 17);
-      yield { ...order, file, line, byte, leap, text: `${iso}${x.g.S}${x.g.f ?? ''}Z ${source.label}${x.g.ch ? '_' + x.g.ch : ''}: ${x.sentence}\n` };
+      const row = { minute: x.minute, ns: x.ns, file, line, byte, leap, channel, source: text, text: `${iso}${x.g.S}${x.g.f ?? ''}Z ${source.label}${channel && '_' + channel}: ${x.sentence}\n` };
+      if (leap) {
+        settle();
+        note.leap(file);
+        const { minute, ns } = last.get(channel) ?? { minute: x.minute, ns: 59e9 };
+        use({ ...row, minute, ns });
+      } else {
+        if (ahead && apart(ahead, row) > AHEAD && !(last.has(channel) && apart(row, last.get(channel)) < 0)) {
+          note.aside(ahead, 'Time jumps ahead in this line only');
+          ahead = null;
+        }
+        settle();
+        const before = last.get(channel);
+        if (before && apart(row, before) < 0) { note.aside(at, 'Time runs backwards', -apart(row, before)); continue; }
+        if (!newest || apart(row, newest) > AHEAD) ahead = row; else accept(row);
+      }
+      if (ready.length) { yield* ready; ready.length = 0; }
     }
     note.done(file, hash.digest('hex'));
   }
+  settle();
+  release(() => true);
+  yield* ready;
 }
 
 function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null, dates = null }) {
@@ -863,10 +902,10 @@ function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null, dates
     },
     leap(file) { file.second60++; },
     cut(file) { file.cuts++; },
-    aside({ file, line, byte, text }, reason, step = 0) {
+    aside({ file, line, byte, text, source: own }, reason, step = 0) {
       add(file.aside, reason);
       file.largestStepBack = Math.max(file.largestStepBack, step);
-      asides.push([file.id, line, byte, reason, visible(text)].join('\t'));
+      asides.push([file.id, line, byte, reason, visible(own ?? text)].join('\t'));
     },
     done(file, digest) { file.sha256 = digest; }
   };
@@ -951,7 +990,7 @@ command('', { types: true, zone: true, dates: true }, ([output, ...named], optio
   const r = importLogs({ output, sources, ...options });
   for (const s of r.sources) console.log(`${s.label}: ${s.files.length} files, ${s.files.reduce((n, f) => n + f.kept, 0)} sentences, ${s.first} to ${s.last}`);
   console.log(`${r.blocks.length} logs of up to ${r.blockMinutes} minutes`);
-  for (const w of r.warnings) console.log('Check: ' + w);
+  for (const w of r.warnings) console.log('Check: ' + printable(w));
 });
 
 Object.assign($out, { AMBIGUOUS, dateOrder, split, importLogs });
@@ -1082,6 +1121,7 @@ function stream(emit, miss, sizeOf = modbusFrame) {
   return {
     waiting: () => held.length > 0,
     open(seq, t) { finish(); next = (seq + 1) >>> 0; last = read = t; },
+    oldest: () => held[0]?.t ?? Infinity,
     expire(t) { while (held.length && t - held[0].t > NETWORK.wait) skip(); },
     add(x) {
       if (!x.size || next === null && x.size === 1) return;                             // one byte at the start is the sign of life of an idle connection
@@ -1281,10 +1321,12 @@ function inspectNetwork(paths, { at = null, ship = null } = {}) {
     for (const m of list) (link.port === S7_PORT ? s7 : modbus)(link, m.request, m.b, m.place);
   }
 
+  let oldest = Infinity;                                                                  // nothing that waits is older, so nothing can expire before
+  const held = link => { for (const w of link.ways) oldest = Math.min(oldest, w.oldest()); };
   for (const p of inOrder(files, note)) {
     const t = Number(p.ns) / 1e9, x = dissect(p.data, p.at.link & 0xffff), place = { t, ns: String(p.ns), file: p.file, packet: p.number };
     start ??= place; end = place; count++; tick(alive, t);
-    for (const l of waiting) { for (const w of l.ways) w.expire(t); settle(l); }
+    if (t - oldest > NETWORK.wait) { oldest = Infinity; for (const l of waiting) { for (const w of l.ways) w.expire(t); settle(l); } for (const l of waiting) held(l); }
     if (x.closed) { closed.set(x.closed, (closed.get(x.closed) ?? 0) + 1); dark.add(Math.floor(t)); }
     if (x.plain) plain.set(x.plain, (plain.get(x.plain) ?? 0) + 1);
     if (!x.arp && !x.src) continue;
@@ -1318,7 +1360,7 @@ function inspectNetwork(paths, { at = null, ship = null } = {}) {
     if (x.flags & 2) way.open(x.seq, t);
     else way.add({ seq: x.seq, size: x.size, data: x.data, place, t });
     settle(link);
-    if (link.pending.length) waiting.add(link);
+    if (link.pending.length) { waiting.add(link); held(link); }
   }
   for (const s of streams.values()) s.close();
   for (const l of links.values()) settle(l, true);
@@ -1332,12 +1374,16 @@ function inspectNetwork(paths, { at = null, ship = null } = {}) {
   const judged = clock !== null && history >= NETWORK.known, inside = t => t >= from && t <= to, all = [...groups.values()];
 
   // Who gave commands, and since when.
-  const senders = [...new Set(all.map(g => g.client))].map(client => {
-    const own = all.filter(g => g.client === client), first = own.map(g => g.places.reduce((a, b) => (b.t < a.t ? b : a))).sort((a, b) => a.t - b.t)[0];
+  const given = new Map();
+  for (const g of all) get(given, g.client, () => []).push(g);
+  const senders = [...given].map(([client, own]) => {
+    const first = own.map(g => g.places.reduce((a, b) => (b.t < a.t ? b : a))).sort((a, b) => a.t - b.t)[0];
     const times = own.flatMap(g => g.times);
     return { address: client, seen: hosts.get(client).first, first, devices: [...new Set(own.map(g => g.server))], commands: times.length, before: clock === null ? null : times.filter(t => t >= from && t <= clock).length,
       fresh: judged ? first.t >= from : null, arrived: judged ? hosts.get(client).first.t >= from : null };
   }).sort((a, b) => Number(b.fresh) - Number(a.fresh) || b.commands - a.commands);
+
+  const firsts = new Map(senders.map(s => [s.address, s.first.t]));
 
   // What was given up to a moment, for every single register and output, and for whole messages where no value can be read. `ok` holds the values that were not refused.
   const whole = g => `${g.server} ${g.unit} ${g.code} ${g.part ?? ''} ${g.address}`, family = g => `${g.server} ${g.unit} ${g.code}`;
@@ -1392,7 +1438,7 @@ function inspectNetwork(paths, { at = null, ship = null } = {}) {
       if (judged) {
         const by = new Map();
         for (const i of rows) get(by, g.runs[g.which[i]], () => []).push(i);
-        const first = senders.find(s => s.address === g.client).first.t;
+        const first = firsts.get(g.client);
         if (base === sure ? first >= from : first > clock) signs.add('sender');
         for (const r of runs) {
           const own = by.get(r), done = own.find(i => g.state[i] === 1), found = compare(g, r, done !== undefined, base);
@@ -1440,7 +1486,7 @@ function inspectNetwork(paths, { at = null, ship = null } = {}) {
   const places = [...new Map(all.filter(g => g.address !== null && g.table !== 'device' && g.table !== 'file').flatMap(g => Array.from({ length: Math.min(g.count ?? 1, 64) }, (_, k) => g.s7 ? [`${g.server} s7 ${nameOf(g.s7, k)}`, { server: g.server, unit: 0, table: g.table, address: nameOf(g.s7, k) }] : [`${g.server} ${g.unit} ${g.table} ${g.address + k}`, { server: g.server, unit: g.unit, table: g.table, address: g.address + k }]))).values()]
     .sort((a, b) => (a.server < b.server ? -1 : a.server > b.server ? 1 : a.unit !== b.unit ? a.unit - b.unit : a.table < b.table ? -1 : a.table > b.table ? 1 : typeof a.address === 'number' ? a.address - b.address : a.address.localeCompare(b.address, 'en', { numeric: true })));
   const clocks = [...timers].map(([address, x]) => { const s = [...x.all].sort((a, b) => a - b); return { address, count: s.length, offset: s[s.length >> 1], low: s[0], high: s.at(-1), first: x.first }; }).sort((a, b) => b.count - a.count);
-  const sent = new Map(senders.map(s => [s.address, all.filter(g => g.client === s.address).flatMap(g => g.times).sort((a, b) => a - b)]));
+  const sent = new Map(senders.map(s => [s.address, given.get(s.address).flatMap(g => g.times).sort((a, b) => a - b)]));
   const present = new Set([...hosts.keys(), ...macs.keys(), ...[...links.values()].flatMap(l => [l.client, l.server])]);
   const listed = ship && { sha256: ship.sha256, computers: [...ship.computers].map(([address, x]) => ({ address, ...x })), devices: [...ship.devices].map(([address, x]) => ({ address, ...x })), places: [...ship.places].map(([key, name]) => ({ key, name })), works: ship.works,
     senders: compareShip(ship, sent, from, to), unseen: [...new Set([...ship.computers.keys(), ...ship.devices.keys()])].filter(a => !present.has(a)) };
@@ -1601,7 +1647,7 @@ function renderNetwork(d) {
   const several = day(d.start.t) !== day(d.end.t), m = d.moment;
   const time = (t, fine = false) => { const x = new Date(Math.floor(t * 1000)).toISOString(); return (several ? x.slice(0, 10) + ' ' : '') + x.slice(11, fine ? 23 : 19); };
   const place = p => `${d.files.length > 1 ? `file ${p.file} ` : ''}packet ${p.packet}`;
-  const table = (heads, rows, right = [], widths = null) => `<div class="wide"><table${widths ? ' style="table-layout:fixed;min-width:760px"' : ''}>${widths ? `<colgroup>${widths.map(w => `<col style="width:${w}%">`).join('')}</colgroup>` : ''}<thead><tr>${heads.map((h, i) => `<th${right.includes(i) ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td${right.includes(i) ? ' class="n"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const table = (heads, rows, right = [], widths = null) => `${widths ? '<p class="small slide">Slide the table sideways to see all columns.</p>' : ''}<div class="wide"><table${widths ? ' style="table-layout:fixed;min-width:760px"' : ''}>${widths ? `<colgroup>${widths.map(w => `<col style="width:${w}%">`).join('')}</colgroup>` : ''}<thead><tr>${heads.map((h, i) => `<th${right.includes(i) ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td${right.includes(i) ? ' class="n"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   const some = (list, n, row) => [...list.slice(0, n).map(row)], more = (list, n) => (list.length > n ? `<p class="small">${number(list.length - n)} more in the data (--json).</p>` : '');
   const list = a => { const u = [...new Set(a)]; return escape(u.slice(0, 5).join(', ')) + (u.length > 5 ? ` and ${u.length - 5} more` : ''); };
 
@@ -1765,7 +1811,7 @@ function renderNetwork(d) {
     d.plain.length ? `<p class="small">Packets of other kinds, which cannot hold Modbus TCP or S7: ${d.plain.map(x => `${escape(x.what)} ${number(x.count)}`).join(', ')}.</p>` : '');
 
   return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${TITLE}</title><style>${STYLE}</style></head><body>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width"><title>${TITLE}</title><style>${STYLE}</style></head><body>
 <h1>${TITLE}</h1>
 ${d.files.slice(0, 3).map((f, i) => `<p class="small">Recording${d.files.length > 1 ? ' ' + (i + 1) : ''}: <b>${escape(f.name)}</b>, ${number(f.bytes)} B, ${number(f.packets)} packets<br><span class="hash">SHA-256 ${f.sha256}</span></p>`).join('')}${more(d.files, 3)}${line ? line.files.slice(0, 8).map((f, i) => `<p class="small">Navigation log${line.files.length > 1 ? ' ' + (i + 1) : ''}: <b>${escape(f.name)}</b><br><span class="hash">SHA-256 ${f.sha256}</span></p>`).join('') + (line.files.length > 8 ? `<p class="small">${number(line.files.length - 8)} more files of the logs: ${line.files.slice(8, 48).map(f => escape(f.name)).join(', ')}${line.files.length > 48 ? ' …' : ''}</p>` : '') : ''}${d.ship ? `<p class="small">List of the ship<br><span class="hash">SHA-256 ${d.ship.sha256}</span></p>` : ''}
 <div class="glance"><h2>At a glance</h2><ul>${glance.map(x => `<li>${x.replace(/^one /, 'One ')}</li>`).join('')}</ul></div>
@@ -1787,14 +1833,13 @@ const { mkdirSync, readFileSync, readdirSync, statSync } = $get("web/shim.mjs");
 const { join, resolve } = $get("web/shim.mjs");
 const { gunzipSync } = $get("web/shim.mjs");
 const { adviceFor } = $get("tools/recorders.mjs");
-const { DEFAULT_TYPES, add, atReturns, below, blockLength, blockWriter, command, compared, outputFolder, typePattern, writeReport } = $get("tools/shared.mjs");
+const { DEFAULT_TYPES, add, atReturns, below, blockLength, blockWriter, command, compared, outputFolder, printable, typePattern, visible, writeReport } = $get("tools/shared.mjs");
 
 // The files that are read. Sound, pictures and all other files of the recorder stay closed.
 const NEEDED = /^(?:Track(?:Info)?\.txt|VdrCheck(?:List|File)\.dat|viewerConfig\.dat|(?:serial|configure)\.\d+\.\d+|block\.\d+\.\d+(?:\.gz)?)$/;
 const LINE = /^\d{3}\/[\d/]+:<([0-9a-f]+),([0-9a-f]+),\w+>:[^|]*\|(\d\d)\/(\d\d)\/(\d{4}) (\d\d):(\d\d):(\d\d)\.(\d{3}) (.*)$/s;
 const EARLY = 30, LATE = 75;                                      // seconds around the start of a block of 15 s
 const LARGEST = 256 * 1024 * 1024, HELD = 128 * 1024 * 1024;      // bytes of one unpacked block, and of messages kept in memory
-const visible = s => s.replace(/[^ -~]|\\/g, c => '\\x' + c.charCodeAt(0).toString(16).padStart(2, '0'));
 const digest = (name, bytes) => createHash(name).update(bytes).digest('hex');
 
 // The recorder lists the MD5 of its files as a Windows program reads text: up to the byte 1A, with CRLF as LF.
@@ -1860,9 +1905,14 @@ function checkList(folder, names, digests, packed) {
 // Device names from the settings. The ship's name and all other entries are not read.
 function deviceNames(texts) {
   const names = new Map();
-  for (const text of new Set(texts)) for (const [, group, body] of text.matchAll(/<category id="(Serial|Sensor)">(.*?)<\/category>/gs)) {
-    for (const [, id, channel] of body.matchAll(/<channel id="(\d+)"[^>]*>(.*?)<\/channel>/gs)) {
-      const name = /<parameter [^>]*name="Data Name" value="([^"]*)"/.exec(channel)?.[1] ?? '', key = group + id;
+  // Every opening tag ends the piece before it, so a tag that is never closed costs no time.
+  const inside = (text, tag) => text.split(`<${tag} `).slice(1).map(x => x.slice(0, Math.max(0, x.indexOf(`</${tag}>`))));
+  for (const text of new Set(texts)) for (const category of inside(text, 'category')) {
+    const group = /^id="(Serial|Sensor)">/.exec(category)?.[1];
+    if (group) for (const channel of inside(category, 'channel')) {
+      const id = /^id="(\d+)"[^>]*>/.exec(channel)?.[1];
+      if (!id) continue;
+      const name = channel.split('<parameter ').slice(1).map(x => /^[^>]*name="Data Name" value="([^"]*)"/.exec(x)).find(Boolean)?.[1] ?? '', key = group + id;
       names.set(key, names.has(key) && names.get(key) !== name ? '' : name);     // changed during the recording
     }
   }
@@ -2060,18 +2110,18 @@ command('', { types: true }, ([output, folder, ...more], options) => {
   const r = importVdr({ output, folder, ...options });
   for (const s of r.sources) console.log(`${s.label}: ${s.kept} sentences${s.first ? `, ${s.first} to ${s.last}` : ''}`);
   console.log(`${r.blocks.length} logs of up to ${r.blockMinutes} minutes`);
-  for (const w of r.warnings) console.log('Check: ' + w);
+  for (const w of r.warnings) console.log('Check: ' + printable(w));
 });
 
 Object.assign($out, { NEEDED, textDigest, importVdr });
 };
 $modules["tools/events.mjs"] = ($out, $get) => {
 // List what changed in a recording: rudder, steering, engine, thrusters, alarms, turns and speed. See docs/REPORT.md#what-changed.
-const { channelScan } = $get("core/src/index.mjs");
+const { channelScan, compareDecode } = $get("core/src/index.mjs");
 const { COMPARED, EVENT_TYPES } = $get("tools/shared.mjs");
 
 // A change is listed from `step`. Values up to `same` apart count as one value, and a new value must stay for `hold` seconds.
-// A share is a part of the largest value of that shaft or thruster in the recording.
+// A share is a part of the largest value of that shaft or thruster that three messages in a row reached, so one wrong message does not hide the others.
 const CHANGES = {
   rudder: { step: 5, same: 1, hold: 5 }, 'rudder-order': { step: 5, same: 1, hold: 5 }, course: { step: 5, same: 0.5, hold: 5 },
   heading: { step: 10, same: 2, hold: 15 }, speed: { step: 2, same: 0.5, hold: 60, calm: 10, past: 300 },     // medians of 10 s, because a GPS speed jumps in waves
@@ -2113,14 +2163,14 @@ function readMessage(type, f) {
     if (/^[PR]$/.test(f[3])) put(what, `${f[1]} speed`, num(f[2]), f[3] === 'P' ? '%' : ' rpm');
     if (/^[PD]$/.test(f[5])) put(what, `${f[1]} pitch`, num(f[4]), f[5] === 'P' ? '%' : '°');
     put('field', f[1], num(f[6]));
-  } else if (type === 'ALR' && /^[AV]$/.test(f[3]) && /^[AV]$/.test(f[4])) put('alarm', f[2], f[3] + f[4]);
+  } else if (type === 'ALR' && /^[AV]$/.test(f[3]) && /^[AV]$/.test(f[4])) put('alarm', f[2] || f[5] || '', f[3] + f[4]);          // without a number the text names the alarm
   else if (type === 'ALF' && f[2] === '1' && /^[ASNOUV]$/.test(f[7])) put('alert', [f[8], f[9], f[10]].join('.'), f[7]);
   return out;
 }
 const rulesOf = (what, unit, samples) => {
   if (CHANGES[what] && what !== 'rpm') return CHANGES[what];
   if (unit === '%' || unit === '°' || what === 'field') return CHANGES.percent;
-  const r = CHANGES.rpm, top = samples.reduce((n, s) => Math.max(n, Math.abs(s.v)), 0);
+  const r = CHANGES.rpm, size = i => Math.abs(samples[Math.min(i, samples.length - 1)].v), top = samples.reduce((n, _, i) => Math.max(n, i && i > samples.length - 3 ? 0 : Math.min(size(i), size(i + 1), size(i + 2))), 0);
   return { step: Math.max(r.step, r.share * top), same: Math.max(r.same, r.sameShare * top), hold: r.hold };
 };
 
@@ -2184,10 +2234,15 @@ const ns = r => {
 const UNITS = { RPM: f => f[1] + f[2], PRC: f => (f.length > 8 ? f[8] : f[7]), TRC: f => f[1], TRD: f => f[1], ETL: f => f[2] + f[6] };
 const streamOf = (header, layout, origin, f = []) => JSON.stringify([header, layout, origin, UNITS[header.slice(2)]?.(f) ?? '']);
 
+// Types that carry a measured value in every message. An alarm or a telegraph can be there without one.
+const MEASURED = /(GGA|RMC|HDT|THS|RSA|ROR|HTD|RPM|PRC|TRC|TRD)$/;
+const reasonOf = (state, bytes) => (state !== 'XOR OK' ? state : compareDecode(String.fromCharCode(...bytes))?.reason ?? 'No valid value');
+
 // Read every message of the types above, and heading and speed from the usable messages of the core. `start` and `end` are those of the recording.
 // `arrivals` holds the times of all messages of a stream, with and without a usable value.
 function readLog(files, groups, start = null, end = null) {
   const log = new Map(), arrivals = new Map(), wanted = new RegExp(`^\\$(?!P)[A-Z]{2}(${EVENT_TYPES.join('|')})$`), known = new RegExp(`^\\$(?!P)[A-Z]{2}(${[...COMPARED, ...EVENT_TYPES].join('|')})$`);
+  const senders = new Map(), frames = new Map();                      // what every stream sent first, and packets that the core does not read
   let unusable = 0;
   const add = (what, part, unit, header, origin, series, sample, stream = null) => {
     const key = JSON.stringify([what, part, unit, header, origin]);
@@ -2195,9 +2250,10 @@ function readLog(files, groups, start = null, end = null) {
     log.get(key).samples.push(sample);
   };
   for (const [index, { bytes }] of files.entries()) if (bytes.length) channelScan(bytes, (g, r) => {
+    if (g.layout === 'PCAP') frames.set(g.state, (frames.get(g.state) ?? 0) + 1);
     if (!known.test(g.address)) return;
     const [a, z] = r.sentenceRange, f = String.fromCharCode(...bytes.subarray(a, z - 3)).split(','), t = r.logUTCText || r.pcapSeconds ? ns(r) : null, stream = streamOf(g.address.slice(1), g.layout, Object.values(g.origin).join(' '), f);
-    if (t !== null) if (arrivals.has(stream)) arrivals.get(stream).push(t); else arrivals.set(stream, [t]);
+    if (t !== null) if (arrivals.has(stream)) arrivals.get(stream).push(t); else { arrivals.set(stream, [t]); senders.set(stream, { header: g.address.slice(1), origin: Object.values(g.origin).join(' '), reason: reasonOf(g.state, bytes.subarray(a, z)), ref: { file: index + 1, packet: r.packet || null, line: r.line, range: r.range, sentence: r.sentenceRange } }); }
     if (g.state !== 'XOR OK' || !wanted.test(g.address)) return;
     const values = t === null ? [] : readMessage(g.address.slice(3), f), text = /ALR$/.test(g.address) ? f[5] : /ALF$/.test(g.address) ? f[13] : null;
     if (!values.length) unusable++;
@@ -2214,7 +2270,10 @@ function readLog(files, groups, start = null, end = null) {
   const list = [...log.values()], zero = list.reduce((n, q) => (n === null || q.samples[0].ns < n ? q.samples[0].ns : n), null), last = list.reduce((n, q) => (q.samples.at(-1).ns > n ? q.samples.at(-1).ns : n), zero);
   for (const q of list) for (const s of q.samples) s.t = Number(s.ns - zero) / 1e9;
   for (const times of arrivals.values()) times.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-  return { list, unusable, arrivals, begin: zero === null || start === null ? 0 : Number(start - zero) / 1e9, end: zero === null ? 0 : Number((end ?? last) - zero) / 1e9 };
+  // Senders whose messages were all useless. They are in no other list, so nothing else would show that they were there.
+  const heard = new Set([...list.map(q => q.stream), ...groups.map(({ meta }) => streamOf(meta.header, meta.layout, Object.values(meta.origin).join(' ')))]);
+  const mute = [...senders].filter(([stream, s]) => !heard.has(stream) && MEASURED.test(s.header)).map(([stream, s]) => ({ ...s, count: arrivals.get(stream).length, first: String(arrivals.get(stream)[0]), last: String(arrivals.get(stream).at(-1)) }));
+  return { list, unusable, arrivals, mute, frames: [...frames].map(([reason, count]) => ({ reason, count })).sort((x, y) => y.count - x.count), begin: zero === null || start === null ? 0 : Number(start - zero) / 1e9, end: zero === null ? 0 : Number((end ?? last) - zero) / 1e9 };
 }
 
 const point = s => ({ ns: String(s.ns), v: s.v, ref: s.ref, ...(s.text && { text: s.text, priority: s.priority }), ...(s.letter && { letter: s.letter }) });
@@ -2293,6 +2352,9 @@ function together(answers) {
 // Does this order belong to one of two rudders? The first field of ROR is the starboard or the single order.
 const namesRudder = (q, list) => q.header.endsWith('ROR') && list.some(x => x.what === q.what && x.part === 'port' && x.header === q.header && x.origin === q.origin);
 
+// The text of an alarm without its numbers, because a distance or a pressure in it can change with every message.
+const wording = s => (s.text ?? '').replace(/\d+/g, '#');
+
 // All changes in the order of time.
 function findChanges({ list, unusable, begin = 0, end = Infinity }) {
   const changes = [], orders = [], widest = (samples, a, b) => { let n = 0; for (let i = a + 1; i <= b; i++) n = Math.max(n, samples[i].t - samples[i - 1].t); return n; };
@@ -2308,7 +2370,7 @@ function findChanges({ list, unusable, begin = 0, end = Infinity }) {
       for (let i = 0; i < samples.length; i++) {
         const before = samples[i - 1], { v } = samples[i];
         // An alarm that is not active when it is first seen is only a device reporting that all is well.
-        if (before ? before.v !== v : alarm ? /^(A|U$|S$|O$|V$)/.test(v) : v !== idle && late(samples)) put({ id: q.id, what: q.what, from: before ? point(before) : null, to: point(samples[i]), gap: null }, samples[i]);
+        if (before ? before.v !== v || alarm && /^(A|U$|S$|O$|V$)/.test(v) && (wording(before) !== wording(samples[i]) || before.priority !== samples[i].priority) : alarm ? /^(A|U$|S$|O$|V$)/.test(v) : v !== idle && late(samples)) put({ id: q.id, what: q.what, from: before ? point(before) : null, to: point(samples[i]), gap: null }, samples[i]);
       }
     } else {
       const rules = rulesOf(q.what, q.unit, samples), circular = q.what === 'heading' || q.what === 'course' || q.what === 'field' && samples.every(s => s.v >= 0 && s.v <= 360);
@@ -2392,7 +2454,9 @@ function readShip(text) {
   if (/^(PK\x03\x04|\xd0\xcf|\ufffd\ufffd\x11)/.test(text)) throw Error('The list of the ship is a spreadsheet or document. Save it as text or CSV first.');
   const ship = { sha256: createHash('sha256').update(Buffer.from(text)).digest('hex'), computers: new Map(), devices: new Map(), places: new Map(), works: [] };
   for (const [i, raw] of text.replace(/^\uFEFF/, '').split(/\r?\n/).entries()) {
-    const line = raw.replace(/[;,\s]+$/, '').trim();
+    let end = raw.length;
+    while (end && /[;,\s]/.test(raw[end - 1])) end--;
+    const line = raw.slice(0, end).trim();
     if (!line || /^"?#/.test(line)) continue;
     const fail = why => { throw Error(`Line ${i + 1} of the list of the ship: ${why}`); };
     const mark = /^[^,;]*;/.test(line) ? ';' : ',', all = divide(line, mark), kind = all[0].toLowerCase();
@@ -2673,9 +2737,10 @@ $modules["tools/report.mjs"] = ($out, $get) => {
 // Write a one-page report of what a recording holds. See docs/REPORT.md.
 // Usage: node tools/report.mjs --out=REPORT.html FILE...   or   node tools/report.mjs --json FILE...
 // Add --at=2026-03-14T22:16:00Z to show the minutes around a moment of recorder time.
-const { readFileSync, writeFileSync } = $get("web/shim.mjs");
-const { basename } = $get("web/shim.mjs");
-const { analyzeSession } = $get("core/src/index.mjs");
+const { createHash } = $get("web/shim.mjs");
+const { existsSync, readFileSync, writeFileSync } = $get("web/shim.mjs");
+const { basename, dirname, join } = $get("web/shim.mjs");
+const { analyzeSession, compareReport, independenceAssessment, independenceObservations, repeatAssessment, repeatObservations } = $get("core/src/index.mjs");
 const { clockCheck } = $get("tools/clock.mjs");
 const { findChanges, readLog, readMoment, stateAt, streamOf } = $get("tools/events.mjs");
 const { findRelays } = $get("tools/relay.mjs");
@@ -2688,6 +2753,7 @@ const RULES = {
   silenceSteps: 5,        // and at least this many of the interval that nine of ten messages keep, for slow senders. Messages without a usable value count for the interval
   silenceFew: 20,         // with fewer intervals the one in the middle is taken
   steady: 3, steadyMs: 2000, // rudder and engine messages are judged if nine of ten intervals stay within this many of the middle one, or below this length
+  senders: 32,            // of one quantity are compared with each other, those with the most messages
   bins: 60,               // columns in the small charts
   crowded: 0.1            // share of ambiguous arrivals above which a series may hold several devices
 };
@@ -2756,15 +2822,20 @@ async function inspect(files, { at = null } = {}) {
     const key = JSON.stringify([s.kind, s.header.slice(0, 2), s.origin]);
     senders.set(key, [...(senders.get(key) ?? []), s]);
   }
-  const relays = series.filter(s => s.kind === 'heading').length > 1 ? await findRelays(files) : { results: [], notes: [] };
-  const list = [...senders.values()], pairs = [];
+  // The work grows with the square of the number of senders, so only those with the most messages are compared.
+  const total = own => own.reduce((n, s) => n + s.count, 0), list = [], uncompared = [];
+  for (const kind of new Set(series.map(s => s.kind))) {
+    const own = [...senders.values()].filter(x => x[0].kind === kind), most = new Set([...own].sort((x, y) => total(y) - total(x)).slice(0, RULES.senders));
+    for (const x of own) if (most.has(x)) list.push(x); else uncompared.push(...x.map(s => s.id));
+  }
+  const headings = new Set(list.flat().filter(s => s.kind === 'heading').map(s => s.id)), pairs = [];
+  const relays = headings.size > 1 ? await findRelays(files, view, headings) : { results: [], notes: [] };
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
     if (list[i][0].kind !== list[j][0].kind) continue;
     const [a, b] = list[i].flatMap(x => list[j].map(y => [x, y])).sort((p, q) =>
       (q[0].header.slice(2) === q[1].header.slice(2)) - (p[0].header.slice(2) === p[1].header.slice(2))
       || Math.min(q[0].count, q[1].count) - Math.min(p[0].count, p[1].count))[0];
-    const { report, assessment } = await analyzeSession({ files, selection: { left: a.id, right: b.id, windowMs: RULES.windowMs } });
-    const c = report.comparison, bins = Array(RULES.bins).fill(null);
+    const report = compareReport(view, a.id, b.id, RULES.windowMs), c = report.comparison, bins = Array(RULES.bins).fill(null);
     let top = null;
     for (const p of c.pairs) {
       const k = bin(BigInt(p.left.tNs));
@@ -2778,7 +2849,7 @@ async function inspect(files, { at = null } = {}) {
         .sort((x, y) => y.matched - x.matched)[0]).find(Boolean);
       repeat = best ? { reading: best.reading, matched: best.matched, compared: best.compared } : { reading: 'not-tested' };
     } else {
-      const { changes } = assessment.repeats;
+      const assessment = repeatAssessment(independenceAssessment(view.summary, independenceObservations(view, report), null), repeatObservations(view, report)), { changes } = assessment.repeats;
       repeat = { reading: REPEATS[assessment.assessment.repeats] ?? 'not-tested', ...(changes && { matched: changes.reproduced, compared: changes.compared }) };
     }
     const ambiguous = (side, n) => (side.tie + side.reverseTie) / n;
@@ -2799,20 +2870,33 @@ async function inspect(files, { at = null } = {}) {
   return {
     format: 'SECURITE-REPORT/1', software: VERSION, rules: RULES, clock: summary.clock,
     files: summary.files.map(({ name, sha256, bytes }) => ({ name, sha256, bytes })),
-    start: String(start), end: String(end), seconds: span / 1e9, series, silences, unjudged, pairs, time: clockCheck(groups),
+    start: String(start), end: String(end), seconds: span / 1e9, series, silences, unjudged, pairs, uncompared, time: clockCheck(groups),
     changes: findChanges(log), moment: at === null ? null : stateAt(log, at, start, end),
     groups: linked.map(g => ({ kind: g.kind, ids: [...g.ids].sort((x, y) => x - y) })),
     weak: relays.notes.some(n => n.includes('shorter')),
     rejected: summary.excluded.map(({ reason, count, first }) => ({ reason, count, header: first.header, first })),
     unread: summary.counts.reviewLines, returns: summary.clock === 'PCAP' ? 0 : files.reduce((n, f) => n + singleReturns(f.bytes), 0),
+    mute: log.mute, frames: log.frames, timed: times.length > 0,
     others: Object.entries(summary.headers).map(([h, n]) => [h.replace(/^\w+:/, ''), n]).filter(([h]) => !known.test(h)).sort((x, y) => y[1] - x[1])
   };
+}
+
+// The remarks of the import that wrote this log. Lines that it left out are not in the log, so nothing in the log shows them.
+function remarks(path) {
+  const beside = join(dirname(path), 'import.json');
+  if (!existsSync(beside)) return [];
+  try {
+    const report = JSON.parse(readFileSync(beside, 'utf8')), own = [...report.blocks ?? [], ...report.parts ?? []].find(x => x.name === basename(path));
+    return own && own.sha256 === createHash('sha256').update(readFileSync(path)).digest('hex') ? report.warnings.map(String) : [];
+  } catch { return []; }
 }
 
 command('', { out: true, json: false, at: true }, (paths, { out, json, at }) => {
   if (!paths.length || !out === !json) throw Error('Usage: node tools/report.mjs --out=REPORT.html [--at=2026-03-14T22:16:00Z] FILE...');
   const target = json ? null : outside(out);
   inspect(paths.map(p => ({ name: basename(p), bytes: readFileSync(p) })), { at: at ? readMoment(at) : null }).then(data => {
+    const notes = paths.flatMap(remarks);
+    if (notes.length) data.notes = [...new Set(notes)];
     if (json) return console.log(JSON.stringify(data, null, 1));
     writeFileSync(target, render(data), { flag: 'wx' });
     console.log('Written: ' + target);
@@ -2840,6 +2924,7 @@ const t = {
   pairs: 'Where the senders differ', pairsNote: ms => `Messages that arrived within ${ms} ms of each other are compared. A moving ship travels a few metres in that time, and a receiver that sends late appears behind. In a turn a late repeat also differs.`,
   compared: 'Compared', median: 'Typical', largest: 'Largest', over: 'Difference over time', at: 'Largest at', repeat: 'Repeat of the other?',
   readings: { repeats: 'Yes', partial: 'In part', 'not-found': 'Not found', 'too-few-changes': 'Too few changes to tell', 'too-steady': 'Course too steady to tell', 'not-tested': 'Not tested' },
+  uncompared: n => `Of each quantity only the ${n} senders with the most messages were compared. Not compared:`,
   crowded: 'Often several messages arrive at once. This series may hold more than one device.',
   time: 'The clock of the recorder', timeNote: 'Recorder time minus the UTC inside the position messages. A plus sign means the recorder is ahead. A message needs some time to arrive, often up to a second, so a small plus is normal.',
   checked: 'Checked', band: '90% of the messages', first: 'At the start', last: 'At the end', changes: 'Sudden change', moment: 'At', seen: 'Seen in', of: (n, all) => `${n} of ${all}`,
@@ -2870,6 +2955,8 @@ const t = {
   limits: 'What this page does not say', limitList: ['It does not name a cause and does not assign fault.', 'It does not show which device was right.',
     '“Not found” does not show that two devices measured separately.', 'It covers positions, headings, rudder, steering, engine, thrusters and alarms, as far as they were recorded in standard messages. Sound, radar pictures and AIS are not read.', 'A rudder sensor is not always exact. Its value is shown as recorded.'],
   times: checked => (checked ? 'Times are those of the recorder. They were not corrected.' : 'Times are those of the recorder. Its clock was not checked.'),
+  muted: (who, path, n, why) => `${who}${path && ` from ${path}`}, ${n === '1' ? 'one message' : `${n} messages`}, the first one because of: ${why}`, frames: (n, list) => `${n} packets could not be read. Positions, headings and other messages in them are missing here. ${list}`,
+  differ: list => `${list.join(' or ')}, depending on the sender`,
   weak: 'The recording is shorter than two hours and the headings are coarse. Separate instruments can look like repeats here. Check a longer recording.',
   returns: n => `${n} carriage returns without a line feed are in the file. Each counts as the end of a line here, so other programs can give a lower line number.`,
   line: 'line', packet: 'packet', file: 'file', start: 'start', end: 'end', by: `SECURITE Forensics ${VERSION}, research software. Keep the original recording unchanged. The digest identifies the file that was read.`,
@@ -2878,6 +2965,11 @@ const t = {
     span: (d, a, b, part) => `${part ? 'This part of the recording' : 'The recording'} covers ${d}, from ${a} to ${b} (UTC).`,
     nothing: 'It holds no position or heading that can be compared.',
     alone: 'Nothing could be compared. That needs the same quantity from two senders at about the same time. Messages with the same sender code and the same source count as one sender.',
+    mute: list => `These sent messages, but never a usable value, so they are missing in the comparisons and interruptions: ${list}.`,
+    untimed: 'No line has a time that can be read, so the page cannot say anything about this file. Every line must begin with a date and time in UTC, or be brought into that form with the import.',
+    ties: 'Nothing could be compared, although several senders were recorded. Their messages often have the same time, for example because the recorder notes whole seconds only.',
+    leftOut: 'Lines or packets were left out before this report. They can hide an interruption or a change. See the remarks at the end.',
+    noSilenceOf: 'The senders with usable positions and headings had no interruption longer than the limit.',
     noSilence: 'No interruption of the positions and headings longer than the limit was found.', silence: (n, d, who, t) => `${n === 1 ? 'There is one interruption, ' : `There are ${n} interruptions. The longest is `}${d}: ${who}, from ${t}.`,
     unusable: n => ` Meanwhile ${n === '1' ? 'one message' : `${n} messages`} came without a usable value.`,
     stopped: (n, d, who, t) => `${n === 1 ? 'There is one interruption of the rudder, steering, engine or thrusters, ' : `There are ${n} interruptions of the rudder, steering, engine or thrusters. The longest is `}${d}: ${who}, from ${t}.`,
@@ -2907,7 +2999,7 @@ h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;margin:20px 0 4px}p{margin:4p
 .glance{border-left:3px solid #257de0;padding:2px 0 2px 14px;margin-top:14px}.glance h2{margin-top:0}.glance ul,.limits{margin:4px 0;padding-left:18px}.glance li{margin:3px 0;font-size:14px}
 table{border-collapse:collapse;width:100%;margin-top:6px}th{text-align:left;font-weight:600;color:#666;font-size:12px}
 th,td{padding:4px 10px 4px 0;border-bottom:1px solid #e4e4e4;vertical-align:middle}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
-tr{break-inside:avoid}h2{break-after:avoid}svg{display:block}.wide{overflow-x:auto}.path{overflow-wrap:anywhere}
+tr{break-inside:avoid}h2{break-after:avoid}svg{display:block}.wide{overflow-x:auto}.slide{display:none}@media screen and (max-width:760px){.slide{display:block}}.path{overflow-wrap:anywhere}
 @media print{body{padding:0;max-width:none;font-size:10px;line-height:1.35}h1{font-size:18px}h2{font-size:12px;margin:9px 0 2px}.glance{margin-top:8px}.glance li{font-size:11px;margin:1px 0}.note,.small,th{font-size:9px}.hash{font-size:9px}.wide{overflow:visible}table{margin-top:2px;min-width:0!important}th,td{padding-top:1px;padding-bottom:1px}.limits{margin:2px 0}}`;
 
 // Names and values of what changed, in the words of the page.
@@ -2954,7 +3046,7 @@ function describe(data, { number, duration, clock, ref, oneDay, name }) {
     if (a) notes.push(...[a, ...(a.others ?? [])].map((x, i) => reaction(x, q, i > 0)));
     const one = !c.from || !('low' in q || q.what === 'heading' || q.what === 'course');
     return { ns: one ? c.to.ns : c.from.ns, time: one ? clock(c.to.ns) : `${clock(c.from.ns)} → ${later(c.from.ns, c.to.ns)}`, what: thing(q),
-      text: `${label(c.to)}${c.from ? `${value(q, c.from)} → ${value(q, c.to)}${c.turn === undefined ? '' : ` (${t.turned(c.turn === null ? null : [`${number(Math.abs(c.turn), 0)}°`, +(c.turn > 0)])})`}` : `${value(q, c.to)}, ${t.firstSeen}`}${notes.length ? `. ${notes.join('. ')}` : ''}`,
+      text: `${label(c.to)}${c.from ? `${c.from.text && (c.from.text !== c.to.text || c.from.priority !== c.to.priority) ? `${value(q, c.from)}, before: ${label(c.from).slice(0, -2)}` : `${value(q, c.from)} → ${value(q, c.to)}`}${c.turn === undefined ? '' : ` (${t.turned(c.turn === null ? null : [`${number(Math.abs(c.turn), 0)}°`, +(c.turn > 0)])})`}` : `${value(q, c.to)}, ${t.firstSeen}`}${notes.length ? `. ${notes.join('. ')}` : ''}`,
       place: [c.from, c.to].filter(Boolean).map(p => ref(p.ref)).join(' → ') };
   };
   return { thing, value, label, change, sided, later };
@@ -2990,10 +3082,12 @@ function render(data) {
   const { thing, value, label, change, sided, later } = describe(data, { number, duration, clock, ref, oneDay, name });
   const quantities = new Map(data.changes.quantities.map(q => [q.id, q]));
   const from_to = g => `${clock(g.from)} → ${later(g.from, g.to)}`, whom = g => (g.id ? name(g.id) : g.quantities ? g.quantities.map(id => thing(quantities.get(id))).join(', ') : t.all);
+  // A measured value moves from one message to the other. A state changes with the message that carries the new one.
+  const lasting = c => { const q = quantities.get(c.id); return c.from && ('low' in q || q.what === 'heading' || q.what === 'course'); };
   const timeline = (from, to) => [
-    ...data.changes.list.filter(c => BigInt(c.to.ns) >= from && BigInt(c.from?.ns ?? c.to.ns) <= to).map(c => {
+    ...data.changes.list.filter(c => BigInt(c.to.ns) >= from && BigInt(lasting(c) ? c.from.ns : c.to.ns) <= to).map(c => {
       const x = change(c);
-      return c.from && BigInt(c.from.ns) < from && BigInt(c.to.ns) > to ? { ...x, text: `${x.text}. ${t.longer}` } : x;
+      return lasting(c) && BigInt(c.from.ns) < from && BigInt(c.to.ns) > to ? { ...x, text: `${x.text}. ${t.longer}` } : x;
     }),
     ...data.silences.filter(g => BigInt(g.to) >= from && BigInt(g.from) <= to).flatMap(g => {
       const ends = [[g.from, g.before, t.silent], [g.to, g.after, t.back]].filter(([ns]) => BigInt(ns) >= from && BigInt(ns) <= to && ns !== data.start && ns !== data.end);
@@ -3017,16 +3111,19 @@ function render(data) {
       cell('low' in q ? `${value(q, { v: q.low })} … ${value(q, { v: q.high })}` : ''), cell(escape(label(q.last) + value(q, q.last)))])))}${data.changes.unusable ? `<p class="small">${t.notRead(number(data.changes.unusable))}</p>` : ''}${rows.some(([q]) => q.what === 'field' || q.what === 'letter') ? `<p class="small">${t.raw}</p>` : ''}`;
   };
 
-  const said = [t.said.span(duration(data.seconds), full(data.start), full(data.end), data.part)];
+  const mute = data.mute.map(s => t.muted(`${t.talkers[s.header.slice(0, 2)] ?? t.unknown} ${s.header}`, s.origin, number(s.count), t.reasons[s.reason] ?? s.reason));
+  const said = !data.timed ? [t.said.untimed] : [t.said.span(duration(data.seconds), full(data.start), full(data.end), data.part)];
   const meanwhile = g => (g.unusable ? t.said.unusable(number(g.unusable)) : '');
   // Both kinds are kept apart, so that thrusters that are switched off at sea do not hide a lost position.
   const lost = data.silences.filter(g => !g.quantities), stopped = data.silences.filter(g => g.quantities), g = lost[0], pauses = data.series.filter(s => s.pauses).map(s => t.pauses(name(s.id), s.pauses.count, duration(s.pauses.longest), duration(s.pauses.seconds)));
-  if (!data.series.length) said.push(t.said.nothing);
+  if (data.notes?.some(n => /backwards|set aside|left out|jumps ahead|cannot be read/.test(n))) said.push(t.said.leftOut);
+  if (mute.length) said.push(t.said.mute(mute.slice(0, 5).join('. ') + (mute.length > 5 ? ` … (${mute.length})` : '')));
+  if (!data.series.length && data.timed) said.push(t.said.nothing);
   if (g) said.push(t.said.silence(lost.length, duration(g.seconds), whom(g), clock(g.from)) + meanwhile(g));
   if (data.series.length) {
-    if (!g) said.push(t.said.noSilence);
+    if (!g) said.push(data.mute.some(s => /(GGA|RMC|HDT|THS)$/.test(s.header)) ? t.said.noSilenceOf : t.said.noSilence);
     said.push(...pauses.slice(0, 2));
-    if (!data.pairs.some(p => p.compared)) said.push(t.said.alone);
+    if (!data.pairs.some(p => p.compared)) said.push(data.pairs.some(p => p.crowded) ? t.said.ties : t.said.alone);
     for (const kind of ['heading', 'position']) {
       const p = data.pairs.find(p => p.kind === kind && p.largest > 0);
       if (p) said.push(t.said.difference(t.kinds[kind], size(p.largest, kind), name(p.left), name(p.right), clock(p.at.ns)));
@@ -3048,15 +3145,17 @@ function render(data) {
 
   if (stopped.length) said.push(t.said.stopped(stopped.length, duration(stopped[0].seconds), whom(stopped[0]), clock(stopped[0].from)) + meanwhile(stopped[0]));
   if (m) {
-    const last = [['speed', ''], ['heading', ''], ['rudder', ''], ['rudder', 'port']].map(([what, part]) => m.state.filter(s => quantities.get(s.id).what === what && quantities.get(s.id).part === part && s.age <= data.changes.rules.gap).sort((a, b) => quantities.get(b.id).count - quantities.get(a.id).count)[0]).filter(Boolean);
-    if (last.length) said.push(t.said.moment(clock(m.at), last.map(s => t.said.last[quantities.get(s.id).what](value(quantities.get(s.id), s), sided(quantities.get(s.id)))).join(', ')));
+    // Every value that differs clearly from those before it is given, not only the one of the busiest sender.
+    const last = [['speed', ''], ['heading', ''], ['rudder', ''], ['rudder', 'port']].map(([what, part]) => m.state.filter(s => quantities.get(s.id).what === what && quantities.get(s.id).part === part && s.age <= data.changes.rules.gap).sort((a, b) => quantities.get(b.id).count - quantities.get(a.id).count)
+      .reduce((all, s) => (all.some(a => { const d = Math.abs(a.v - s.v); return Math.min(d, what === 'heading' ? 360 - d : d) <= data.changes.rules[what].same; }) ? all : [...all, s]), [])).filter(x => x.length);
+    if (last.length) said.push(t.said.moment(clock(m.at), last.map(all => { const q = quantities.get(all[0].id), shown = all.map(s => value(quantities.get(s.id), s)); return t.said.last[q.what](shown.length > 1 ? t.differ(shown) : shown[0], sided(q)); }).join(', ')));
   }
   if (data.changes.list.length) said.push(t.said.changes(data.changes.list.length, Boolean(m), data.part));
 
   const SHOWN = 8, more = list => (list.length > SHOWN ? `<p class="small">${t.more(list.length - SHOWN)}</p>` : '');
   const crowded = data.pairs.filter(p => p.crowded), listed = [...lost.slice(0, SHOWN), ...stopped.slice(0, SHOWN)];
   return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${t.title}</title><style>${STYLE}</style></head><body>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width"><title>${t.title}</title><style>${STYLE}</style></head><body>
 <h1>${t.title}</h1>
 ${data.files.slice(0, 3).map((f, i) => `<p class="small">${t.record}${data.files.length > 1 ? ' ' + (i + 1) : ''}: <b>${escape(f.name)}</b>, ${number(f.bytes)} B<br><span class="hash">SHA-256 ${f.sha256}</span></p>`).join('')}${data.files.length > 3 ? `<p class="small">${t.more(data.files.length - 3)}</p>` : ''}
 <div class="glance"><h2>${t.glance}</h2><ul>${said.map(s => `<li>${escape(s)}</li>`).join('')}</ul></div>
@@ -3068,12 +3167,13 @@ ${table([['#'], [t.unknown], [t.path], [t.count, 1], [t.rate, 1], [t.when]], dat
 ${[...new Set(data.series.map(s => s.limitMs))].filter(ms => ms > data.rules.silenceMs).map(ms => `<p class="small">${t.limitOf(duration(ms / 1000), data.series.filter(s => s.limitMs === ms).map(s => name(s.id)).join(', '))}</p>`).join('')}
 ${data.silences.length ? table([[t.unknown], [t.from], [t.to], [t.length], [t.unusable, 1], [t.place]], listed.map(g => row([cell(escape(whom(g))), cell(clock(g.from)), cell(clock(g.to)),
     cell(duration(g.seconds)), cell(g.unusable === null ? '' : number(g.unusable), 1), cell(g.id || g.quantities ? `${g.before ? ref(g.before) : t.start} → ${g.after ? ref(g.after) : t.end}` : '')]))) + (data.silences.length > listed.length ? `<p class="small">${t.more(data.silences.length - listed.length)}</p>` : '') : `<p>${t.none}</p>`}
-${pauses.map(p => `<p class="small">${p}</p>`).join('')}${data.unjudged.length ? `<p class="small">${t.unjudged(data.unjudged.map(id => escape(thing(quantities.get(id)))).join(', '))}</p>` : ''}
+${mute.length ? `<p class="small">${escape(t.said.mute(mute.join('. ')))}</p>` : ''}${pauses.map(p => `<p class="small">${p}</p>`).join('')}${data.unjudged.length ? `<p class="small">${t.unjudged(data.unjudged.map(id => escape(thing(quantities.get(id)))).join(', '))}</p>` : ''}
 <h2>${t.pairs}</h2><p class="note">${t.pairsNote(data.rules.windowMs)}</p>
 ${data.pairs.length ? table([[t.unknown], [t.compared, 1], [t.median, 1], [t.largest, 1], [t.over], [t.at], [t.repeat]], data.pairs.slice(0, SHOWN).map(p => row([
     cell(`${name(p.left)}<br>${name(p.right)}`), cell(number(p.compared), 1), cell(p.at ? size(p.median, p.kind) : '', 1), cell(p.at ? size(p.largest, p.kind) : '', 1), cell(curve(p)),
     cell(p.largest ? `${clock(p.at.ns)}<br><span class="small">${ref(p.at.left)}, ${ref(p.at.right)}</span>` : ''),
     cell(t.readings[p.repeat.reading] + (p.repeat.compared ? `<br><span class="small">${number(p.repeat.matched)} / ${number(p.repeat.compared)}</span>` : ''))]))) + more(data.pairs) : `<p>${t.said.alone}</p>`}
+${data.uncompared.length ? `<p class="small">${t.uncompared(data.rules.senders)} ${[...data.uncompared].slice(0, SHOWN).map(name).join(', ')}${data.uncompared.length > SHOWN ? ' …' : ''}</p>` : ''}
 ${crowded.length ? `<p class="small">${[...new Set(crowded.flatMap(p => [p.left, p.right]))].sort((a, b) => a - b).map(name).join(', ')}: ${t.crowded}</p>` : ''}
 ${data.changes.quantities.length ? summary() + (m ? '' : around()) : ''}
 <h2>${t.time}</h2>
@@ -3084,8 +3184,9 @@ ${data.time.jumps.length ? table([[t.changes], [t.moment], [t.seen], [t.place]],
     return row([cell(signed(j.seconds)), cell(clock(j.ns)), cell(`${t.of(j.ids.length, j.of)}: ${j.ids.map(name).join(', ')}`), cell(`${ref(own.before.ref)} → ${ref(own.after.ref)}`)]);
   })) + more(data.time.jumps) : ''}
 ${data.time.senders.some(s => s.weeks) ? `<p>${t.overflow(data.time.senders.filter(s => s.weeks).map(s => name(s.id)).join(', '))}</p>` : ''}
-${data.rejected.length || data.unread || data.returns || data.others.length ? `<h2>${t.aside}</h2>` : ''}
-${data.rejected.length ? `<p>${t.rejected}: ${data.rejected.map(r => `${number(r.count)} × ${escape(r.header)} (${escape(t.reasons[r.reason] ?? r.reason)}, ${ref(r.first)})`).join(', ')}.</p>` : ''}
+${data.rejected.length || data.unread || data.frames.length || data.returns || data.others.length ? `<h2>${t.aside}</h2>` : ''}
+${data.rejected.length ? `<p>${t.rejected}: ${data.rejected.map(r => `${number(r.count)} × ${escape(t.reasons[r.reason] ?? r.reason)} (the first one ${escape(r.header)}, ${ref(r.first)})`).join(', ')}.</p>` : ''}
+${data.frames.length ? `<p>${t.frames(number(data.frames.reduce((n, f) => n + f.count, 0)), data.frames.map(f => `${number(f.count)} × ${escape(f.reason)}`).join(', '))}.</p>` : ''}
 ${data.unread ? `<p>${t.unread(number(data.unread))}.</p>` : ''}
 ${data.returns ? `<p>${t.returns(number(data.returns))}</p>` : ''}
 ${data.others.length ? `<p>${t.others}: ${data.others.slice(0, 12).map(([h, n]) => `${escape(h)} ${number(n)}`).join(', ')}${data.others.length > 12 ? ' …' : '.'}</p>` : ''}
@@ -3586,6 +3687,10 @@ const LENGTHS = [1440, 720, 480, 360, 240, 180, 120, 60, 30, 10, 5, 1];         
 
 // Printed in every report and equal to the version in CITATION.cff. The core in core/ has a version of its own.
 const VERSION = '0.10.0';
+// A set-aside line as it is written in a table. Signs that a spreadsheet would run as a formula are written as codes too.
+const visible = s => s.replace(/^[=+@-]|[^ -~]|\\/g, c => '\\x' + c.charCodeAt(0).toString(16).padStart(2, '0'));
+// For the terminal. The name of a file can hold control characters.
+const printable = s => s.replace(/[\x00-\x1f\x7f-\x9f]/g, '?');
 const COMPARED = ['GGA', 'RMC', 'HDT', 'THS'];                                      // the types that the core compares
 const EVENT_TYPES = ['RSA', 'ROR', 'HTD', 'ETL', 'RPM', 'PRC', 'TRC', 'TRD', 'ALR', 'ALF'];   // read by events.mjs
 const DEFAULT_TYPES = [...COMPARED, ...EVENT_TYPES];
@@ -3697,12 +3802,12 @@ function command(url, valued, main) {
     }
     main(rest, options);
   } catch (error) {
-    console.error(error.message);
+    console.error(error.message.split('\n').map(printable).join('\n'));
     process.exitCode = 1;
   }
 }
 
-Object.assign($out, { VERSION, COMPARED, EVENT_TYPES, DEFAULT_TYPES, below, add, compared, typePattern, atReturns, outside, outputFolder, blockLength, blockName, blockWriter, writeReport, command });
+Object.assign($out, { VERSION, visible, printable, COMPARED, EVENT_TYPES, DEFAULT_TYPES, below, add, compared, typePattern, atReturns, outside, outputFolder, blockLength, blockName, blockWriter, writeReport, command });
 };
 $modules["tools/s7.mjs"] = ($out, $get) => {
 const { Buffer } = $get("web/shim.mjs");
@@ -3942,6 +4047,7 @@ const CLOCK = {
   bin: 10, side: 6,       // the minute is six medians of 10 s each
   together: 60, alike: 0.5, // seconds, jumps of several senders that count as one
   slice: 600,             // seconds, senders are compared with each other in parts of this length
+  part: 10,               // messages that such a part needs for a value of its own
   zones: 14, near: 120    // the largest time zone in hours, and the seconds around whole half hours or days that point to a zone or a date
 };
 const DAY = 86400000, WEEKS = 1024 * 7 * DAY;                     // GPS receivers count weeks modulo 1024
@@ -4000,13 +4106,14 @@ function clockCheck(groups) {
     if (samples.length < CLOCK.minimum) { few.push(meta.id); continue; }
     const own = new Map();
     for (const s of samples) { const k = s.t / BigInt(CLOCK.slice * 1e9); if (!own.has(k)) own.set(k, []); own.get(k).push(s.seconds); }
+    const parts = [...own.values()].filter(v => v.length >= CLOCK.part).map(middle);                 // a slow excursion shows neither in the middle value nor at the ends
     for (const [k, v] of own) slices.set(k, [...(slices.get(k) ?? []), { value: middle(v), dated: meta.header.endsWith('RMC') }]);
     const sorted = samples.map(s => s.seconds).sort((a, b) => a - b), at = p => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
     const whole = samples.every(s => s.t % 1000000000n === 0n);
     const place = s => ({ ns: String(s.t), ref: s.ref });
     senders.push({ id: meta.id, count: samples.length, typical: middle(sorted), low: at(0.05), high: at(0.95), whole,
       start: middle(samples.slice(0, CLOCK.minimum).map(s => s.seconds)), end: middle(samples.slice(-CLOCK.minimum).map(s => s.seconds)),
-      dated: meta.header.endsWith('RMC'), weeks: [...weeks].sort((a, b) => b[1] - a[1])[0][0],
+      least: Math.min(middle(sorted), ...parts), most: Math.max(middle(sorted), ...parts), dated: meta.header.endsWith('RMC'), weeks: [...weeks].sort((a, b) => b[1] - a[1])[0][0],
       jumps: findJumps(samples, whole ? CLOCK.wholeJump : CLOCK.jump).map(j => ({ seconds: j.seconds, before: place(j.before), after: place(j.after) })) });
   }
   if (!senders.length) return { rules: CLOCK, reading: 'none', senders, few, jumps: [], offset: null, zone: null, days: null, swapped: false };
@@ -4031,8 +4138,8 @@ function clockCheck(groups) {
     const dated = v.filter(x => x.dated).map(x => x.value), all = v.map(x => (x.dated ? x.value : sameDay(x.value, dated)));
     return Math.max(...all) - Math.min(...all);
   }), spread = spreads.length ? middle(spreads) : 0;
-  const values = senders.flatMap(s => [s.typical, s.start, s.end].map(x => (s.dated ? x : sameDay(x, dates)))), low = Math.min(...values), high = Math.max(...values);
-  const varies = jumps.length > 0 || senders.some(s => Math.max(s.typical, s.start, s.end) - Math.min(s.typical, s.start, s.end) > CLOCK.jump);
+  const values = senders.flatMap(s => [s.typical, s.start, s.end, s.least, s.most].map(x => (s.dated ? x : sameDay(x, dates)))), low = Math.min(...values), high = Math.max(...values);
+  const varies = jumps.length > 0 || senders.some(s => Math.max(s.start, s.end, s.most) - Math.min(s.start, s.end, s.least) > CLOCK.jump);
   const offset = senders.reduce((a, s) => (Math.abs(s.typical) > Math.abs(a) ? s.typical : a), 0), half = Math.round(offset / 1800);
   const near = (step, n) => n && Math.abs(offset - n * step) <= CLOCK.near, count = near(day, days(offset)) ? days(offset) : null, worst = senders.find(s => s.typical === offset);
   // Do the recorder and the message have the same date with the day and the month exchanged?
@@ -4108,9 +4215,10 @@ function follow(a, b, digitsA, digitsB) {
   return { reading, digits: [digitsA, digitsB], changes: changes.length, ...best, share: share(best), olderShare: usual };
 }
 
-async function findRelays(files) {
-  const { view } = await analyzeSession({ files });
-  const series = view.groups.filter(g => g.meta.kind === 'heading').map(({ meta, data }) => ({
+// A view that was already read can be given with the ids of the series to test.
+async function findRelays(files, view = null, ids = null) {
+  view ??= (await analyzeSession({ files })).view;
+  const series = view.groups.filter(g => g.meta.kind === 'heading' && (!ids || ids.has(g.meta.id))).map(({ meta, data }) => ({
     id: meta.id, header: meta.header, origin: meta.origin, count: data.length, data, digits: digits(data.map(x => x.body.split(',')[0]))
   }));
   const start = series.reduce((t, s) => s.data[0].t < t ? s.data[0].t : t, series[0]?.data[0].t);
@@ -6212,16 +6320,24 @@ $load('web/engine.mjs');
 <script>
 'use strict';
 const $ = id => document.getElementById(id), LIMIT = 512 * 1024 * 1024;
-const worker = new Worker(URL.createObjectURL(new Blob([$('engine').textContent], { type: 'text/javascript' })));
+const code = URL.createObjectURL(new Blob([$('engine').textContent], { type: 'text/javascript' }));
+let worker;
 const NEEDED = /^(?:Track(?:Info)?\.txt|VdrCheck(?:List|File)\.dat|viewerConfig\.dat|(?:serial|configure)\.\d+\.\d+|block\.\d+\.\d+(?:\.gz)?)$/;               // the only files of a voyage data recorder that are read
 const waiting = new Map();
 let count = 0, chosen = [], options = {}, names = [], shown = null, turn = 0, ship = null;
-worker.onmessage = ({ data }) => {
-  const { yes, no } = waiting.get(data.id);
-  waiting.delete(data.id);
-  if (data.error === undefined) yes(data.result); else no(Error(data.error));
-};
-worker.onerror = event => { for (const { no } of waiting.values()) no(Error(event.message || 'The page could not start.')); waiting.clear(); };
+// A new worker forgets everything. It takes the place of one that is still busy with a recording that nobody waits for.
+function restart() {
+  worker?.terminate();
+  waiting.clear();
+  worker = new Worker(code);
+  worker.onmessage = ({ data }) => {
+    const { yes, no } = waiting.get(data.id);
+    waiting.delete(data.id);
+    if (data.error === undefined) yes(data.result); else no(Error(data.error));
+  };
+  worker.onerror = event => { for (const { no } of waiting.values()) no(Error(event.message || 'The page could not start.')); waiting.clear(); };
+}
+restart();
 const call = message => new Promise((yes, no) => { waiting.set(++count, { yes, no }); worker.postMessage({ ...message, id: count }); });
 
 function show(...ids) { for (const id of ['busy', 'error', 'ask', 'result']) $(id).hidden = !ids.includes(id); }
@@ -6257,6 +6373,7 @@ async function next(result, current) {
   $('join').hidden = !result.join;
   if (result.open) $('part').value = result.open;
   await open(result.open ?? 0, current, true);
+  if (current()) { $('result').focus({ preventScroll: true }); $('result').scrollIntoView(); }
 }
 // The time of the event as the engine reads it. An offset typed after the time goes to the list beside it.
 function moment() {
@@ -6309,6 +6426,7 @@ function fresh(list) {
 }
 function take(list) {
   if (!list.length) return;
+  if (waiting.size) restart();
   fresh(list.filter(f => !f.name.startsWith('.')));
   begin({});
 }
@@ -6333,10 +6451,11 @@ for (const type of ['dragover', 'dragleave', 'drop']) addEventListener(type, eve
     if (current()) take(all);
   });
 });
-for (const [id, at] of [['sample', '2026-01-01 03:25:00'], ['network', '2026-01-01 04:30:05']]) $(id).onclick = () => run(async current => {
+for (const [id, at] of [['sample', '2026-01-01 03:25:00'], ['network', '2026-01-01 04:30:05']]) $(id).onclick = () => (waiting.size && restart(), run(async current => {
   const result = await call({ step: 'sample', options: { network: id === 'network' } });
   if (current()) { fresh([]); ship = result.ship ? { name: 'synthetic example', data: result.ship } : null; $('at').value = at; await next(result, current); }
-});
+}));
+$('stop').onclick = () => { turn++; restart(); show(); $('file').focus(); };
 $('ask').onsubmit = event => {
   event.preventDefault();
   begin({ labels: [...$('names').querySelectorAll('input')].map(i => i.value), zone: $('clock').hidden ? null : $('zone').value, dates: $('order').hidden ? null : $('dates').value }, 'ask');

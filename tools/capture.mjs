@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { closeSync, mkdirSync, openSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { channelPcap } from '../core/src/capture/pcap.mjs';
-import { DEFAULT_TYPES, add, blockLength, blockName, command, compared, outputFolder, typePattern, writeReport } from './shared.mjs';
+import { DEFAULT_TYPES, add, blockLength, blockName, command, compared, outputFolder, printable, typePattern, writeReport } from './shared.mjs';
 
 const SECTION = 0x0a0d0d0a, INTERFACE = 1, OLD_PACKET = 2, SIMPLE = 3, PACKET = 6;
 const CLASSIC = new Map([[0xa1b2c3d4, [false, 1000n]], [0xd4c3b2a1, [true, 1000n]], [0xa1b23c4d, [false, 1n]], [0x4d3cb2a1, [true, 1n]]]);
@@ -136,7 +136,9 @@ function sentencesOf(p, wanted) {
     if (bytes.toString('latin1', start, start + 6) === 'UdPbC\0') start += 6;
     for (const line of bytes.toString('latin1', start, row.payloadEnd).split(/(\r\n|\r|\n)/)) {
       if (line.match(wanted)) {
-        const plain = /[\t -~]*$/.exec(line)[0], at = plain.search(/[$!\\]/), text = at < 0 ? '' : plain.slice(at);
+        let from = line.length;
+        while (from && (line[from - 1] === '\t' || line[from - 1] >= ' ' && line[from - 1] <= '~')) from--;
+        const plain = line.slice(from), at = plain.search(/[$!\\]/), text = at < 0 ? '' : plain.slice(at);
         if (text.match(wanted)) {
           found.lines.push({ text, byte: p.byte + start - 40 + line.length - text.length });
           if (text !== line) found.hidden++;
@@ -164,6 +166,7 @@ function* read(files, wanted, text, note) {
       if (p.ns < last.get(track)) { note.aside(file, p, 'Time runs backwards', Number(last.get(track) - p.ns) / 1e9); continue; }
       const found = sentencesOf(p, wanted), base = { ...p, file, track, hidden: found.hidden, minute: Number(p.ns / MINUTE) };
       if (text && (found.reason || !found.lines.length)) { note.aside(file, p, found.reason || 'No readable sentence in the UDP data'); continue; }
+      if (!text && (found.reason || !found.lines.length && !found.binary)) note.unreadable(file, found.reason || 'No readable sentence in the UDP data');
       if (text && found.binary) note.aside(file, p, 'Sentence with binary bytes left out');
       last.set(track, p.ns);
       const rows = text ? found.lines.map(l => [l.byte, Buffer.from(`${time(p.ns)} ${found.label}: ${l.text}\n`)]) : [[p.byte, Buffer.concat(record(p))]];
@@ -203,7 +206,7 @@ export function importCaptures({ output, files, types = DEFAULT_TYPES, join: joi
   };
   files = files.map(path => ({ path, name: basename(path), start: firstTime(path) }))
     .sort((a, b) => a.start < b.start ? -1 : a.start > b.start ? 1 : 0)
-    .map((f, i) => ({ ...f, id: i + 1, packets: 0, kept: 0, plain: 0, hidden: 0, rounded: 0, unread: 0, blocks: new Map(), aside: new Map(), step: 0 }));
+    .map((f, i) => ({ ...f, id: i + 1, packets: 0, kept: 0, plain: 0, hidden: 0, rounded: 0, unread: 0, blocks: new Map(), aside: new Map(), unreadable: new Map(), step: 0 }));
 
   // First pass: count. No output is written if a file cannot be read.
   const asides = [], tracks = new Map(), slots = new Map();
@@ -216,6 +219,7 @@ export function importCaptures({ output, files, types = DEFAULT_TYPES, join: joi
       tracks.get(key).packets++;
     },
     plain(file) { file.plain++; },
+    unreadable(file, reason) { add(file.unreadable, reason); },
     aside(file, p, reason, step = 0) {
       add(file.aside, reason);
       file.step = Math.max(file.step, step);
@@ -244,7 +248,7 @@ export function importCaptures({ output, files, types = DEFAULT_TYPES, join: joi
   const lengths = new Map([...slots].map(([place, minutes]) => [place, blockLength(minutes)]));
 
   // Second pass: write. A file that changed in between stops the run.
-  const none = () => {}, check = { blocks: () => null, packet: none, plain: none, aside: none, done(file, digest) {
+  const none = () => {}, check = { blocks: () => null, packet: none, plain: none, unreadable: none, aside: none, done(file, digest) {
     if (digest !== file.sha256) throw Error(file.name + ' changed while it was read. Discard this output.');
   } };
   mkdirSync(output, { recursive: true });
@@ -274,6 +278,7 @@ export function importCaptures({ output, files, types = DEFAULT_TYPES, join: joi
 
   for (const f of files) {
     for (const [reason, n] of f.aside) warnings.push(`${f.name} has ${n} packets set aside: ${reason}${f.step && reason === 'Time runs backwards' ? `, by up to ${f.step.toFixed(6)} s` : ''}.`);
+    for (const [reason, n] of f.unreadable) warnings.push(`${f.name} has ${n} packets with such messages that the report cannot read: ${reason}. The messages in them are missing there.`);
     if (f.hidden) warnings.push(text ? `${f.name} has ${f.hidden} sentences behind a device header. The header was left out.`
       : `${f.name} has ${f.hidden} sentences behind a device header. The core does not read them from a capture. Use --text.`);
     if (f.unread) warnings.push(`${f.name} ends inside a block or packet. The last ${f.unread} bytes were not read.`);
@@ -300,5 +305,5 @@ command(import.meta.url, { types: true, join: false, text: false }, ([output, ..
   const r = importCaptures({ output, files, ...options });
   for (const t of r.interfaces) console.log(`Interface ${t.id}${t.name ? ' ' + JSON.stringify(t.name) : ''}: ${t.packets} packets, ${t.kept} kept${t.first ? `, ${t.first} to ${t.last}` : ''}`);
   console.log(`${r.parts.length} ${r.text ? 'logs' : 'captures'} written`);
-  for (const w of r.warnings) console.log('Check: ' + w);
+  for (const w of r.warnings) console.log('Check: ' + printable(w));
 });

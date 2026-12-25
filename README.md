@@ -113,7 +113,7 @@ This is a research library for existing recordings. It provides no live navigati
 
 ## Questions and citation
 
-Open a [GitHub issue](https://github.com/rifatkinali/securite-forensics-core/issues) for a question or a problem report. Issues are public. Never attach real recordings, ship names or wiring plans, and show the problem with synthetic data. To cite the software, use [CITATION.cff](CITATION.cff) or the "Cite this repository" button on GitHub.
+Open a [GitHub issue](https://github.com/rifatkinali/securite-forensics-core/issues) for a question or a problem report. Issues are public. Never attach real recordings, ship names or wiring plans, and show the problem with synthetic data. For a weakness in the software see [SECURITY.md](SECURITY.md). [What a review found](docs/REVIEW.md) lists corrected and open points. To cite the software, use [CITATION.cff](CITATION.cff) or the "Cite this repository" button on GitHub.
 
 ## Licence
 
