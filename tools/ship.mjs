@@ -34,7 +34,9 @@ export function readShip(text) {
   if (/^(PK\x03\x04|\xd0\xcf|\ufffd\ufffd\x11)/.test(text)) throw Error('The list of the ship is a spreadsheet or document. Save it as text or CSV first.');
   const ship = { sha256: createHash('sha256').update(Buffer.from(text)).digest('hex'), computers: new Map(), devices: new Map(), places: new Map(), works: [] };
   for (const [i, raw] of text.replace(/^\uFEFF/, '').split(/\r?\n/).entries()) {
-    const line = raw.replace(/[;,\s]+$/, '').trim();
+    let end = raw.length;
+    while (end && /[;,\s]/.test(raw[end - 1])) end--;
+    const line = raw.slice(0, end).trim();
     if (!line || /^"?#/.test(line)) continue;
     const fail = why => { throw Error(`Line ${i + 1} of the list of the ship: ${why}`); };
     const mark = /^[^,;]*;/.test(line) ? ';' : ',', all = divide(line, mark), kind = all[0].toLowerCase();
@@ -69,7 +71,7 @@ export function compareShip(ship, sent, from, to) {
   return [...sent].map(([address, times]) => {
     const entry = ship.computers.get(address), near = times.filter(t => t >= from && t <= to), works = ship.works.filter(w => (w.address === null || w.address === address) && near.some(t => t >= w.from && t <= w.to));
     const open = near.filter(t => !works.some(w => t >= w.from && t <= w.to));
-    return { address, name: entry?.name ?? ship.devices.get(address)?.name ?? null, status: !ship.computers.size ? 'no-list' : !entry ? 'unlisted' : entry.commands ? 'allowed' : 'reads-only', commands: near.length, first: near[0] ?? null, works: works.map(w => w.what), outsideWork: open.length };
+    return { address, name: entry?.name ?? ship.devices.get(address)?.name ?? null, status: !ship.computers.size ? 'no-list' : !entry ? (ship.devices.has(address) ? 'device' : 'unlisted') : entry.commands ? 'allowed' : 'reads-only', commands: near.length, first: near[0] ?? null, works: works.map(w => w.what), outsideWork: open.length };
   }).filter(x => x.commands);
 }
 

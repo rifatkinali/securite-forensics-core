@@ -6,8 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { capture, msg } from '../core/tests/support.mjs';
-import { inspect } from './report.mjs';
-import { render } from './report-page.mjs';
+import { RULES, inspect } from './report.mjs';
+import { STYLE, render } from './report-page.mjs';
+import { VERSION } from './shared.mjs';
 
 const START = Date.UTC(2026, 0, 1, 23, 50), stamp = s => new Date(START + s * 1000).toISOString();
 const log = rows => [{ name: 'a<b>.txt', bytes: Buffer.from(rows.sort((x, y) => x[0] - y[0]).map(([s, label, body]) => `${stamp(s)} ${label}: ${msg(body)}`).join('\n')) }];
@@ -36,7 +37,7 @@ assert.match(render(data), /There are 75 interruptions\. The longest is 41 s: GP
 // The first message without a value belongs to the interruption that begins with the recording, and the last to the one that ends with it.
 data = await inspect(log([...every(1, 0, 60, 'G', i => (i >= 20 && i < 40 ? fix('00.000') : 'GPGGA,120000,,,,,0,00,,,M,,M,,')), ...every(1, 0, 60, 'H', heading)]));
 assert.deepEqual(data.silences.map(x => [x.seconds, x.unusable]), [[20, 20], [20, 20]]);
-assert.match(render(data), /40 × GPGGA \(GGA no fix, line 1\)/);
+assert.match(render(data), /40 × GGA no fix \(the first one GPGGA, line 1\)/);
 // A compass that marks its heading as estimated keeps sending. That is not a silent device.
 data = await inspect(log([...every(1, 0, 100, 'C', i => `GPTHS,120.0,${i > 30 && i < 60 ? 'E' : 'A'}`), ...every(1, 0.2, 100, 'C', 'GPHDT,120.0,T')]));
 page = render(data);
@@ -120,4 +121,34 @@ try {
   assert.ok(!existsSync(inside));
   assert.match(refused(input).stderr, /Usage/);
 } finally { rmSync(root, { recursive: true, force: true }); }
+// Of very many senders only those with the most messages are compared, and the page names the others.
+{
+  const many = await inspect(log(Array.from({ length: RULES.senders + 2 }, (_, k) => every(1, 0, k < 2 ? 20 : 30, `D${k}`, heading)).flat()));
+  assert.deepEqual([many.pairs.length, many.uncompared], [RULES.senders * (RULES.senders - 1) / 2, many.series.filter(s => ['D0', 'D1'].includes(s.origin)).map(s => s.id)]);
+  assert.match(render(many), /Not compared: Gyro HEHDT \(1\), Gyro HEHDT \(2\)</);
+  assert.deepEqual((await inspect(log(every(1, 0, 30, 'A', heading)))).uncompared, []);
+}
+// A sender without any usable value is named, and the page does not claim that nothing was interrupted.
+{
+  const rows = [...every(1, 0, 60, 'GPS1', i => fix('00.000')), ...every(1, 0.1, 60, 'GPS2', i => fix('00.000').replace(',1,08,', ',0,00,')), ...every(1, 0.2, 60, 'AP', 'AGRSA,1.0,V,,V'), ...every(1, 0.3, 60, 'GYRO', heading)];
+  const [file] = log(rows), silent = await inspect([{ ...file, bytes: Buffer.from(file.bytes.toString().replace(/(GYRO: [^*]+)\*../g, '$1')) }]), page = render(silent);
+  assert.deepEqual(silent.mute.map(s => [s.header, s.origin, s.count, s.reason]), [['GPGGA', 'GPS2', 60, 'GGA no fix'], ['AGRSA', 'AP', 60, 'No valid value'], ['HEHDT', 'GYRO', 60, 'Checksum absent']]);
+  assert.match(page, /never a usable value.*GPGGA from GPS2, 60 messages/);
+  assert.doesNotMatch(page, /No interruption of the positions/);
+  assert.deepEqual((await inspect(log(rows.filter(r => r[1] === 'GPS1')))).mute, []);
+}
+// A file without times, and senders that always share one time stamp.
+assert.match(render(await inspect([{ name: 'x', bytes: Buffer.from('2026-01-01 03:00:00.000 ' + msg('HEHDT,90.0,T')) }])), /No line has a time that can be read/);
+assert.match(render(await inspect(log(['A', 'B'].flatMap(l => every(1, 0, 60, l, heading).flatMap(r => [r, [...r]]))))), /Their messages often have the same time/);
+// Two gyros and two speeds that disagree are both given for the moment.
+{
+  const two = [...every(1, 0, 60, 'A', 'HEHDT,90.0,T'), ...every(1, 0.2, 60, 'B', 'HEHDT,130.0,T'), ...every(1, 0.3, 60, 'C', 'HEHDT,91.0,T')], first = await inspect(log(two));
+  assert.match(render(await inspect(log(two), { at: BigInt(first.start) + 30000000000n })), /a heading of 90\.0° or 130\.0°, depending on the sender/);
+}
+
+// The version in the reports is the one that is cited, and wide tables are not cut off on paper.
+assert.match(readFileSync(new URL('../CITATION.cff', import.meta.url), 'utf8'), new RegExp(`^version: ${VERSION.replaceAll('.', '\\.')}$`, 'm'));
+assert.ok(readFileSync(new URL('../README.md', import.meta.url), 'utf8').includes(`**Version ${VERSION} ·`));
+assert.ok(render(await inspect(log(every(1, 0, 30, 'A', heading)))).includes(`SECURITE Forensics ${VERSION}`));
+assert.match(STYLE, /@media print\{.*\.wide\{overflow:visible\}table\{[^}]*min-width:0!important/);
 console.log('Report: interruptions, repeated losses, rudder and engine that stop, largest differences, choice of series, unusable messages, packets, empty recordings and refusals pass.');

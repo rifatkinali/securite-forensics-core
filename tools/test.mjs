@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { analyzeSession } from '../core/src/index.mjs';
 import { importLogs } from './import.mjs';
+import { render } from './report-page.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'securite-import-'));
 let folders = 0;
@@ -121,10 +123,48 @@ try {
   const rows = readFileSync(join(out, r.blocks[0].name.replace('.log', '.index.tsv')), 'latin1').trim().split('\n').slice(1), lines = readFileSync(join(out, r.blocks[0].name), 'latin1').split('\n');
   for (const [i, x] of rows.entries()) assert.ok(readFileSync(old, 'latin1').startsWith(lines[i].replace(' G: ', ' '), Number(x.split('\t')[2])));     // the byte behind a carriage return
 
-  // Dates that cannot be month first, or cannot be told apart.
-  assert.throws(() => importLogs({ output: fresh(), sources: [{ label: 'A', path: put('day.raw', ['07/08/2023,00:00:00.1,' + heading(1), '18/07/2023,00:00:00.1,' + heading(1)]) }], zone: '+00:00' }), /day first/);
-  r = importLogs({ output: fresh(), sources: [{ label: 'A', path: put('may.raw', ['07/08/2023,00:00:00.1,' + heading(1)]) }], zone: '+00:00' });
-  assert.match(r.warnings[0], /month-first order is assumed/);
+  // One line with a time far ahead does not cost the lines after it. A logger that really pauses keeps all of them.
+  const stamps = [0, 1, 2, 3, 4, 5].map(m => iso[0].replace(/^\S+/, x => new Date(Date.parse(x) + m * 1000).toISOString()));
+  for (const [i, kept] of [[0, 5], [3, 5], [5, 6]]) {
+    r = importLogs({ output: fresh(), sources: [{ label: 'G', path: put('ahead.txt', stamps.map((x, k) => (k === i ? x.replace(/^\d{4}/, '2090') : x))) }] });
+    assert.deepEqual([r.sources[0].files[0].kept, r.sources[0].files[0].setAside], [kept, kept === 5 ? { 'Time jumps ahead in this line only': 1 } : {}]);
+  }
+  r = importLogs({ output: fresh(), sources: [{ label: 'G', path: put('pause.txt', stamps.map((x, k) => (k < 3 ? x : x.replace(/T\d\d/, 'T23')))) }] });
+  assert.equal(r.sources[0].files[0].kept, 6);
+
+  // A channel that speaks only every few minutes is not ahead of the others.
+  const rare = Array.from({ length: 900 }, (_, k) => [['01', 100], ...(k % 200 ? [] : [['02', 500]])].map(([ch, ms]) => `${new Date(Date.UTC(2026, 0, 1, 3) + k * 1000 + ms).toISOString().slice(0, 23).replaceAll('-', '/').replace('T', ' ')},${ch},${heading(k % 90)}`)).flat();
+  assert.deepEqual(importLogs({ output: fresh(), zone: '+00:00', sources: [{ label: 'V', path: put('rare.txt', rare) }] }).sources[0].files[0].setAside, {});
+
+  // Channels of one file that are a little out of order keep all their lines, in the order of time.
+  const skewed = Array.from({ length: 300 }, (_, k) => [['01', 100], ['33', 50]].map(([ch, ms]) => `${new Date(Date.UTC(2026, 0, 1, 3) + k * 1000 + ms).toISOString().slice(0, 23).replaceAll('-', '/').replace('T', ' ')},${ch},${heading(k % 90)}`)).flat();
+  out = fresh();
+  r = importLogs({ output: out, zone: '+00:00', sources: [{ label: 'V', path: put('channels.txt', skewed) }] });
+  assert.deepEqual([r.sources[0].files[0].kept, r.sources[0].files[0].setAside], [600, {}]);
+  const inOrder = readFileSync(join(out, r.blocks[0].name), 'latin1').trim().split('\n'), places2 = readFileSync(join(out, r.blocks[0].name.replace('.log', '.index.tsv')), 'latin1').trim().split('\n').slice(1);
+  assert.deepEqual(inOrder.map(x => x.slice(0, 24)), inOrder.map(x => x.slice(0, 24)).sort());
+  for (const [i, x] of inOrder.entries()) assert.equal(skewed[places2[i].split('\t')[1] - 1].split(',').slice(2).join(), x.slice(x.indexOf('$')));
+
+  // The report of a prepared log names what the import left out. An offset of half an hour west is read.
+  out = fresh();
+  r = importLogs({ output: out, sources: [{ label: 'G', path: put('back.txt', [...stamps.slice(2), ...stamps.slice(0, 2)]) }] });
+  const page = execFileSync(process.execPath, [fileURLToPath(new URL('report.mjs', import.meta.url)), '--json', join(out, r.blocks[0].name)], { encoding: 'utf8' });
+  assert.match(JSON.parse(page).notes.join(), /2 lines whose time runs backwards/);
+  assert.match(render(JSON.parse(page)), /Lines or packets were left out before this report/);
+  r = importLogs({ output: fresh(), zone: '-03:30', sources: [{ label: 'A', path: put('west.raw', ['07/18/2023,00:00:00.1,' + heading(1)]) }] });
+  assert.match(r.sources[0].first, /^2023-07-18T03:30:00/);
+
+  // Dates with the day or the month first.
+  const dated = (name, rows, dates) => importLogs({ output: fresh(), dates, sources: [{ label: 'A', path: put(name, rows.map(d => d + ',00:00:00.1,' + heading(1))) }], zone: '+00:00' });
+  assert.throws(() => dated('may.raw', ['07/08/2023']), /07\/08\/2023, can be read in two ways.*--dates=day/);
+  r = dated('may.raw', ['07/08/2023'], 'month');
+  assert.deepEqual([r.sources[0].first.slice(0, 10), r.warnings], ['2023-07-08', ['A has no day above 12. Its dates were read with the month first, as entered.']]);
+  assert.equal(dated('may.raw', ['07/08/2023'], 'day').sources[0].first.slice(0, 10), '2023-08-07');
+  r = dated('day.raw', ['07/08/2023', '18/08/2023']);                                 // a number above 12 shows the order, whatever was entered
+  assert.deepEqual([r.sources[0].first.slice(0, 10), r.sources[0].last.slice(0, 10), r.warnings], ['2023-08-07', '2023-08-18', []]);
+  assert.equal(dated('day.raw', ['07/08/2023', '18/08/2023'], 'month').sources[0].first.slice(0, 10), '2023-08-07');
+  assert.throws(() => dated('both.raw', ['07/08/2023', '18/08/2023', '08/19/2023']), /19 in place of the month/);
+  assert.throws(() => dated('may.raw', ['07/08/2023'], 'year'), /Write --dates=day/);
 
   // Long recordings are divided so that every log fits the core.
   const many = [];

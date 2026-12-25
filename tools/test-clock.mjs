@@ -32,7 +32,13 @@ assert.deepEqual(difference(at(2026, 0, 2, 0, 0, 1), 'GPRMC', '000000.00,A,,,,,,
 
 // A good clock across midnight, with jitter and single late messages.
 const jitter = () => 0.1 + random() * 0.6 + (random() < 0.02 ? 3 : 0);
-let r = await check([['A', 'RMC', { late: jitter }], ['B', 'GGA', { late: jitter }]]);
+// A clock that drifts away slowly and comes back is right at both ends and for most of the time.
+let r = await check([['A', 'RMC']], { step: 2, seconds: 28800, clock: s => (s < 9000 || s > 18000 ? 0 : 30 * Math.sin((s - 9000) / 9000 * Math.PI)) });
+assert.deepEqual([r.reading, r.varies], ['differs', true]);
+near(r.range[1], 30, 1);
+assert.match(r.page, /differs from the time in the position messages by \+0\.20 s to \+(29|30)/);
+
+r = await check([['A', 'RMC', { late: jitter }], ['B', 'GGA', { late: jitter }]]);
 assert.deepEqual([r.reading, r.jumps, r.zone, r.senders.length], ['agrees', [], null, 2]);
 near(r.offset, 0.4, 0.05);
 for (const s of r.senders) { near(s.low, 0.13, 0.03); near(s.high, 0.68, 0.03); }

@@ -1,5 +1,6 @@
 // Turn the data of report.mjs into one page for a browser or a printer.
 import { namesRudder } from './events.mjs';
+import { VERSION } from './shared.mjs';
 
 export const escape = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
@@ -15,6 +16,7 @@ const t = {
   pairs: 'Where the senders differ', pairsNote: ms => `Messages that arrived within ${ms} ms of each other are compared. A moving ship travels a few metres in that time, and a receiver that sends late appears behind. In a turn a late repeat also differs.`,
   compared: 'Compared', median: 'Typical', largest: 'Largest', over: 'Difference over time', at: 'Largest at', repeat: 'Repeat of the other?',
   readings: { repeats: 'Yes', partial: 'In part', 'not-found': 'Not found', 'too-few-changes': 'Too few changes to tell', 'too-steady': 'Course too steady to tell', 'not-tested': 'Not tested' },
+  uncompared: n => `Of each quantity only the ${n} senders with the most messages were compared. Not compared:`,
   crowded: 'Often several messages arrive at once. This series may hold more than one device.',
   time: 'The clock of the recorder', timeNote: 'Recorder time minus the UTC inside the position messages. A plus sign means the recorder is ahead. A message needs some time to arrive, often up to a second, so a small plus is normal.',
   checked: 'Checked', band: '90% of the messages', first: 'At the start', last: 'At the end', changes: 'Sudden change', moment: 'At', seen: 'Seen in', of: (n, all) => `${n} of ${all}`,
@@ -45,14 +47,21 @@ const t = {
   limits: 'What this page does not say', limitList: ['It does not name a cause and does not assign fault.', 'It does not show which device was right.',
     '“Not found” does not show that two devices measured separately.', 'It covers positions, headings, rudder, steering, engine, thrusters and alarms, as far as they were recorded in standard messages. Sound, radar pictures and AIS are not read.', 'A rudder sensor is not always exact. Its value is shown as recorded.'],
   times: checked => (checked ? 'Times are those of the recorder. They were not corrected.' : 'Times are those of the recorder. Its clock was not checked.'),
+  muted: (who, path, n, why) => `${who}${path && ` from ${path}`}, ${n === '1' ? 'one message' : `${n} messages`}, the first one because of: ${why}`, frames: (n, list) => `${n} packets could not be read. Positions, headings and other messages in them are missing here. ${list}`,
+  differ: list => `${list.join(' or ')}, depending on the sender`,
   weak: 'The recording is shorter than two hours and the headings are coarse. Separate instruments can look like repeats here. Check a longer recording.',
   returns: n => `${n} carriage returns without a line feed are in the file. Each counts as the end of a line here, so other programs can give a lower line number.`,
-  line: 'line', packet: 'packet', file: 'file', start: 'start', end: 'end', by: 'SECURITE Forensics, research software. Keep the original recording unchanged. The digest identifies the file that was read.',
+  line: 'line', packet: 'packet', file: 'file', start: 'start', end: 'end', by: `SECURITE Forensics ${VERSION}, research software. Keep the original recording unchanged. The digest identifies the file that was read.`,
   duration: (d, h, m, s) => [d && `${d} d`, h && `${h} h`, m && `${m} min`, (s || !(d || h || m)) && `${s} s`].filter(Boolean).join(' '),
   said: {
     span: (d, a, b, part) => `${part ? 'This part of the recording' : 'The recording'} covers ${d}, from ${a} to ${b} (UTC).`,
     nothing: 'It holds no position or heading that can be compared.',
     alone: 'Nothing could be compared. That needs the same quantity from two senders at about the same time. Messages with the same sender code and the same source count as one sender.',
+    mute: list => `These sent messages, but never a usable value, so they are missing in the comparisons and interruptions: ${list}.`,
+    untimed: 'No line has a time that can be read, so the page cannot say anything about this file. Every line must begin with a date and time in UTC, or be brought into that form with the import.',
+    ties: 'Nothing could be compared, although several senders were recorded. Their messages often have the same time, for example because the recorder notes whole seconds only.',
+    leftOut: 'Lines or packets were left out before this report. They can hide an interruption or a change. See the remarks at the end.',
+    noSilenceOf: 'The senders with usable positions and headings had no interruption longer than the limit.',
     noSilence: 'No interruption of the positions and headings longer than the limit was found.', silence: (n, d, who, t) => `${n === 1 ? 'There is one interruption, ' : `There are ${n} interruptions. The longest is `}${d}: ${who}, from ${t}.`,
     unusable: n => ` Meanwhile ${n === '1' ? 'one message' : `${n} messages`} came without a usable value.`,
     stopped: (n, d, who, t) => `${n === 1 ? 'There is one interruption of the rudder, steering, engine or thrusters, ' : `There are ${n} interruptions of the rudder, steering, engine or thrusters. The longest is `}${d}: ${who}, from ${t}.`,
@@ -82,8 +91,8 @@ h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;margin:20px 0 4px}p{margin:4p
 .glance{border-left:3px solid #257de0;padding:2px 0 2px 14px;margin-top:14px}.glance h2{margin-top:0}.glance ul,.limits{margin:4px 0;padding-left:18px}.glance li{margin:3px 0;font-size:14px}
 table{border-collapse:collapse;width:100%;margin-top:6px}th{text-align:left;font-weight:600;color:#666;font-size:12px}
 th,td{padding:4px 10px 4px 0;border-bottom:1px solid #e4e4e4;vertical-align:middle}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
-tr{break-inside:avoid}h2{break-after:avoid}svg{display:block}.wide{overflow-x:auto}.path{overflow-wrap:anywhere}
-@media print{body{padding:0;max-width:none;font-size:10px;line-height:1.35}h1{font-size:18px}h2{font-size:12px;margin:9px 0 2px}.glance{margin-top:8px}.glance li{font-size:11px;margin:1px 0}.note,.small,th{font-size:9px}.hash{font-size:9px}table{margin-top:2px}th,td{padding-top:1px;padding-bottom:1px}.limits{margin:2px 0}}`;
+tr{break-inside:avoid}h2{break-after:avoid}svg{display:block}.wide{overflow-x:auto}.slide{display:none}@media screen and (max-width:760px){.slide{display:block}}.path{overflow-wrap:anywhere}
+@media print{body{padding:0;max-width:none;font-size:10px;line-height:1.35}h1{font-size:18px}h2{font-size:12px;margin:9px 0 2px}.glance{margin-top:8px}.glance li{font-size:11px;margin:1px 0}.note,.small,th{font-size:9px}.hash{font-size:9px}.wide{overflow:visible}table{margin-top:2px;min-width:0!important}th,td{padding-top:1px;padding-bottom:1px}.limits{margin:2px 0}}`;
 
 // Names and values of what changed, in the words of the page.
 export function describe(data, { number, duration, clock, ref, oneDay, name }) {
@@ -129,7 +138,7 @@ export function describe(data, { number, duration, clock, ref, oneDay, name }) {
     if (a) notes.push(...[a, ...(a.others ?? [])].map((x, i) => reaction(x, q, i > 0)));
     const one = !c.from || !('low' in q || q.what === 'heading' || q.what === 'course');
     return { ns: one ? c.to.ns : c.from.ns, time: one ? clock(c.to.ns) : `${clock(c.from.ns)} → ${later(c.from.ns, c.to.ns)}`, what: thing(q),
-      text: `${label(c.to)}${c.from ? `${value(q, c.from)} → ${value(q, c.to)}${c.turn === undefined ? '' : ` (${t.turned(c.turn === null ? null : [`${number(Math.abs(c.turn), 0)}°`, +(c.turn > 0)])})`}` : `${value(q, c.to)}, ${t.firstSeen}`}${notes.length ? `. ${notes.join('. ')}` : ''}`,
+      text: `${label(c.to)}${c.from ? `${c.from.text && (c.from.text !== c.to.text || c.from.priority !== c.to.priority) ? `${value(q, c.from)}, before: ${label(c.from).slice(0, -2)}` : `${value(q, c.from)} → ${value(q, c.to)}`}${c.turn === undefined ? '' : ` (${t.turned(c.turn === null ? null : [`${number(Math.abs(c.turn), 0)}°`, +(c.turn > 0)])})`}` : `${value(q, c.to)}, ${t.firstSeen}`}${notes.length ? `. ${notes.join('. ')}` : ''}`,
       place: [c.from, c.to].filter(Boolean).map(p => ref(p.ref)).join(' → ') };
   };
   return { thing, value, label, change, sided, later };
@@ -165,10 +174,12 @@ export function render(data) {
   const { thing, value, label, change, sided, later } = describe(data, { number, duration, clock, ref, oneDay, name });
   const quantities = new Map(data.changes.quantities.map(q => [q.id, q]));
   const from_to = g => `${clock(g.from)} → ${later(g.from, g.to)}`, whom = g => (g.id ? name(g.id) : g.quantities ? g.quantities.map(id => thing(quantities.get(id))).join(', ') : t.all);
+  // A measured value moves from one message to the other. A state changes with the message that carries the new one.
+  const lasting = c => { const q = quantities.get(c.id); return c.from && ('low' in q || q.what === 'heading' || q.what === 'course'); };
   const timeline = (from, to) => [
-    ...data.changes.list.filter(c => BigInt(c.to.ns) >= from && BigInt(c.from?.ns ?? c.to.ns) <= to).map(c => {
+    ...data.changes.list.filter(c => BigInt(c.to.ns) >= from && BigInt(lasting(c) ? c.from.ns : c.to.ns) <= to).map(c => {
       const x = change(c);
-      return c.from && BigInt(c.from.ns) < from && BigInt(c.to.ns) > to ? { ...x, text: `${x.text}. ${t.longer}` } : x;
+      return lasting(c) && BigInt(c.from.ns) < from && BigInt(c.to.ns) > to ? { ...x, text: `${x.text}. ${t.longer}` } : x;
     }),
     ...data.silences.filter(g => BigInt(g.to) >= from && BigInt(g.from) <= to).flatMap(g => {
       const ends = [[g.from, g.before, t.silent], [g.to, g.after, t.back]].filter(([ns]) => BigInt(ns) >= from && BigInt(ns) <= to && ns !== data.start && ns !== data.end);
@@ -192,16 +203,19 @@ export function render(data) {
       cell('low' in q ? `${value(q, { v: q.low })} … ${value(q, { v: q.high })}` : ''), cell(escape(label(q.last) + value(q, q.last)))])))}${data.changes.unusable ? `<p class="small">${t.notRead(number(data.changes.unusable))}</p>` : ''}${rows.some(([q]) => q.what === 'field' || q.what === 'letter') ? `<p class="small">${t.raw}</p>` : ''}`;
   };
 
-  const said = [t.said.span(duration(data.seconds), full(data.start), full(data.end), data.part)];
+  const mute = data.mute.map(s => t.muted(`${t.talkers[s.header.slice(0, 2)] ?? t.unknown} ${s.header}`, s.origin, number(s.count), t.reasons[s.reason] ?? s.reason));
+  const said = !data.timed ? [t.said.untimed] : [t.said.span(duration(data.seconds), full(data.start), full(data.end), data.part)];
   const meanwhile = g => (g.unusable ? t.said.unusable(number(g.unusable)) : '');
   // Both kinds are kept apart, so that thrusters that are switched off at sea do not hide a lost position.
   const lost = data.silences.filter(g => !g.quantities), stopped = data.silences.filter(g => g.quantities), g = lost[0], pauses = data.series.filter(s => s.pauses).map(s => t.pauses(name(s.id), s.pauses.count, duration(s.pauses.longest), duration(s.pauses.seconds)));
-  if (!data.series.length) said.push(t.said.nothing);
+  if (data.notes?.some(n => /backwards|set aside|left out|jumps ahead|cannot be read/.test(n))) said.push(t.said.leftOut);
+  if (mute.length) said.push(t.said.mute(mute.slice(0, 5).join('. ') + (mute.length > 5 ? ` … (${mute.length})` : '')));
+  if (!data.series.length && data.timed) said.push(t.said.nothing);
   if (g) said.push(t.said.silence(lost.length, duration(g.seconds), whom(g), clock(g.from)) + meanwhile(g));
   if (data.series.length) {
-    if (!g) said.push(t.said.noSilence);
+    if (!g) said.push(data.mute.some(s => /(GGA|RMC|HDT|THS)$/.test(s.header)) ? t.said.noSilenceOf : t.said.noSilence);
     said.push(...pauses.slice(0, 2));
-    if (!data.pairs.some(p => p.compared)) said.push(t.said.alone);
+    if (!data.pairs.some(p => p.compared)) said.push(data.pairs.some(p => p.crowded) ? t.said.ties : t.said.alone);
     for (const kind of ['heading', 'position']) {
       const p = data.pairs.find(p => p.kind === kind && p.largest > 0);
       if (p) said.push(t.said.difference(t.kinds[kind], size(p.largest, kind), name(p.left), name(p.right), clock(p.at.ns)));
@@ -223,15 +237,17 @@ export function render(data) {
 
   if (stopped.length) said.push(t.said.stopped(stopped.length, duration(stopped[0].seconds), whom(stopped[0]), clock(stopped[0].from)) + meanwhile(stopped[0]));
   if (m) {
-    const last = [['speed', ''], ['heading', ''], ['rudder', ''], ['rudder', 'port']].map(([what, part]) => m.state.filter(s => quantities.get(s.id).what === what && quantities.get(s.id).part === part && s.age <= data.changes.rules.gap).sort((a, b) => quantities.get(b.id).count - quantities.get(a.id).count)[0]).filter(Boolean);
-    if (last.length) said.push(t.said.moment(clock(m.at), last.map(s => t.said.last[quantities.get(s.id).what](value(quantities.get(s.id), s), sided(quantities.get(s.id)))).join(', ')));
+    // Every value that differs clearly from those before it is given, not only the one of the busiest sender.
+    const last = [['speed', ''], ['heading', ''], ['rudder', ''], ['rudder', 'port']].map(([what, part]) => m.state.filter(s => quantities.get(s.id).what === what && quantities.get(s.id).part === part && s.age <= data.changes.rules.gap).sort((a, b) => quantities.get(b.id).count - quantities.get(a.id).count)
+      .reduce((all, s) => (all.some(a => { const d = Math.abs(a.v - s.v); return Math.min(d, what === 'heading' ? 360 - d : d) <= data.changes.rules[what].same; }) ? all : [...all, s]), [])).filter(x => x.length);
+    if (last.length) said.push(t.said.moment(clock(m.at), last.map(all => { const q = quantities.get(all[0].id), shown = all.map(s => value(quantities.get(s.id), s)); return t.said.last[q.what](shown.length > 1 ? t.differ(shown) : shown[0], sided(q)); }).join(', ')));
   }
   if (data.changes.list.length) said.push(t.said.changes(data.changes.list.length, Boolean(m), data.part));
 
   const SHOWN = 8, more = list => (list.length > SHOWN ? `<p class="small">${t.more(list.length - SHOWN)}</p>` : '');
   const crowded = data.pairs.filter(p => p.crowded), listed = [...lost.slice(0, SHOWN), ...stopped.slice(0, SHOWN)];
   return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${t.title}</title><style>${STYLE}</style></head><body>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width"><title>${t.title}</title><style>${STYLE}</style></head><body>
 <h1>${t.title}</h1>
 ${data.files.slice(0, 3).map((f, i) => `<p class="small">${t.record}${data.files.length > 1 ? ' ' + (i + 1) : ''}: <b>${escape(f.name)}</b>, ${number(f.bytes)} B<br><span class="hash">SHA-256 ${f.sha256}</span></p>`).join('')}${data.files.length > 3 ? `<p class="small">${t.more(data.files.length - 3)}</p>` : ''}
 <div class="glance"><h2>${t.glance}</h2><ul>${said.map(s => `<li>${escape(s)}</li>`).join('')}</ul></div>
@@ -243,12 +259,13 @@ ${table([['#'], [t.unknown], [t.path], [t.count, 1], [t.rate, 1], [t.when]], dat
 ${[...new Set(data.series.map(s => s.limitMs))].filter(ms => ms > data.rules.silenceMs).map(ms => `<p class="small">${t.limitOf(duration(ms / 1000), data.series.filter(s => s.limitMs === ms).map(s => name(s.id)).join(', '))}</p>`).join('')}
 ${data.silences.length ? table([[t.unknown], [t.from], [t.to], [t.length], [t.unusable, 1], [t.place]], listed.map(g => row([cell(escape(whom(g))), cell(clock(g.from)), cell(clock(g.to)),
     cell(duration(g.seconds)), cell(g.unusable === null ? '' : number(g.unusable), 1), cell(g.id || g.quantities ? `${g.before ? ref(g.before) : t.start} → ${g.after ? ref(g.after) : t.end}` : '')]))) + (data.silences.length > listed.length ? `<p class="small">${t.more(data.silences.length - listed.length)}</p>` : '') : `<p>${t.none}</p>`}
-${pauses.map(p => `<p class="small">${p}</p>`).join('')}${data.unjudged.length ? `<p class="small">${t.unjudged(data.unjudged.map(id => escape(thing(quantities.get(id)))).join(', '))}</p>` : ''}
+${mute.length ? `<p class="small">${escape(t.said.mute(mute.join('. ')))}</p>` : ''}${pauses.map(p => `<p class="small">${p}</p>`).join('')}${data.unjudged.length ? `<p class="small">${t.unjudged(data.unjudged.map(id => escape(thing(quantities.get(id)))).join(', '))}</p>` : ''}
 <h2>${t.pairs}</h2><p class="note">${t.pairsNote(data.rules.windowMs)}</p>
 ${data.pairs.length ? table([[t.unknown], [t.compared, 1], [t.median, 1], [t.largest, 1], [t.over], [t.at], [t.repeat]], data.pairs.slice(0, SHOWN).map(p => row([
     cell(`${name(p.left)}<br>${name(p.right)}`), cell(number(p.compared), 1), cell(p.at ? size(p.median, p.kind) : '', 1), cell(p.at ? size(p.largest, p.kind) : '', 1), cell(curve(p)),
     cell(p.largest ? `${clock(p.at.ns)}<br><span class="small">${ref(p.at.left)}, ${ref(p.at.right)}</span>` : ''),
     cell(t.readings[p.repeat.reading] + (p.repeat.compared ? `<br><span class="small">${number(p.repeat.matched)} / ${number(p.repeat.compared)}</span>` : ''))]))) + more(data.pairs) : `<p>${t.said.alone}</p>`}
+${data.uncompared.length ? `<p class="small">${t.uncompared(data.rules.senders)} ${[...data.uncompared].slice(0, SHOWN).map(name).join(', ')}${data.uncompared.length > SHOWN ? ' …' : ''}</p>` : ''}
 ${crowded.length ? `<p class="small">${[...new Set(crowded.flatMap(p => [p.left, p.right]))].sort((a, b) => a - b).map(name).join(', ')}: ${t.crowded}</p>` : ''}
 ${data.changes.quantities.length ? summary() + (m ? '' : around()) : ''}
 <h2>${t.time}</h2>
@@ -259,8 +276,9 @@ ${data.time.jumps.length ? table([[t.changes], [t.moment], [t.seen], [t.place]],
     return row([cell(signed(j.seconds)), cell(clock(j.ns)), cell(`${t.of(j.ids.length, j.of)}: ${j.ids.map(name).join(', ')}`), cell(`${ref(own.before.ref)} → ${ref(own.after.ref)}`)]);
   })) + more(data.time.jumps) : ''}
 ${data.time.senders.some(s => s.weeks) ? `<p>${t.overflow(data.time.senders.filter(s => s.weeks).map(s => name(s.id)).join(', '))}</p>` : ''}
-${data.rejected.length || data.unread || data.returns || data.others.length ? `<h2>${t.aside}</h2>` : ''}
-${data.rejected.length ? `<p>${t.rejected}: ${data.rejected.map(r => `${number(r.count)} × ${escape(r.header)} (${escape(t.reasons[r.reason] ?? r.reason)}, ${ref(r.first)})`).join(', ')}.</p>` : ''}
+${data.rejected.length || data.unread || data.frames.length || data.returns || data.others.length ? `<h2>${t.aside}</h2>` : ''}
+${data.rejected.length ? `<p>${t.rejected}: ${data.rejected.map(r => `${number(r.count)} × ${escape(t.reasons[r.reason] ?? r.reason)} (the first one ${escape(r.header)}, ${ref(r.first)})`).join(', ')}.</p>` : ''}
+${data.frames.length ? `<p>${t.frames(number(data.frames.reduce((n, f) => n + f.count, 0)), data.frames.map(f => `${number(f.count)} × ${escape(f.reason)}`).join(', '))}.</p>` : ''}
 ${data.unread ? `<p>${t.unread(number(data.unread))}.</p>` : ''}
 ${data.returns ? `<p>${t.returns(number(data.returns))}</p>` : ''}
 ${data.others.length ? `<p>${t.others}: ${data.others.slice(0, 12).map(([h, n]) => `${escape(h)} ${number(n)}`).join(', ')}${data.others.length > 12 ? ' …' : '.'}</p>` : ''}

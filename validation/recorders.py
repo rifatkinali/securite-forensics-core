@@ -1,6 +1,6 @@
 """Check two published recordings of ships: 12 hours of a voyage data recorder and 1 hour of a chart program.
 
-Usage: python3 recorders.py FOLDER_OF_VDR_FILES RECORDING.cevdr        (needs node)
+Usage: python3 recorders.py FOLDER_OF_VDR_FILES RECORDING.cevdr [TIME_OF_EVENT]        (needs node)
 Neither recording is stored here and the ships are not named. Writes recorders-results.json with totals only.
 
 Recorder: this program reads every line on its own and compares kept lines, times and places with the import.
@@ -70,8 +70,9 @@ def look(rows, log):
             inside = (int(s[:2]) * 3600 + int(s[2:4]) * 60) * 1000 + round(float(s[4:]) * 1000)
             clock.setdefault(kind, []).append((t - inside + 43200000) % 86400000 - 43200000)
     same('Messages', dict(senders), {s['header']: s['count'] for s in r['series']})
-    same('Pauses above 10 s', sum(b - a > 10000 for x in times.values() for a, b in zip(x, x[1:])), len([s for s in r['silences'] if s['id']]))
     names = {s['id']: s['header'] for s in r['series']}
+    same('Pauses above 10 s', sorted((k, a, b) for k, x in times.items() for a, b in zip(x, x[1:]) if b - a > 10000),
+         sorted((names[s['id']], int(s['from']) // 1000000, int(s['to']) // 1000000) for s in r['silences'] if s['id']))
     for s in r['time']['senders']:
         if abs(statistics.median(clock[names[s['id']]]) / 1000 - s['typical']) > 0.0151:
             raise SystemExit('Clock ' + names[s['id']])
@@ -154,17 +155,16 @@ def chart(path, work, event):
     log = work / 'chart.log'
     log.write_bytes(b''.join(f'{(ZERO + timedelta(milliseconds=t)).strftime("%Y-%m-%dT%H:%M:%S")}.{t % 1000:03d}Z CHART: '.encode() + s + b'\n' for t, s in rows))
     r, result = look(rows, log)
-    moment = json.loads(node(TOOLS / 'report.mjs', '--json', f'--at={event}', log))
+    moment = json.loads(node(TOOLS / 'report.mjs', '--json', f'--at={event}', log)) if event else {}
     return {'sha256': hashlib.sha256(data).hexdigest(), 'records': len(rows), 'validChecksums': checked, **result,
             'groupsOfHeadings': len(r['groups']), 'momentFound': moment.get('moment') is not None}, log
 
 
 def main():
-    keep = Path(sys.argv[3]) if len(sys.argv) > 3 else None
     with tempfile.TemporaryDirectory() as t:
-        work = keep or Path(t)
+        work = Path(t)
         a = recorder(sys.argv[1], work)
-        b, _ = chart(sys.argv[2], work, '2020-01-26T11:33:04Z')
+        b, _ = chart(sys.argv[2], work, sys.argv[3] if len(sys.argv) > 3 else None)
     result = {'voyageDataRecorder': a, 'chartProgram': b}
     (HERE / 'recorders-results.json').write_text(json.dumps(result, indent=1) + '\n')
     print(json.dumps(result, indent=1))

@@ -327,6 +327,59 @@ try {
   assert.deepEqual([d.packets, d.messages, before(d).map(x => x.signs)], [stranger.packets, stranger.messages, before(stranger).map(x => x.signs)]);
   assert.equal(d.files[before(d).find(x => x.address === 1).first.file - 1].name, 'part0.pcap');
 
+  // Twenty-five minutes of questions, one write 11 s before the event, and something on the way that must not hide it.
+  const PUT = hex('06 0001 0000'), long = (each, last = 1500) => {
+    n = network(); k = n.connect(BEGIN, A, B);
+    for (let s = 1; s < last; s += 2) { each(s); n.modbus(BEGIN + s, k, 1, hex('03 0000 0002'), hex('03 04 0001 0002')); if (s === 1249) n.modbus(BEGIN + s + 0.5, k, 1, PUT, PUT); }
+    return read(n.bytes(), BEGIN + 1260);
+  }, wrote = x => [x.reading, x.commands.map(c => [c.client, c.code, c.done]), x.messages], whole2 = ['new', [[A, 6, 1]], 1502];
+  assert.deepEqual(wrote(long(() => {})), whole2);
+  // The sequence numbers fall within a connection. The packets are no repeats.
+  d = long(s => { if (s === 901) { k.out -= 200000; k.back -= 200000; } });
+  assert.deepEqual([wrote(d), d.notes.lost, d.silences], [whole2, 2, []]);
+  // A foreign packet far ahead in each direction, and a foreign beginning of the connection.
+  d = long(s => { if (s === 361) for (const [src, dst, sp, dp, seq] of [[A, B, k.sp, 502, k.out], [B, A, 502, k.sp, k.back]]) n.add(BEGIN + s - 0.5, src, dst, sp, dp, 0x18, seq + 500000, frame(9, hex('03 0000 0002'))); });
+  assert.deepEqual(wrote(d).slice(0, 2), whole2.slice(0, 2)); assert.ok(d.notes.lost >= 2 && d.messages >= 1502);
+  d = long(s => { if (s === 361) { n.add(BEGIN + s - 0.5, A, B, k.sp, 502, 2, k.out + 300000); n.add(BEGIN + s - 0.4, B, A, 502, k.sp, 0x12, k.back + 300000); } });
+  assert.deepEqual([wrote(d), d.notes.lost], [whole2, 2]);
+  // A repeat is still a repeat.
+  d = long(s => { if (s === 1251) n.add(BEGIN + s - 0.5, A, B, k.sp, 502, 0x18, k.out - 12, frame(k.id - 1, PUT)); });
+  assert.deepEqual([wrote(d), d.notes.lost, d.notes.twice], [whole2, 0, 0]);
+
+  // The same number with other content. Both versions are read, because the capture does not show which one the device took.
+  const extra = build => { n = network(); k = n.connect(BEGIN, A, B); for (let s = 1; s < 1300; s++) n.read(BEGIN + s, k, 0, [1]); build(); return read(n.bytes(), BEGIN + 1260); };
+  d = extra(() => { const c = n.connect(BEGIN + 1240, C, B); n.add(BEGIN + 1250, C, B, c.sp, 502, 0x18, c.out, frame(1, hex('03 0000 0002'))); n.send(BEGIN + 1250.01, c, frame(1, PUT)); n.answer(BEGIN + 1250.1, c, frame(1, PUT)); });
+  assert.deepEqual([d.commands.map(c => [c.client, c.code, c.done]), d.notes.twice, d.moment.unread > 0], [[[C, 6, 1]], 1, true]);
+  assert.match(d.page, /one packet that came a second time with other content/);
+  // An answer to a write whose question asked for something else.
+  d = extra(() => { const c = n.connect(BEGIN + 1240, C, B); n.send(BEGIN + 1250, c, frame(1, hex('03 0000 0002'))); n.answer(BEGIN + 1250.1, c, frame(1, PUT)); });
+  assert.deepEqual([d.notes.alone, d.notes.odd, d.moment.unread > 0], [1, 0, true]);
+  // Two commands whose packets changed places keep the order of the connection.
+  d = extra(() => { const c = n.connect(BEGIN + 1240, C, B), one = frame(1, hex('06 0001 0001')), two = frame(2, PUT); n.add(BEGIN + 1250.1, C, B, c.sp, 502, 0x18, c.out + 12, two); n.add(BEGIN + 1250.12, C, B, c.sp, 502, 0x18, c.out, one); n.answer(BEGIN + 1250.2, c, Buffer.concat([one, two])); });
+  assert.deepEqual(d.commands[0].runs.map(x => x.value), [[1], [0]]);
+  // The device works on it, or the device behind a gateway did not answer. Neither is a refusal.
+  d = extra(() => { const c = n.connect(BEGIN + 1240, C, B); for (const [i, e] of [5, 11, 2].entries()) { n.send(BEGIN + 1250 + i, c, frame(i, Buffer.from([6, 0, i, 0, 0]))); n.answer(BEGIN + 1250.1 + i, c, frame(i, Buffer.from([0x86, e]))); } });
+  assert.deepEqual(d.commands.map(c => [c.address, c.done, c.refused, c.unclear]), [[0, 0, 0, 1], [1, 0, 0, 1], [2, 0, 1, 0]]);
+  assert.match(d.page, /answered, result open/); assert.deepEqual(d.looked(BEGIN + 1249, BEGIN + 1253).commands.map(c => c.state), ['unclear', 'unclear', 'refused']);
+  // Answers without a question to a restart, a write in the first packet of a connection, a tunnel, and another control protocol.
+  assert.equal(extra(() => n.add(BEGIN + 1250, B, C, 502, 9, 0x18, 1, frame(1, hex('08 0001 0000')))).notes.alone, 1);
+  assert.deepEqual(extra(() => n.add(BEGIN + 1250, C, B, 9, 502, 2, 1, frame(1, PUT))).commands.map(c => c.client), [C]);
+  assert.deepEqual(extra(() => n.udp(BEGIN + 1250, C, B, 9, 51820, Buffer.alloc(40, 4))).unopened, [{ what: 'encrypted (WireGuard)', count: 1 }]);
+  d = extra(() => n.add(BEGIN + 1250, C, B, 9, 4840, 0x18, 1, Buffer.from('HELF')));
+  assert.deepEqual([d.moment.hidden, d.looked(BEGIN + 1249, BEGIN + 1251).gap, d.looked(BEGIN + 1240, BEGIN + 1245).gap], [1, 'unread', null]); assert.match(d.page, /OPC UA.*?Some of it lies in the time around the event/);
+
+  // The clock of the capture goes back one hour.
+  { extra(() => {}); const list = [], b = n.bytes();
+    for (let i = 24; i < b.length;) { const size = 16 + b.readUInt32LE(i + 8), x = Buffer.from(b.subarray(i, i + size)); if (x.readUInt32LE(0) >= BEGIN + 1000) x.writeUInt32LE(x.readUInt32LE(0) - 3600, 0); list.push(x); i += size; }
+    d = read(Buffer.concat([b.subarray(0, 24), ...list]), BEGIN + 500);
+    assert.deepEqual([d.start.t, Math.floor(d.end.t), d.notes.back.times, Math.round(d.notes.back.most)], [BEGIN - 2600, BEGIN + 999, 1, 3599]); assert.match(d.page, /The clock of the recording computer went back one time, by up to 59 min 59 s/); }
+
+  // The recording computer counted packets that it missed. Of several counts of one interface the last one holds.
+  { const b = network(); b.add(BEGIN, A, B, 9, 502, 0x18, 1, frame(1, PUT)); const old = b.bytes().subarray(40), block = (type, body) => { const l = 12 + body.length, h = Buffer.alloc(8), t = Buffer.alloc(4); h.writeUInt32LE(type, 0); h.writeUInt32LE(l, 4); t.writeUInt32LE(l); return Buffer.concat([h, body, t]); };
+    const u32 = (...v) => { const x = Buffer.alloc(4 * v.length); v.forEach((y, i) => x.writeUInt32LE(y >>> 0, 4 * i)); return x; }, stats = lost => block(5, Buffer.concat([u32(0, 0, 0), u32(5 | 8 << 16, lost, 0), u32(0)])), us = BigInt(BEGIN) * 1000000n;
+    d = read(Buffer.concat([block(0x0a0d0d0a, u32(0x1a2b3c4d, 1, -1, -1)), block(1, u32(1, 65535)), block(6, Buffer.concat([u32(0, Number(us >> 32n), Number(us & 0xffffffffn), old.length, old.length), old, Buffer.alloc((4 - old.length % 4) % 4)])), stats(100), stats(45000)]));
+    assert.deepEqual([d.commands.length, d.files[0].dropped], [1, 45000]); assert.match(d.page, /45,000 packets that the recording computer missed by its own count/); }
+
   // The command line writes the same page and refuses the repository.
   const file = join(folder, 'a.pcap'), out = join(folder, 'a.html'); writeFileSync(file, whole);
   execFileSync(process.execPath, ['tools/network.mjs', '--out=' + out, '--at=2026-01-01T07:30:05+03:00', file]);

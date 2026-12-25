@@ -1,14 +1,15 @@
 // Write a one-page report of what a recording holds. See docs/REPORT.md.
 // Usage: node tools/report.mjs --out=REPORT.html FILE...   or   node tools/report.mjs --json FILE...
 // Add --at=2026-03-14T22:16:00Z to show the minutes around a moment of recorder time.
-import { readFileSync, writeFileSync } from 'node:fs';
-import { basename } from 'node:path';
-import { analyzeSession } from '../core/src/index.mjs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+import { analyzeSession, compareReport, independenceAssessment, independenceObservations, repeatAssessment, repeatObservations } from '../core/src/index.mjs';
 import { clockCheck } from './clock.mjs';
 import { findChanges, readLog, readMoment, stateAt, streamOf } from './events.mjs';
 import { findRelays } from './relay.mjs';
 import { render } from './report-page.mjs';
-import { COMPARED, EVENT_TYPES, command, outside } from './shared.mjs';
+import { VERSION, COMPARED, EVENT_TYPES, command, outside } from './shared.mjs';
 
 export const RULES = {
   windowMs: 500,          // two arrivals up to this far apart are compared
@@ -16,6 +17,7 @@ export const RULES = {
   silenceSteps: 5,        // and at least this many of the interval that nine of ten messages keep, for slow senders. Messages without a usable value count for the interval
   silenceFew: 20,         // with fewer intervals the one in the middle is taken
   steady: 3, steadyMs: 2000, // rudder and engine messages are judged if nine of ten intervals stay within this many of the middle one, or below this length
+  senders: 32,            // of one quantity are compared with each other, those with the most messages
   bins: 60,               // columns in the small charts
   crowded: 0.1            // share of ambiguous arrivals above which a series may hold several devices
 };
@@ -84,15 +86,20 @@ export async function inspect(files, { at = null } = {}) {
     const key = JSON.stringify([s.kind, s.header.slice(0, 2), s.origin]);
     senders.set(key, [...(senders.get(key) ?? []), s]);
   }
-  const relays = series.filter(s => s.kind === 'heading').length > 1 ? await findRelays(files) : { results: [], notes: [] };
-  const list = [...senders.values()], pairs = [];
+  // The work grows with the square of the number of senders, so only those with the most messages are compared.
+  const total = own => own.reduce((n, s) => n + s.count, 0), list = [], uncompared = [];
+  for (const kind of new Set(series.map(s => s.kind))) {
+    const own = [...senders.values()].filter(x => x[0].kind === kind), most = new Set([...own].sort((x, y) => total(y) - total(x)).slice(0, RULES.senders));
+    for (const x of own) if (most.has(x)) list.push(x); else uncompared.push(...x.map(s => s.id));
+  }
+  const headings = new Set(list.flat().filter(s => s.kind === 'heading').map(s => s.id)), pairs = [];
+  const relays = headings.size > 1 ? await findRelays(files, view, headings) : { results: [], notes: [] };
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
     if (list[i][0].kind !== list[j][0].kind) continue;
     const [a, b] = list[i].flatMap(x => list[j].map(y => [x, y])).sort((p, q) =>
       (q[0].header.slice(2) === q[1].header.slice(2)) - (p[0].header.slice(2) === p[1].header.slice(2))
       || Math.min(q[0].count, q[1].count) - Math.min(p[0].count, p[1].count))[0];
-    const { report, assessment } = await analyzeSession({ files, selection: { left: a.id, right: b.id, windowMs: RULES.windowMs } });
-    const c = report.comparison, bins = Array(RULES.bins).fill(null);
+    const report = compareReport(view, a.id, b.id, RULES.windowMs), c = report.comparison, bins = Array(RULES.bins).fill(null);
     let top = null;
     for (const p of c.pairs) {
       const k = bin(BigInt(p.left.tNs));
@@ -106,7 +113,7 @@ export async function inspect(files, { at = null } = {}) {
         .sort((x, y) => y.matched - x.matched)[0]).find(Boolean);
       repeat = best ? { reading: best.reading, matched: best.matched, compared: best.compared } : { reading: 'not-tested' };
     } else {
-      const { changes } = assessment.repeats;
+      const assessment = repeatAssessment(independenceAssessment(view.summary, independenceObservations(view, report), null), repeatObservations(view, report)), { changes } = assessment.repeats;
       repeat = { reading: REPEATS[assessment.assessment.repeats] ?? 'not-tested', ...(changes && { matched: changes.reproduced, compared: changes.compared }) };
     }
     const ambiguous = (side, n) => (side.tie + side.reverseTie) / n;
@@ -125,22 +132,35 @@ export async function inspect(files, { at = null } = {}) {
   }
   const known = new RegExp(`^(?!P)[A-Z]{2}(${[...COMPARED, ...EVENT_TYPES].join('|')})$`);
   return {
-    format: 'SECURITE-REPORT/1', rules: RULES, clock: summary.clock,
+    format: 'SECURITE-REPORT/1', software: VERSION, rules: RULES, clock: summary.clock,
     files: summary.files.map(({ name, sha256, bytes }) => ({ name, sha256, bytes })),
-    start: String(start), end: String(end), seconds: span / 1e9, series, silences, unjudged, pairs, time: clockCheck(groups),
+    start: String(start), end: String(end), seconds: span / 1e9, series, silences, unjudged, pairs, uncompared, time: clockCheck(groups),
     changes: findChanges(log), moment: at === null ? null : stateAt(log, at, start, end),
     groups: linked.map(g => ({ kind: g.kind, ids: [...g.ids].sort((x, y) => x - y) })),
     weak: relays.notes.some(n => n.includes('shorter')),
     rejected: summary.excluded.map(({ reason, count, first }) => ({ reason, count, header: first.header, first })),
     unread: summary.counts.reviewLines, returns: summary.clock === 'PCAP' ? 0 : files.reduce((n, f) => n + singleReturns(f.bytes), 0),
+    mute: log.mute, frames: log.frames, timed: times.length > 0,
     others: Object.entries(summary.headers).map(([h, n]) => [h.replace(/^\w+:/, ''), n]).filter(([h]) => !known.test(h)).sort((x, y) => y[1] - x[1])
   };
+}
+
+// The remarks of the import that wrote this log. Lines that it left out are not in the log, so nothing in the log shows them.
+function remarks(path) {
+  const beside = join(dirname(path), 'import.json');
+  if (!existsSync(beside)) return [];
+  try {
+    const report = JSON.parse(readFileSync(beside, 'utf8')), own = [...report.blocks ?? [], ...report.parts ?? []].find(x => x.name === basename(path));
+    return own && own.sha256 === createHash('sha256').update(readFileSync(path)).digest('hex') ? report.warnings.map(String) : [];
+  } catch { return []; }
 }
 
 await command(import.meta.url, { out: true, json: false, at: true }, (paths, { out, json, at }) => {
   if (!paths.length || !out === !json) throw Error('Usage: node tools/report.mjs --out=REPORT.html [--at=2026-03-14T22:16:00Z] FILE...');
   const target = json ? null : outside(out);
   inspect(paths.map(p => ({ name: basename(p), bytes: readFileSync(p) })), { at: at ? readMoment(at) : null }).then(data => {
+    const notes = paths.flatMap(remarks);
+    if (notes.length) data.notes = [...new Set(notes)];
     if (json) return console.log(JSON.stringify(data, null, 1));
     writeFileSync(target, render(data), { flag: 'wx' });
     console.log('Written: ' + target);

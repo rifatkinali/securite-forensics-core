@@ -45,7 +45,7 @@ A command is a message that writes, restarts or silences a device, and every mes
 
 Commands after the event are listed in the same way. What is new among them is also named at the top, because a time that a person enters is often a little early.
 
-**Read the sentence about what could not be read.** Packets inside a tunnel, damaged packets, lost pieces, answers without their question and messages on another port can hide a command. The report counts them beside the first sentence and says whether some lie in the time around the event. Without this sentence nothing of that kind was found. A packet that was lost on a quiet connection has no exact time. The report then says that it may lie in the time around the event. Connections of other control protocols are named in a sentence of their own.
+**Read the sentence about what could not be read.** Packets inside a tunnel, damaged packets, lost pieces, answers without their question and messages on another port can hide a command. The report counts them beside the first sentence and says whether some lie in the time around the event. Without this sentence nothing of that kind was found. A packet that was lost on a quiet connection has no exact time. The report then says that it may lie in the time around the event. Connections of other control protocols are named in a sentence of their own. If the recording computer counted packets that it missed, or if its clock went back, the page says so.
 
 **What a register does is not in the capture.** The yard or the maker has the list. Without it the report can only say that register 1 went from 1 to 0.
 
@@ -118,6 +118,7 @@ Controllers of the types S7-300 and S7-400 use S7 messages on port 102. Newer on
 | Stop or start the controller | The command. A stop is also named in *At a glance*, because everything that the controller drives can then stop |
 | Load, delete or activate a part of the program | The name of the block. The content of the program is not compared |
 | Set the clock, force a value, erase the memory | The command |
+| Give a password, or a message whose meaning is not known here | The command. The content of a password is not shown |
 
 - **Not read.** S7-1200 and S7-1500 use a newer protocol (S7comm-plus) with their own engineering software. Its messages, encrypted messages and IEC 61850 on the same port are counted and named, not opened. If the page names them, a command may be hidden there.
 - **One address can hold several controllers** in one rack. The report does not tell them apart.
@@ -140,14 +141,15 @@ Controllers of the types S7-300 and S7-400 use S7 messages on port 102. Newer on
 - **Search.** Ten different ports or devices tried within a minute.
 - **Numbers in two registers.** Each register is compared by itself. When a number with a sign goes below zero for the first time, its first register takes a new value and is marked.
 - **Combinations.** If every value of a block was sent before, but not together, nothing is marked. The page says so.
-- **Connections.** When packets are missing, the reading waits up to 3 s for them and then goes on at the next complete message, and the gap is counted. A packet that is far behind the others, or comes after five quiet minutes, begins a new connection on the same ports.
+- **Connections.** When packets are missing, the reading waits up to 3 s for them and then goes on at the next complete message, and the gap is counted. A packet is a repeat only if its bytes were read before. Any other packet that is behind, or that comes after five quiet minutes, begins a new connection on the same ports. If a packet comes twice with different content, both are read and the page says so, because the capture does not show which one the device took.
+- **Answers that leave the result open.** A Modbus device can say that it is still working (code 5), and a gateway that the device behind it did not answer (code 11). These are not refusals.
 
 ## What it cannot tell
 
 - **An intruder on the usual computer looks like the crew.** If someone takes over the computer that always gives the commands, and sends a usual value, nothing is marked.
 - **A technician looks like an intruder.** Service work, remote support and a replaced device all bring new addresses and new commands. The work records in the list of the ship help here, as far as they are complete.
 - **It sees one place.** A command from a local panel, a wire, a USB stick or a program inside the device does not pass the network. In a network with switches a computer sees only part of the traffic unless the switch copies it.
-- **Only Modbus TCP on port 502 and S7 on port 102 are read.** Some gateways use another port. Messages there that look like Modbus are counted and named, but not read. Connections of EtherNet/IP, OPC UA, PROFINET and some others are counted by their port and not opened. Messages on a serial cable are not in a network capture.
+- **Only Modbus TCP on port 502 and S7 on port 102 are read.** Some gateways use another port. Messages there that look like Modbus or S7 are counted and named, but not read. Connections of EtherNet/IP, OPC UA, PROFINET and some others are counted by their port and not opened. Messages on a serial cable are not in a network capture.
 - **An address is not a person.** It can be copied. If the ship uses the same addresses in two virtual networks (VLANs), the report reads them as one and says so. The report compares the time and the place, not the identity.
 - **Most ships may have no such capture.** A voyage data recorder does not hold this traffic. Someone must have recorded the network before the event.
 
@@ -159,6 +161,8 @@ Controllers of the types S7-300 and S7-400 use S7 messages on port 102. Newer on
 |---|---|---|---|---|
 | [Cyber4OT](https://doi.org/10.5281/zenodo.15005190), CC BY-NC 4.0 | Two controllers and an operator station. Normal work, searches, and an attacker who cuts the connection of the controllers and connects to one of them | 96 | 4,255,816 | 25,007 |
 | [Zero-SWARM](https://doi.org/10.5281/zenodo.15082260), CC BY 4.0 | One controller. Two normal recordings, one of them 7.6 hours long, and two that are described as flooding and as a port search | 4 | 3,178,757 | 526,783 |
+
+**The scripts for these two sets are not in this repository**, so an outsider cannot repeat the numbers of this section with one command. The checks of S7 and [with an attacker](ATTACK_CHECK.md) have their scripts and totals in [validation](../validation).
 
 **Reading.** The number of commands for every sender, device and code was equal to Wireshark 4.2.2 in all 100 files.
 
@@ -183,6 +187,8 @@ The totals are in the [result file](../validation/s7-results.json), and [s7.py](
 - Near the end of the 36 files that are long enough, commands were called new in 4 files before and in 8 now. In all 8 they are usual commands of the usual controller, so these are **false marks**. One of the 8 is a normal recording. Only 5 minutes were known there. In that time a process value had stood still or taken up to three values, and then it moved. A rule that leaves this out would also hide a real switch with several positions, so it was not changed. With little recording before the event, look at the values in the row before you read “new” as a sign.
 
 **A real attacker who gives commands** is in three recordings of a third set, Data4Cyber. The plan for this check was written down before the tool was run on it, see [the plan and the result](ATTACK_CHECK.md). The report named the attacker as a new sender at all six moments chosen after the first command. At 35 of 41 moments it said what was planned. It also marked the usual computer once more than it should, when a number with a sign went below zero for the first time.
+
+**A second review** in December 2026 found commands that were dropped without a word, for example after a jump of the packet numbers. [The list](REVIEW.md#the-control-network) names what was changed. After the change the exercise capture and 32 of 36 small captures of a laboratory gave the same results as before. The other four differ only in a new remark that the clock went back. **The three published sets above were not read again**, so their numbers belong to the version before.
 
 **What was missed.**
 

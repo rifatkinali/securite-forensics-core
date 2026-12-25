@@ -12,7 +12,7 @@ abstract: >-
 authors:
   - family-names: Kınalı
     given-names: Rıfat
-version: 0.9.23-lab
+version: 0.10.0
 license: Apache-2.0
 repository-code: https://github.com/rifatkinali/securite-forensics-core
 keywords:

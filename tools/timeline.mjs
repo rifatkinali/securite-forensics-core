@@ -182,7 +182,7 @@ export const SIGNS = {
 export function signsOf(d) {
   const out = [], m = d.moment, put = (sign, data = {}) => out.push({ sign, fits: SIGNS[sign], ...data }), inside = p => !m || p.t >= m.from && p.t <= m.to;
   const early = m ? d.commands.filter(c => c.start <= m.t) : [], unusual = early.filter(c => c.signs.some(s => s !== 'range'));
-  const strange = d.ship?.senders.filter(s => s.status === 'unlisted' || s.status === 'reads-only') ?? [], open = strange.filter(s => s.outsideWork), noted = strange.filter(s => !s.outsideWork);
+  const strange = d.ship?.senders.filter(s => ['unlisted', 'reads-only', 'device'].includes(s.status)) ?? [], open = strange.filter(s => s.outsideWork), noted = strange.filter(s => !s.outsideWork);
   if (open.length) put('unlisted', { who: open.map(s => s.address) });
   if (noted.length) put('noted-work', { who: noted.map(s => s.address) });
   const known = unusual.filter(c => !strange.some(s => s.address === c.client));

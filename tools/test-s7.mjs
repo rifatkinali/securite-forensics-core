@@ -7,7 +7,7 @@ import { BEGIN, network } from '../examples/control.mjs';
 import { HALT, ask, download, extra, frame, read, reply, service, stop, syntheticSiemens, values, write } from '../examples/siemens.mjs';
 import { inspectNetwork } from './network.mjs';
 import { renderNetwork } from './network-page.mjs';
-import { frame as measure, nameOf, readS7 } from './s7.mjs';
+import { frame as measure, nameOf, readS7, wordsOf } from './s7.mjs';
 import { inspect } from './report.mjs';
 import { readShip, shipTemplate } from './ship.mjs';
 import { combine } from './timeline.mjs';
@@ -39,7 +39,7 @@ try {
     say(service(4, 'P_PROGRAM'), reply(4, [0x28])); say(service(5, 'P_PROGRAM', letters('C ')), reply(5, [0x28])); say(service(6, '_DELE', Buffer.concat([Buffer.from([1, 0]), letters('0A00007P')])), reply(6, [0x28]));
     say(download(7, '_0800001P'), reply(7, [0x1a])); say(extra(8, 1, 7, 2, [0xff, 9, 0, 10, 0, 0x26, 1, 1, 0, 0, 0, 0, 0, 0]), extra(8, 2, 7, 2)); say(extra(9, 1, 1, 12), extra(9, 2, 1, 12, [], 0xd401)); say(ask(10, [0x77, 1, 2]), null);
   });
-  assert.deepEqual(rows(d), [['S7 stop', '', '', 1, 1], ['S7 service', 'P_PROGRAM', '|C', 2, 0], ['S7 service', '_DELE', 'DB 7', 1, 0], ['S7 download', '', 'OB 1', 1, 0], ['S7 clock', '', '00 26 01 01 00 00 00 00 00 00', 1, 0], ['S7 test', 'erase the memory', '', 0, 1], ['S7 function', '77', '01 02', 0, 0]]);
+  assert.deepEqual(rows(d), [['S7 stop', '', '', 1, 1], ['S7 service', 'P_PROGRAM', '|C', 2, 0], ['S7 service', '_DELE', 'DB 7', 1, 0], ['S7 download', 'OB 1', 'OB 1', 1, 0], ['S7 clock', '', '00 26 01 01 00 00 00 00 00 00', 1, 0], ['S7 test', 'erase the memory', '', 0, 1], ['S7 function', '77', '01 02', 0, 0]]);
   assert.match(d.page, /<b>Command to stop the controller<\/b>, sent 3 times by 10\.0\.0\.1 to 10\.0\.0\.2\. The first at 04:00:01, packet 3, the last at 04:00:03\. 1 of them was refused\. For 1 no answer was seen\./);
   assert.match(d.page, /<b>Command to erase the memory<\/b>, sent once/);
 
@@ -112,6 +112,29 @@ try {
     assert.deepEqual([d.timeline.rows[0].command.found, d.timeline.rows[0].command.switch.code], [true, 'S7 stop']);
     const page = renderNetwork(d);
     assert.match(page, /In the 30 s before: command to stop the controller 10\.20\.0\.11, by 10\.20\.0\.77, \d s before/); assert.match(page, /Command to stop the controller 10\.20\.0\.11<br>/); }
+  // Messages of the second kind that change something are commands. The content of a password is not shown, and jobs that can only watch are not named at the top.
+  d = talk(say => { say(extra(1, 1, 5, 1, [0xff, 9, 0, 4, 0x53, 0x45, 0x43, 0x52])); say(extra(2, 1, 1, 13)); say(extra(3, 1, 1, 15)); say(extra(4, 1, 63, 1)); say(extra(5, 1, 15, 2)); say(extra(6, 1, 1, 2)); say(extra(7, 1, 4, 1)); say(extra(8, 1, 3, 1)); say(extra(9, 1, 7, 1)); });
+  assert.deepEqual(rows(d).map(x => x.slice(0, 2)), [['S7 password', ''], ['S7 test', 'stop a test job'], ['S7 test', 'delete a test job'], ['S7 message', '63/1'], ['S7 message', '15/2']]);
+  assert.equal(wordsOf(d.commands[0]), 'give a password to the controller'); assert.doesNotMatch(d.page, /53 45 43 52|<b>Command to/); assert.doesNotMatch(JSON.stringify(d.commands), /53 45 43 52/);
+  // Only the answers were recorded, or a block whose announcement was not. Neither passes without a word.
+  d = talk(say => { say(null, extra(1, 2, 7, 2)); say(null, extra(2, 2, 1, 9)); say(null, extra(3, 2, 4, 1)); say(null, extra(4, 2, 1, 12)); });
+  assert.deepEqual([d.commands.length, d.notes.alone], [0, 3]);
+  d = talk(say => { say(ask(1, [0x1b, 0, 0, 0, 0, 0, 0, 0]), reply(1, [0x1b])); say(ask(2, [0x1c, 0, 0, 0, 0, 0, 0, 0]), reply(2, [0x1c])); });
+  assert.deepEqual([d.commands.length, d.notes.begun], [0, 1]); assert.match(d.page, /one transfer of a program block whose beginning was not recorded/);
+  assert.equal(talk(say => { say(download(1, '_0800001P'), reply(1, [0x1a])); say(null, ask(2, [0x1b, 0, 0, 0, 0, 0, 0, 0])); }).notes.begun, 0);
+  // Another block and another timer are something else than the one before.
+  const timer = i => ask(i, [5, 1, 0x12, 10, 0x10, 0x1d, 0, 1, 0, 0, 0x1d, 0, 0, i], [0, 9, 0, 2, 0, 1]);
+  assert.deepEqual(rows(talk(say => { say(download(1, '_0C00005P')); say(download(2, '_0800001P')); say(timer(3)); say(timer(4)); })).map(x => x[0]), ['S7 download', 'S7 download', 'S7 write', 'S7 write']);
+  // Two values by their symbols, of which one was accepted.
+  { const sym = [0x12, 14, 0xb2, 0xff, 0, 0, 0, 0x52, 0, 0, 0, 0, 0x20, 0, 0, 1];
+    d = talk(say => say(ask(1, [5, 2, ...sym, ...sym], [0, 4, 0, 8, 1, 0, 0, 4, 0, 8, 0]), reply(1, [5, 2], [5, 0xff]))); assert.deepEqual(d.commands.map(c => [c.done, c.refused, c.unclear]), [[0, 0, 1]]); }
+  // A divided stop whose two packets changed places, the beginning of a message at the end, a short message, and S7 on another port.
+  { const parts = (() => { const s = stop(1), piece = (b, last) => Buffer.concat([Buffer.from([3, 0, 0, b.length + 7, 2, 0xf0, last ? 0x80 : 0]), b]); return [piece(s.subarray(0, 9), false), piece(s.subarray(9), true)]; })(), open = run => { const n = network(), c = n.connect(BEGIN, PC, PLC, 102); run(n, c); return look(n.bytes()); };
+    d = open((n, c) => { n.add(BEGIN + 1, PC, PLC, c.sp, 102, 0x18, c.out + parts[0].length, parts[1]); n.add(BEGIN + 1.01, PC, PLC, c.sp, 102, 0x18, c.out, parts[0]); });
+    assert.deepEqual([d.commands.map(c => c.code), d.others], [['S7 stop'], {}]);
+    assert.equal(open((n, c) => n.send(BEGIN + 1, c, parts[0])).notes.half, 1);
+    assert.equal(open((n, c) => n.send(BEGIN + 1, c, frame(stop(1).subarray(0, 9)))).notes.unread, 1);
+    const n = network(); n.send(BEGIN + 1, n.connect(BEGIN, PC, PLC, 1102), frame(stop(1))); assert.match(look(n.bytes()).page, /on port 1102 that looks like S7/); }
   // The connection looks the same when the capture begins in the middle of it.
   const n = network(); n.add(BEGIN, PC, PLC, 40000, 102, 0x18, 1, frame(stop(1))); n.add(BEGIN + 0.1, PLC, PC, 102, 40000, 0x18, 1, frame(reply(1, [0x29])));
   d = look(n.bytes()); assert.deepEqual(d.commands.map(c => [c.client, c.done]), [[PC, 1]]);

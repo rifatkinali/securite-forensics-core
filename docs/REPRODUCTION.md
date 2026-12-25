@@ -65,7 +65,9 @@ Earlier versions were not published. The contract version is 2.0.0 because requi
 
 ## Version labels in exports
 
-The reference is 0.9.23-lab and the API contract is 2.0.0. The original report labels are preserved for byte comparison. Expect MC1 `build` to read `0.9.19-lab`, SI1 and coverage `build` to read `0.9.23-lab` and TU1 `version` to read `0.9.17-lab`. Record the manifest digest alongside these labels.
+The tools, the reports and the page have the version in [CITATION.cff](../CITATION.cff). Every report prints it. The core keeps its own label, because it is a frozen snapshot.
+
+The core is 0.9.23-lab and the API contract is 2.0.0. The original report labels are preserved for byte comparison. Expect MC1 `build` to read `0.9.19-lab`, SI1 and coverage `build` to read `0.9.23-lab` and TU1 `version` to read `0.9.17-lab`. Record the manifest digest alongside these labels.
 
 ## What is frozen
 

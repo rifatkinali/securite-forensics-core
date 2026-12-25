@@ -17,8 +17,36 @@ const series = (from, to, step, row) => Array.from({ length: Math.round((to - fr
 const read = async (rows, at = null) => { const data = await inspect([log(rows)], { at: at === null ? null : BigInt(START + at * 1000) * 1000000n }); return { ...data.changes, data, page: render(data) }; };
 const brief = list => list.map(c => [c.what, c.from?.v ?? null, c.to.v]);
 
-// Fields and signs of every message.
 const fields = body => readMessage(body.slice(2, 5), body.split(','));
+// One wrong message of the shaft does not hide the changes after it.
+{
+  const shaft = v => series(0, 900, 1, t => ['E', `ERRPM,S,1,${(t === 100 ? v : t < 400 ? 92 : t < 700 ? 46 : 0).toFixed(1)},100.0,A`]), steps = async v => (await read(shaft(v))).list.map(c => [c.from.v, c.to.v]);
+  assert.deepEqual(await steps(92), [[92, 46], [46, 0]]);
+  assert.deepEqual(await steps(9999.9), [[92, 9999.9], [9999.9, 92], [92, 46], [46, 0]]);
+}
+// Another alarm under a blank number, a new text under the same number and a higher priority are changes. A number in the text is not.
+{
+  const alarm = (from, to, body) => series(from, to, 10, () => ['A', body]);
+  assert.deepEqual(brief((await read([...alarm(0, 100, 'VRALR,030000,,A,V,BILGE'), ...alarm(100, 200, 'VRALR,030000,,A,V,FIRE')])).list), [['alarm', null, 'AV'], ['alarm', null, 'AV']]);
+  let r = await read([...alarm(0, 100, 'VRALR,030000,007,A,V,DEPTH 3.1 M'), ...alarm(100, 200, 'VRALR,030000,007,A,V,DEPTH 2.9 M'), ...alarm(200, 300, 'VRALR,030000,007,A,V,FIRE')]);
+  assert.deepEqual(brief(r.list), [['alarm', null, 'AV'], ['alarm', 'AV', 'AV']]);
+  assert.match(r.page, /“FIRE”: active, not acknowledged, before: “DEPTH 2\.9 M”/);
+  r = await read([...alarm(0, 100, 'IIALF,1,1,0,030000,A,C,V,,3001,1,1,0,LOST'), ...alarm(100, 200, 'IIALF,1,1,0,030000,A,E,V,,3001,1,1,0,LOST')]);
+  assert.deepEqual([r.list.length, r.list.at(-1).from.priority, r.list.at(-1).to.priority], [2, 'C', 'E']);
+}
+// An alarm that is sent only when it changes belongs to the moment of the change, not to all the time before it.
+{
+  const r = await read([...series(0, 9000, 5, () => ['G', 'HEHDT,90.0,T']), [60, 'S', 'SDALR,030100,003,A,V,DEPTH'], [8000, 'S', 'SDALR,050000,003,V,V,DEPTH']], 3600);
+  assert.match(r.page, /No change above the limits and no interruption was found in these minutes/);
+}
+// A wrong checksum or an invalid status never becomes a value.
+{
+  const wrong = log(series(0, 60, 1, () => ['X', 'AGRSA,20.0,A,,V'])), text = new TextDecoder().decode(wrong.bytes).replace(/20\.0/g, '21.0');
+  assert.deepEqual((await inspect([{ ...wrong, bytes: new TextEncoder().encode(text) }])).changes.quantities, []);
+  assert.deepEqual(fields('RCPRC,-50,V,40,R,,V,B,1'), []);
+}
+
+// Fields and signs of every message.
 assert.deepEqual(fields('AGRSA,-12.5,A,3.0,A'), [['rudder', '', -12.5, '°'], ['rudder', 'port', 3, '°']]);
 assert.deepEqual(fields('AGRSA,12.5,V,,V'), []);
 assert.deepEqual(fields('AGRSA,95,A,,V'), []);
