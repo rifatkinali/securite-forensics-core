@@ -22,14 +22,14 @@ node tools/import.mjs ../case-01 --types=GGA --zone=+00:00 GPS1=../logs/gps1 GPS
 | Format | Example prefix |
 |---|---|
 | ISO Z | `2024-02-11T00:00:00.010612Z $GPGGA,...` |
-| MM/DD/YYYY | `07/17/2023,20:41:25.953,$GPGGA,...` |
+| MM/DD/YYYY or DD/MM/YYYY | `07/17/2023,20:41:25.953,$GPGGA,...` |
 | NAV | `NAV 2025/01/09 14:25:20.432 DPS112 $GPGGA,...` |
 | YYYY-MM-DD | `2026-01-01 00:00:00.000, $GPGGA,...` |
 | YYYY/MM/DD with a channel | `2026/01/01 00:00:00.100,33,$HEHDT,...` |
 
 The last format comes from the software of a voyage data recorder. The number after the time is the channel, so one file holds several devices. Each channel gets a label of its own, such as `VDR_33` when the source is called `VDR`. Give all files of the recording as one folder.
 
-Dates with the day first are refused when a number above 12 reveals them. If no such number occurs, the report says that the order is assumed.
+**A date such as 02/11/2024 can be read in two ways.** A number above 12 in any file of the device shows the order. Without one the import stops and asks for `--dates=day` or `--dates=month`, and the page asks in its form. The report repeats what was entered.
 
 ### What it writes
 

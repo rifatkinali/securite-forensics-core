@@ -8,7 +8,7 @@ import { clockCheck } from './clock.mjs';
 import { findChanges, readLog, readMoment, stateAt, streamOf } from './events.mjs';
 import { findRelays } from './relay.mjs';
 import { render } from './report-page.mjs';
-import { COMPARED, EVENT_TYPES, command, outside } from './shared.mjs';
+import { VERSION, COMPARED, EVENT_TYPES, command, outside } from './shared.mjs';
 
 export const RULES = {
   windowMs: 500,          // two arrivals up to this far apart are compared
@@ -125,7 +125,7 @@ export async function inspect(files, { at = null } = {}) {
   }
   const known = new RegExp(`^(?!P)[A-Z]{2}(${[...COMPARED, ...EVENT_TYPES].join('|')})$`);
   return {
-    format: 'SECURITE-REPORT/1', rules: RULES, clock: summary.clock,
+    format: 'SECURITE-REPORT/1', software: VERSION, rules: RULES, clock: summary.clock,
     files: summary.files.map(({ name, sha256, bytes }) => ({ name, sha256, bytes })),
     start: String(start), end: String(end), seconds: span / 1e9, series, silences, unjudged, pairs, time: clockCheck(groups),
     changes: findChanges(log), moment: at === null ? null : stateAt(log, at, start, end),

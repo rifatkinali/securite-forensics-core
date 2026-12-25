@@ -40,6 +40,7 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
 <div id="drop">
   <p><input type="file" id="file" multiple><label class="button" for="file">Choose files</label> <input type="file" id="folder" webkitdirectory><label class="button second" for="folder">Choose a folder</label></p>
   <p>or drop them or a whole folder here</p>
+  <p class="quiet">The export of a voyage data recorder (VDR), a log of the bridge with a time in every line, or a recording of the ship network (.pcap). Documents and photos cannot be used.</p>
   <p class="quiet">Try a synthetic recording: <button class="second" id="network">Control network and bridge</button> <button class="second" id="sample">Bridge only</button></p>
 </div>
 
@@ -51,6 +52,7 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
   <p class="quiet">Give files of the same device the same name. Start with a letter and use letters, digits, dots, hyphens and underscores. The names UDP, TCP and COM with a number are not possible.</p>
   <table><thead><tr><th>File</th><th>Device</th></tr></thead><tbody id="names"></tbody></table>
   <p id="clock"><label>These logs do not say which clock they use. The logger clock was<br><select id="zone"></select></label></p>
+  <p id="order"><label>A date such as <span id="dated"></span> can be read in two ways. Here<br><select id="dates"><option value="">Choose …</option><option value="day">the day is first</option><option value="month">the month is first</option></select></label></p>
   <p><button>Write the report</button></p>
 </form>
 
@@ -136,6 +138,9 @@ async function next(result, current) {
     }));
     $('clock').hidden = !result.zone;
     $('zone').required = result.zone;
+    $('order').hidden = !result.dates;
+    $('dates').required = Boolean(result.dates);
+    $('dated').textContent = result.dates ?? '';
     return show('ask');
   }
   names = result.parts;
@@ -191,7 +196,7 @@ const begin = (extra, ...kept) => run(async current => {
 // Nothing that was entered for one recording may reach the next one.
 function fresh(list) {
   chosen = list; options = {}; ship = null;
-  for (const id of ['clock2', 'at', 'zone']) $(id).value = '';
+  for (const id of ['clock2', 'at', 'zone', 'dates']) $(id).value = '';
   $('offset').value = '+00:00';
 }
 function take(list) {
@@ -220,13 +225,13 @@ for (const type of ['dragover', 'dragleave', 'drop']) addEventListener(type, eve
     if (current()) take(all);
   });
 });
-for (const [id, at] of [['sample', ''], ['network', '2026-01-01 04:30:05']]) $(id).onclick = () => run(async current => {
+for (const [id, at] of [['sample', '2026-01-01 03:25:00'], ['network', '2026-01-01 04:30:05']]) $(id).onclick = () => run(async current => {
   const result = await call({ step: 'sample', options: { network: id === 'network' } });
   if (current()) { fresh([]); ship = result.ship ? { name: 'synthetic example', data: result.ship } : null; $('at').value = at; await next(result, current); }
 });
 $('ask').onsubmit = event => {
   event.preventDefault();
-  begin({ labels: [...$('names').querySelectorAll('input')].map(i => i.value), zone: $('clock').hidden ? null : $('zone').value }, 'ask');
+  begin({ labels: [...$('names').querySelectorAll('input')].map(i => i.value), zone: $('clock').hidden ? null : $('zone').value, dates: $('order').hidden ? null : $('dates').value }, 'ask');
 };
 // The time is recorder time. A wrong entry keeps the report on the page.
 let good = true;

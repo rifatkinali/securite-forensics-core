@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { capture, msg } from '../core/tests/support.mjs';
 import { inspect } from './report.mjs';
-import { render } from './report-page.mjs';
+import { STYLE, render } from './report-page.mjs';
+import { VERSION } from './shared.mjs';
 
 const START = Date.UTC(2026, 0, 1, 23, 50), stamp = s => new Date(START + s * 1000).toISOString();
 const log = rows => [{ name: 'a<b>.txt', bytes: Buffer.from(rows.sort((x, y) => x[0] - y[0]).map(([s, label, body]) => `${stamp(s)} ${label}: ${msg(body)}`).join('\n')) }];
@@ -120,4 +121,9 @@ try {
   assert.ok(!existsSync(inside));
   assert.match(refused(input).stderr, /Usage/);
 } finally { rmSync(root, { recursive: true, force: true }); }
+// The version in the reports is the one that is cited, and wide tables are not cut off on paper.
+assert.match(readFileSync(new URL('../CITATION.cff', import.meta.url), 'utf8'), new RegExp(`^version: ${VERSION.replaceAll('.', '\\.')}$`, 'm'));
+assert.ok(readFileSync(new URL('../README.md', import.meta.url), 'utf8').includes(`**Version ${VERSION} ·`));
+assert.ok(render(await inspect(log(every(1, 0, 30, 'A', heading)))).includes(`SECURITE Forensics ${VERSION}`));
+assert.match(STYLE, /@media print\{.*\.wide\{overflow:visible\}table\{[^}]*min-width:0!important/);
 console.log('Report: interruptions, repeated losses, rudder and engine that stop, largest differences, choice of series, unusable messages, packets, empty recordings and refusals pass.');

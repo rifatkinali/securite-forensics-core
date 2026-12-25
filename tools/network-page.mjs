@@ -1,6 +1,7 @@
 // Turn the data of network.mjs into one page. It says what the network carried, not whether someone attacked.
 import { STYLE, escape } from './report-page.mjs';
 import { grave, nameOf, wordsOf } from './s7.mjs';
+import { VERSION } from './shared.mjs';
 import { meaningOf } from './ship.mjs';
 import { signsOf } from './timeline.mjs';
 
@@ -208,7 +209,7 @@ ${d.files.slice(0, 3).map((f, i) => `<p class="small">Recording${d.files.length 
 <div class="glance"><h2>At a glance</h2><ul>${glance.map(x => `<li>${x.replace(/^one /, 'One ')}</li>`).join('')}</ul></div>
 ${parts.join('\n')}
 <h2>What this page does not say</h2><ul class="limits">${[...LIMITS, ...(d.ship ? ['The list of the ship was used as given. This page does not check whether it is right or was changed after the event.'] : [])].map(x => `<li>${x}</li>`).join('')}</ul>
-<p class="small">SECURITE Forensics, research software. Keep the original recording unchanged. The digest identifies the file that was read.</p>
+<p class="small">SECURITE Forensics ${VERSION}, research software. Keep the original recording unchanged. The digest identifies the file that was read.</p>
 </body></html>
 `;
 }

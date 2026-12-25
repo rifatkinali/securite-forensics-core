@@ -1,5 +1,6 @@
 // Turn the data of report.mjs into one page for a browser or a printer.
 import { namesRudder } from './events.mjs';
+import { VERSION } from './shared.mjs';
 
 export const escape = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
@@ -47,7 +48,7 @@ const t = {
   times: checked => (checked ? 'Times are those of the recorder. They were not corrected.' : 'Times are those of the recorder. Its clock was not checked.'),
   weak: 'The recording is shorter than two hours and the headings are coarse. Separate instruments can look like repeats here. Check a longer recording.',
   returns: n => `${n} carriage returns without a line feed are in the file. Each counts as the end of a line here, so other programs can give a lower line number.`,
-  line: 'line', packet: 'packet', file: 'file', start: 'start', end: 'end', by: 'SECURITE Forensics, research software. Keep the original recording unchanged. The digest identifies the file that was read.',
+  line: 'line', packet: 'packet', file: 'file', start: 'start', end: 'end', by: `SECURITE Forensics ${VERSION}, research software. Keep the original recording unchanged. The digest identifies the file that was read.`,
   duration: (d, h, m, s) => [d && `${d} d`, h && `${h} h`, m && `${m} min`, (s || !(d || h || m)) && `${s} s`].filter(Boolean).join(' '),
   said: {
     span: (d, a, b, part) => `${part ? 'This part of the recording' : 'The recording'} covers ${d}, from ${a} to ${b} (UTC).`,
@@ -83,7 +84,7 @@ h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;margin:20px 0 4px}p{margin:4p
 table{border-collapse:collapse;width:100%;margin-top:6px}th{text-align:left;font-weight:600;color:#666;font-size:12px}
 th,td{padding:4px 10px 4px 0;border-bottom:1px solid #e4e4e4;vertical-align:middle}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 tr{break-inside:avoid}h2{break-after:avoid}svg{display:block}.wide{overflow-x:auto}.path{overflow-wrap:anywhere}
-@media print{body{padding:0;max-width:none;font-size:10px;line-height:1.35}h1{font-size:18px}h2{font-size:12px;margin:9px 0 2px}.glance{margin-top:8px}.glance li{font-size:11px;margin:1px 0}.note,.small,th{font-size:9px}.hash{font-size:9px}table{margin-top:2px}th,td{padding-top:1px;padding-bottom:1px}.limits{margin:2px 0}}`;
+@media print{body{padding:0;max-width:none;font-size:10px;line-height:1.35}h1{font-size:18px}h2{font-size:12px;margin:9px 0 2px}.glance{margin-top:8px}.glance li{font-size:11px;margin:1px 0}.note,.small,th{font-size:9px}.hash{font-size:9px}.wide{overflow:visible}table{margin-top:2px;min-width:0!important}th,td{padding-top:1px;padding-bottom:1px}.limits{margin:2px 0}}`;
 
 // Names and values of what changed, in the words of the page.
 export function describe(data, { number, duration, clock, ref, oneDay, name }) {

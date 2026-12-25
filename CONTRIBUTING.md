@@ -1,6 +1,10 @@
 # Preparing a change
 
-The project does not currently seek external code contributions. Problem reports are useful when they can be reproduced with synthetic data. The repository is available under the [Apache License 2.0](LICENSE).
+The project does not currently seek external code contributions. Problem reports are useful when they can be reproduced with synthetic data.
+
+**Most useful is a voyage data recorder that cannot be read yet.** Open an issue with the maker, the model, the names of the exported files and a few lines with made-up values in the same layout. Issues are public, so leave out the recording, the ship, the IMO number and positions. Equally useful is a surveyor or investigator who says where the report did not answer a question.
+
+The repository is available under the [Apache License 2.0](LICENSE).
 
 ## Review boundaries
 

@@ -1,6 +1,6 @@
 // Turn dropped files into reports. Runs in the background of the page and uses the tools of this repository.
 import { importCaptures } from '../tools/capture.mjs';
-import { importLogs, split } from '../tools/import.mjs';
+import { AMBIGUOUS, dateOrder, importLogs, split } from '../tools/import.mjs';
 import { inspectNetwork } from '../tools/network.mjs';
 import { adviceFor, timeless } from '../tools/recorders.mjs';
 import { renderNetwork } from '../tools/network-page.mjs';
@@ -32,7 +32,7 @@ export function recognise({ name, bytes }) {
     for (const text of rows) {
       const x = split(text, 0);
       if (x.reason) continue;
-      const logger = { kind: 'logger', zone: x.format !== 'ISO Z', label: labelOf(name) };
+      const logger = { kind: 'logger', zone: x.format !== 'ISO Z', dated: x.format === AMBIGUOUS ? `${x.g.m}/${x.g.d}/${x.g.y}` : null, label: labelOf(name) };
       if (/^\s*[$!\\]/.test(x.sentence)) return logger;
       if (x.format === 'ISO Z' && PREPARED.test(x.sentence)) return { kind: 'prepared' };
       dated ??= { ...logger, bare: true };
@@ -87,6 +87,12 @@ function distinct(logs) {
   return logs;
 }
 
+// An example of a date that can be read in two ways, if no file with the same suggested device shows the order.
+function undecided(logs) {
+  const order = ({ bytes }) => { for (let i = 0; i < bytes.length; i += 1 << 22) { const o = dateOrder(latin1(bytes.subarray(Math.max(i - 12, 0), i + (1 << 22)))); if (o) return o; } return null; };
+  return logs.filter(k => k.dated && !order(k.file)).map(k => k.dated)[0] ?? null;
+}
+
 let parts = [];
 const plainNote = s => s.replace('. They are in set-aside.tsv and not in the logs.', ' and left out.').replace(' were written separately. Use --join to compare them in one session.', ' are reported separately.')
   .replace(' Import each device under its own label.', ' Give each device its own name.');
@@ -123,7 +129,7 @@ export function start(files, options = {}) {
   if (behind) throw between(behind.name, behind.between);
   const captures = known.filter(k => k.kind === 'capture').map(k => k.file), logs = known.filter(k => k.kind !== 'capture'), kinds = new Set(logs.map(k => k.kind));
   if (kinds.size > 1) throw Error('Choose prepared logs or logger files, not both at once.');
-  if (kinds.has('logger') && !options.labels) return { ask: distinct(logs).map(({ name, label }) => ({ name, label })), zone: logs.some(k => k.zone) };
+  if (kinds.has('logger') && !options.labels) return { ask: distinct(logs).map(({ name, label }) => ({ name, label })), zone: logs.some(k => k.zone), dates: undecided(logs) };
 
   const own = readLogs([...kinds][0], logs.map(k => k.file), { ...options, left }), { found, network, join } = readCaptures(captures, options, logs.length > 0);
   parts = [...own, ...found, ...network];
@@ -145,7 +151,7 @@ function readLogs(kind, files, options) {
     paths.forEach(remove);
   } else {
     const paths = files.map((f, i) => store(`/in/logs/${options.labels[i]}/${f.name}`, f));
-    source = importLogs({ output: '/out/logs', zone: options.zone ?? null, sources: [...new Set(options.labels)].map(label => ({ label, path: '/in/logs/' + label })) });
+    source = importLogs({ output: '/out/logs', zone: options.zone ?? null, dates: options.dates || null, sources: [...new Set(options.labels)].map(label => ({ label, path: '/in/logs/' + label })) });
     if (options.zone) source.warnings.unshift(`The logger clock was entered as UTC${options.zone === '+00:00' ? '' : options.zone}. The times of lines without a time zone were converted with it.`);
     paths.forEach(remove);
   }

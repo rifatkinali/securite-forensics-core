@@ -1,5 +1,5 @@
 // Prepare logger files for a session comparison. See docs/IMPORT.md.
-// Usage: node tools/import.mjs OUTPUT [--types=GGA,HDT,...] [--zone=+00:00] LABEL=PATH...
+// Usage: node tools/import.mjs OUTPUT [--types=GGA,HDT,...] [--zone=+00:00] [--dates=day|month] LABEL=PATH...
 import { createHash } from 'node:crypto';
 import { closeSync, mkdirSync, openSync, readSync, readdirSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
@@ -8,7 +8,7 @@ import { DEFAULT_TYPES, add, atReturns, below, blockLength, blockWriter, command
 
 const FORMATS = {
   'ISO Z': /^(?<y>\d{4})-(?<m>\d\d)-(?<d>\d\d)T(?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?Z (?<s>.*)$/s,
-  'MM/DD/YYYY': /^(?<m>\d\d)\/(?<d>\d\d)\/(?<y>\d{4}),(?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?,(?<s>.*)$/s,
+  'DD or MM first': /^(?<m>\d\d)\/(?<d>\d\d)\/(?<y>\d{4}),(?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?,(?<s>.*)$/s,
   'NAV': /^NAV (?<y>\d{4})\/(?<m>\d\d)\/(?<d>\d\d) (?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})? (?<dev>\S+) (?<s>.*)$/s,
   'YYYY-MM-DD': /^(?<y>\d{4})-(?<m>\d\d)-(?<d>\d\d) (?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?, ?(?<s>[$!\\].*)$/s,
   // Written by the software of a voyage data recorder. The number after the time is the channel, so one file holds several devices.
@@ -48,11 +48,30 @@ function day(y, m, d) {                                           // minutes sin
   }
   return days.get(key);
 }
+// Dates such as 02/11/2024 can be read in two ways. A number above 12 in one of the files of a device shows the order.
+export const AMBIGUOUS = 'DD or MM first';
+export function dateOrder(text) {
+  for (const [, a, b] of text.matchAll(/(?:^|[\r\n])(\d\d)\/(\d\d)\/\d{4},/g)) { if (a > 12) return 'day'; if (b > 12) return 'month'; }
+  return null;
+}
+function orderOf(path) {
+  const fd = openSync(path, 'r'), buffer = Buffer.alloc(1 << 22);
+  try {
+    let rest = '';
+    for (let n; (n = readSync(fd, buffer)) > 0;) {
+      const text = rest + buffer.subarray(0, n).toString('latin1'), order = dateOrder(text);
+      if (order) return order;
+      rest = text.slice(-12);
+    }
+    return null;
+  } finally { closeSync(fd); }
+}
 // Split the logger prefix from the sentence. The digits of the second are kept as recorded.
-export function split(text, zone) {
+export function split(text, zone, dates = 'month') {
   for (const [format, pattern] of Object.entries(FORMATS)) {
     const g = pattern.exec(text)?.groups;
     if (!g) continue;
+    if (format === AMBIGUOUS && dates === 'day') [g.m, g.d] = [g.d, g.m];
     const date = day(g.y, g.m, g.d);
     if (date === null || g.H > 23 || g.M > 59 || g.S > 60) return { format, g, reason: 'Invalid time' };
     const minute = date + g.H * 60 + +g.M - (format === 'ISO Z' ? 0 : zone);
@@ -72,9 +91,9 @@ function advice(path, file) {
   const start = Buffer.alloc(32768), fd = openSync(file, 'r');
   try { return adviceFor([file], beside) ?? timeless(start.subarray(0, readSync(fd, start, 0, start.length))) ?? adviceFor(beside); } finally { closeSync(fd); }
 }
-function firstTime(path, zone) {
+function firstTime(path, zone, dates) {
   for (const [text] of lines(path)) {
-    const x = split(text, zone);
+    const x = split(text, zone, dates);
     if (!x.reason && x.g.S !== '60') return x.minute * 6e10 + x.ns;
   }
   return null;
@@ -87,7 +106,7 @@ function* read(source, wanted, zone, note) {
     const hash = createHash('sha256');
     for (const [text, line, byte, cut] of lines(file.path, hash)) {
       if (cut) note.cut(file);
-      const x = split(text, zone), at = { file, line, byte, text };
+      const x = split(text, zone, source.dates), at = { file, line, byte, text };
       if (x.format) note.format(file, x);
       if (x.reason) { note.aside(at, x.reason); continue; }
       note.line(file, x.sentence);
@@ -107,11 +126,12 @@ function* read(source, wanted, zone, note) {
   }
 }
 
-export function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null }) {
+export function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null, dates = null }) {
   if (!sources.length) throw Error('Name at least one source as LABEL=PATH.');
   const wanted = typePattern(types);
   const zoned = zone === null ? null : /^([+-])(\d\d):([0-5]\d)$/.exec(zone);
   if (zone !== null && (!zoned || zoned[2] > 14)) throw Error('Write the zone as +00:00.');
+  if (![null, 'day', 'month'].includes(dates)) throw Error('Write --dates=day for dates such as 31/12/2026, or --dates=month for 12/31/2026.');
   const shift = zoned ? (zoned[1] + '1') * (zoned[2] * 60 + +zoned[3]) : 0;
   output = outputFolder(output);
 
@@ -121,21 +141,24 @@ export function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null
     if (!/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(label) || /^(COM\d{1,5}|UDP|TCP)$/.test(label)) throw Error('Unsupported label: ' + label);
     if (labels.has(label)) throw Error('Label used twice: ' + label);
     labels.add(label);
-    const found = files(path).filter(p => statSync(p).size || !warnings.push(`${label}: ${basename(p)} is empty.`))
-      .map(p => ({ path: p, first: firstTime(p, shift) }));
+    const full = files(path).filter(p => statSync(p).size || !warnings.push(`${label}: ${basename(p)} is empty.`));
+    let shown = null;
+    for (const p of full) if ((shown = orderOf(p))) break;
+    const order = shown ?? dates ?? 'month', found = full.map(p => ({ path: p, first: firstTime(p, shift, order) }));
     const bad = found.find(f => f.first === null);
     if (bad) throw Error(`No supported log line in ${basename(bad.path)}. ${advice(path, bad.path) ?? 'Remove it from the folder or name the files one by one.'}`);
     if (!found.length) throw Error(`No file for ${label}. ${advice(path) ?? ''}`.trim());
     found.sort((a, b) => a.first - b.first);
     for (const f of found) {
-      Object.assign(f, { id: all.length + 1, label, formats: new Set(), devices: new Set(), kept: 0, second60: 0, other: new Map(), aside: new Map(), largestStepBack: 0, cuts: 0, monthFirstProven: false });
+      Object.assign(f, { id: all.length + 1, label, formats: new Set(), devices: new Set(), kept: 0, second60: 0, other: new Map(), aside: new Map(), largestStepBack: 0, cuts: 0 });
       all.push(f);
     }
-    return { label, files: found };
+    return { label, files: found, dates: order, sure: Boolean(shown ?? dates), told: !shown };
   });
 
   // First pass: count. No output is written if the input cannot be read.
   const slots = new Map(), asides = [], channels = new Set();
+  const orders = new Map(sources.map(s => [s.label, s]));
   const count = {
     format(file, { format, g }) {
       file.formats.add(format);
@@ -147,9 +170,10 @@ export function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null
       if (g.dev) file.devices.add(g.dev);
       if (format === 'ISO Z') return;
       if (zoned === null) throw Error(`${basename(file.path)} does not state a time zone. Add --zone=+00:00 for UTC, or the offset of the logger clock.`);
-      if (format === 'MM/DD/YYYY') {
-        if (g.m > 12) throw Error(`${basename(file.path)} has ${g.m} in place of the month. Dates with the day first are not supported.`);
-        if (g.d > 12) file.monthFirstProven = true;
+      if (format === AMBIGUOUS) {
+        const { sure, dates: order } = orders.get(file.label);
+        if (!sure) throw Error(`The dates in ${basename(file.path)}, such as ${g.m}/${g.d}/${g.y}, can be read in two ways. Add --dates=day if the day is first, or --dates=month if the month is first.`);
+        if (g.m > 12) throw Error(`${basename(file.path)} has ${g.m} in place of the month, but other lines of ${file.label} have the ${order} first. Import files with another order under their own label.`);
       }
     },
     line(file, sentence) {
@@ -212,13 +236,13 @@ export function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null
     if (devices.size > 1) warnings.push(`${s.label} joins ${devices.size} logger device names: ${[...devices].sort().join(', ')}. Import each device under its own label.`);
   }
   if (channels.size) warnings.push(`The lines name their channel, so each channel is a device of its own: ${[...channels].sort().join(', ')}.`);
+  for (const s of sources) if (s.told && s.files.some(f => f.formats.has(AMBIGUOUS))) warnings.push(`${s.label} has no day above 12. Its dates were read with the ${s.dates} first, as entered.`);
   for (const f of all) {
     const name = `${f.label}: ${basename(f.path)}`, back = f.aside.get('Time runs backwards');
     if (back) warnings.push(`${name} has ${back} lines whose time runs backwards, by up to ${f.largestStepBack.toFixed(3)} s. They are in set-aside.tsv and not in the logs.`);
     for (const [reason, n] of f.aside) if (reason !== 'Time runs backwards') warnings.push(`${name} has ${n} lines set aside: ${reason}.`);
     if (f.second60) warnings.push(`${name} has ${f.second60} lines with second 60. They are in the logs, and the core excludes them.`);
     if (f.cuts) warnings.push(`${name} has ${f.cuts} single carriage returns inside its lines. The text after each was read as a line of its own. A program that counts only line feeds gives lower line numbers from there on.`);
-    if (f.formats.has('MM/DD/YYYY') && !f.monthFirstProven) warnings.push(`${name} has no day above 12, so the month-first order is assumed.`);
   }
   const report = {
     format: 'SECURITE-IMPORT/1', types, zone: zoned ? zone : 'Z in every line', blockMinutes: length, warnings,
@@ -235,8 +259,8 @@ export function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null
   return report;
 }
 
-command(import.meta.url, { types: true, zone: true }, ([output, ...named], options) => {
-  if (!output || !named.length) throw Error('Usage: node tools/import.mjs OUTPUT [--types=GGA,HDT,...] [--zone=+00:00] LABEL=PATH...');
+command(import.meta.url, { types: true, zone: true, dates: true }, ([output, ...named], options) => {
+  if (!output || !named.length) throw Error('Usage: node tools/import.mjs OUTPUT [--types=GGA,HDT,...] [--zone=+00:00] [--dates=day|month] LABEL=PATH...');
   const sources = named.map(n => {
     const at = n.indexOf('=');
     if (at < 1) throw Error('Write each source as LABEL=PATH.');

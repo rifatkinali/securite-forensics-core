@@ -9,6 +9,8 @@ const ROOT = realpathSync(join(dirname(fileURLToPath(import.meta.url)), '..'));
 const LIMITS = { sentences: 99000, lines: 240000, bytes: 31 * 1024 * 1024 };
 const LENGTHS = [1440, 720, 480, 360, 240, 180, 120, 60, 30, 10, 5, 1];                       // minutes
 
+// Printed in every report and equal to the version in CITATION.cff. The core in core/ has a version of its own.
+export const VERSION = '0.10.0';
 export const COMPARED = ['GGA', 'RMC', 'HDT', 'THS'];                                      // the types that the core compares
 export const EVENT_TYPES = ['RSA', 'ROR', 'HTD', 'ETL', 'RPM', 'PRC', 'TRC', 'TRD', 'ALR', 'ALF'];   // read by events.mjs
 export const DEFAULT_TYPES = [...COMPARED, ...EVENT_TYPES];

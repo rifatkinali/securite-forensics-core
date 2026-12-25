@@ -177,7 +177,7 @@ Two published recordings come from ships in service. The names of the ships are 
 - **A container ship, 12 hours, 2014.** The text files that the software of her voyage data recorder wrote, published by a newsroom.
 - **A towing vessel, 1 hour, 2020.** The recording of her chart program, published in the file of an accident investigation. During this hour she collided with another vessel. It is **the first recording of a real accident** on which the report was used.
 
-A separate Python program read every line and record again. The number of messages of each sender, the interruptions of more than 10 s and the typical clock differences were equal. Every change of heading in the report was found in the lines at the stated time.
+A separate Python program read every line and record again. The number of messages of each sender, the interruptions of more than 10 s and the typical clock differences were equal. Every change of heading in the report was found in the lines at the stated time. Whether a change is missing in the report was not checked here.
 
 | | Recorder | Chart program |
 |---|---|---|
@@ -207,7 +207,7 @@ A separate Python program read every line and record again. The number of messag
 - Only the two compared sentence types were kept in each session.
 - The acceptance rules for the ship comparisons were fixed before the first run. The AIS script was adjusted twice after its first runs: once for the message that ends early and once for a file with a different time prefix.
 - The rules for the jamming and clock checks were also written down before those runs. The limit from the early blocks was added afterwards.
-- Wiring maps, TU1 steering and AIS comparison were not tested on real recordings. Packet captures were tested on the [networks of small craft](IMPORT.md#how-the-capture-import-was-checked) only. The two layouts of FURUNO recorders were tested on synthetic files only.
+- Wiring maps, TU1 steering and AIS comparison were not tested on real recordings. Captures of a bridge network were tested on the [networks of small craft](IMPORT.md#how-the-capture-import-was-checked) only. The two layouts of FURUNO recorders were tested on synthetic files only.
 - Five research vessels, 275 seconds from one merchant ship, 12 hours from a second and one hour from a towing vessel do not represent other ships, sensors or recorders. The figures are not error rates.
 
 ## Run it again

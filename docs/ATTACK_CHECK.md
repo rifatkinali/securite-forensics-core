@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [Commands before an event](NETWORK.md) · [Limitations](LIMITATIONS.md)
 
-The main question of the [network report](NETWORK.md) is whether a command came over the network before an event, and from which computer. Until now this was checked with synthetic captures only. This page describes a check with published recordings of real devices. **The plan was committed before the tool was run on them for the first time.** The result is below it.
+The main question of the [network report](NETWORK.md) is whether a command came over the network before an event, and from which computer. Before this check no recording held an attacker who gives commands, only one who searches, cuts connections and reads. This page describes a check with published recordings of real devices. **The plan was committed before the tool was run on them for the first time.** The result is below it.
 
 ## The recordings
 

@@ -121,10 +121,17 @@ try {
   const rows = readFileSync(join(out, r.blocks[0].name.replace('.log', '.index.tsv')), 'latin1').trim().split('\n').slice(1), lines = readFileSync(join(out, r.blocks[0].name), 'latin1').split('\n');
   for (const [i, x] of rows.entries()) assert.ok(readFileSync(old, 'latin1').startsWith(lines[i].replace(' G: ', ' '), Number(x.split('\t')[2])));     // the byte behind a carriage return
 
-  // Dates that cannot be month first, or cannot be told apart.
-  assert.throws(() => importLogs({ output: fresh(), sources: [{ label: 'A', path: put('day.raw', ['07/08/2023,00:00:00.1,' + heading(1), '18/07/2023,00:00:00.1,' + heading(1)]) }], zone: '+00:00' }), /day first/);
-  r = importLogs({ output: fresh(), sources: [{ label: 'A', path: put('may.raw', ['07/08/2023,00:00:00.1,' + heading(1)]) }], zone: '+00:00' });
-  assert.match(r.warnings[0], /month-first order is assumed/);
+  // Dates with the day or the month first.
+  const dated = (name, rows, dates) => importLogs({ output: fresh(), dates, sources: [{ label: 'A', path: put(name, rows.map(d => d + ',00:00:00.1,' + heading(1))) }], zone: '+00:00' });
+  assert.throws(() => dated('may.raw', ['07/08/2023']), /07\/08\/2023, can be read in two ways.*--dates=day/);
+  r = dated('may.raw', ['07/08/2023'], 'month');
+  assert.deepEqual([r.sources[0].first.slice(0, 10), r.warnings], ['2023-07-08', ['A has no day above 12. Its dates were read with the month first, as entered.']]);
+  assert.equal(dated('may.raw', ['07/08/2023'], 'day').sources[0].first.slice(0, 10), '2023-08-07');
+  r = dated('day.raw', ['07/08/2023', '18/08/2023']);                                 // a number above 12 shows the order, whatever was entered
+  assert.deepEqual([r.sources[0].first.slice(0, 10), r.sources[0].last.slice(0, 10), r.warnings], ['2023-08-07', '2023-08-18', []]);
+  assert.equal(dated('day.raw', ['07/08/2023', '18/08/2023'], 'month').sources[0].first.slice(0, 10), '2023-08-07');
+  assert.throws(() => dated('both.raw', ['07/08/2023', '18/08/2023', '08/19/2023']), /19 in place of the month/);
+  assert.throws(() => dated('may.raw', ['07/08/2023'], 'year'), /Write --dates=day/);
 
   // Long recordings are divided so that every log fits the core.
   const many = [];

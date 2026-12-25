@@ -10,7 +10,7 @@ SECURITE Forensics reads these recordings after the event: captures of the ship 
 
 *A synthetic case. A computer that is not on the list of the ship sets the propulsion from 1 to 0, and the shaft slows down at about the same time. Run `node examples/network.mjs --stranger` to print this page.*
 
-**Version 0.9.23-lab · API contract 2.0.0 · [Apache License 2.0](LICENSE)**
+**Version 0.10.0 · core 0.9.23-lab · API contract 2.0.0 · [Apache License 2.0](LICENSE)**
 
 [Examples](examples/README.md) · [Methods](docs/METHODS.md) · [Glossary](docs/GLOSSARY.md) · [Limitations](docs/LIMITATIONS.md) · [API contract](core/contracts/README.md) · [Reproduction](docs/REPRODUCTION.md)
 
@@ -42,7 +42,7 @@ If you use an AI assistant that can run commands, let it read [AGENTS.md](AGENTS
 |---|---|---|
 | Reading of Modbus TCP commands | 551,790 commands in 100 published laboratory captures, all counts equal to Wireshark | A capture from a ship |
 | Reading of [Siemens S7](docs/NETWORK.md#siemens-s7) commands | 6,096 commands in a synthetic capture and the 12 stops in a published exercise, all equal to Wireshark | A real capture with written values, and a capture from a ship |
-| Marks for unusual commands | [Three laboratory recordings](docs/ATTACK_CHECK.md) in which an attacker writes to a controller, with a plan written before the run: the attacker was named at all six moments after the first command, and the usual computer was marked wrongly in one recording. Normal recordings: no mark at 24 moments in each of two | A ship, and an intruder on the usual computer |
+| Marks for unusual commands | [Three laboratory recordings](docs/ATTACK_CHECK.md) in which an attacker writes to a controller, with a plan written before the run: the attacker was named at all six moments within 5 minutes of the first command. **After 14.5 minutes one of the three recordings was called usual.** The usual computer was marked wrongly once. In normal recordings nothing was marked at 24 moments in each of two, but [8 of 36 other files](docs/NETWORK.md#how-it-was-checked) had false marks | A ship, and an intruder on the usual computer |
 | List of the ship and common time line | Synthetic recordings | Recordings of a real event |
 | Navigation messages | [Published recordings](docs/FIELD_CHECKS.md) of five research vessels and a short log of a merchant ship. 12.5 million pairs equal to a separate program. [One recording of a collision](docs/FIELD_CHECKS.md#a-voyage-data-recorder-and-a-collision) | A recording of an accident with rudder and engine |
 | Text of a voyage data recorder with a channel in each line | 12 hours of a real recorder, equal to a separate program | Other makers |

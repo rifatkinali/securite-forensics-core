@@ -159,7 +159,7 @@ try {
 
     // Logger files: the page asks for the devices and the clock.
     let result = await call({ step: 'start', files: [first, second, other] });
-    same(result, { ask: [{ name: first.name, label: 'GYRO-1' }, { name: second.name, label: 'GYRO-1' }, { name: other.name, label: 'bridge' }], zone: true });
+    same(result, { ask: [{ name: first.name, label: 'GYRO-1' }, { name: second.name, label: 'GYRO-1' }, { name: other.name, label: 'bridge' }], zone: true, dates: null });
     assert.match(await logger([second, other, first], ['GYRO-1', 'B', 'GYRO-1'], '+03:00'), /^1 reports equal, 9 places/);   // the pause of the whole recording has no place
     await call({ step: 'start', files: [first, other], options: { labels: ['A', 'B'], zone: '+00:00' } });
     result = await call({ step: 'report', index: 0 });
@@ -169,8 +169,17 @@ try {
 
     // The text of a recorder with several channels in each file. The number of the ship in the name does not become a label.
     const channels = [0, 60].map(from => ({ name: `230718,00${two(from / 60)}00,DD,0000000.txt`, bytes: text(numbers.slice(from, from + 60).flatMap(s => ['33', '02'].map((ch, i) => `2023/07/18 00:${two(Math.floor(s / 60))}:${two(s % 60)}.${i + 1}00,${ch},${msg(`HEHDT,${(value(s) + i / 5).toFixed(1)},T`)}`))) }));
-    same(await call({ step: 'start', files: channels }), { ask: channels.map(f => ({ name: f.name, label: 'DD' })), zone: true });
+    same(await call({ step: 'start', files: channels }), { ask: channels.map(f => ({ name: f.name, label: 'DD' })), zone: true, dates: null });
     assert.match(await logger(channels, ['DD', 'DD'], '+00:00'), /^1 reports equal/);
+
+    // A date that can be read in two ways is asked for. A number above 12 in another file of the device answers it.
+    const doubtful = { name: 'gyro.Raw', bytes: text(numbers.map(s => row(s, 100, value(s)).replace('07/18/', '02/11/'))) }, asked = [{ name: 'gyro.Raw', label: 'gyro' }];
+    same(await call({ step: 'start', files: [doubtful] }), { ask: asked, zone: true, dates: '02/11/2023' });
+    await assert.rejects(call({ step: 'start', files: [doubtful], options: { labels: ['A'], zone: '+00:00' } }), /can be read in two ways/);
+    for (const [dates, day] of [['day', '2023-11-02'], ['month', '2023-02-11']]) {
+      await call({ step: 'start', files: [doubtful], options: { labels: ['A'], zone: '+00:00', dates } });
+      assert.match((await call({ step: 'report', index: 0 })).page, new RegExp(`from ${day}`));
+    }
 
     // A file above 4 MiB is read in several steps.
     const filler = msg('GPTXT,' + 'x'.repeat(50000));
@@ -233,7 +242,7 @@ try {
     await assert.rejects(call({ step: 'report', index: 1, ship: 'computer, x' }), /Line 1 of the list of the ship/);
     // Logger files of another recorder with the capture. The places lead to these files.
     const split2 = { name: 'GPS.txt', bytes: text(new TextDecoder().decode(log.bytes).split('\n').map(l => l.replace(/ [A-Z]+: /, ' '))) };
-    same(await call({ step: 'start', files: [plant, split2] }), { ask: [{ name: 'GPS.txt', label: 'GPS' }], zone: false });
+    same(await call({ step: 'start', files: [plant, split2] }), { ask: [{ name: 'GPS.txt', label: 'GPS' }], zone: false, dates: null });
     result = await call({ step: 'start', files: [plant, split2], options: { labels: ['GPS'] } });
     assert.equal(result.open, 1);
     result = await call({ step: 'report', index: 1, moment: when });
@@ -319,7 +328,7 @@ try {
     const started = (...head) => ({ name: 'GYRO.txt', bytes: text([...head, ...numbers.map(hdt2)]) });
     for (const head of [['Logger started'], ['DT,47.9,T*2B'], Array(1500).fill('Waiting for the device')]) {
       const file = started(...head.map(h => stamp(0, h)));
-      same(await call({ step: 'start', files: [file] }), { ask: [{ name: 'GYRO.txt', label: 'GYRO' }], zone: false });
+      same(await call({ step: 'start', files: [file] }), { ask: [{ name: 'GYRO.txt', label: 'GYRO' }], zone: false, dates: null });
       await call({ step: 'start', files: [file], options: { labels: ['GYRO'] } });
       assert.equal(JSON.parse((await call({ step: 'report', index: 0 })).data).series[0].count, 120);
     }
@@ -338,7 +347,7 @@ try {
     // Files of the same name: one folder for each day or for each device. Every place names its folder.
     const inside = (folder, name, rows) => ({ name, path: `case/${folder}/${name}`, bytes: text(rows) });
     const days = [inside('2026-01-01', 'GYRO.txt', numbers.map(hdt2)), inside('2026-01-02', 'GYRO.txt', numbers.map(s => hdt2(s + 300)))];
-    same(await call({ step: 'start', files: days }), { ask: days.map(f => ({ name: f.path, label: 'GYRO' })), zone: false });
+    same(await call({ step: 'start', files: days }), { ask: days.map(f => ({ name: f.path, label: 'GYRO' })), zone: false, dates: null });
     await call({ step: 'start', files: days, options: { labels: ['GYRO', 'GYRO'] } });
     result = await call({ step: 'report', index: 0 });
     same(JSON.parse(result.data).files.map(f => f.name), days.map(f => f.path));

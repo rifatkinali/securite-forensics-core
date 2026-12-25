@@ -9,7 +9,7 @@ import { readMoment } from './events.mjs';
 import { renderNetwork } from './network-page.mjs';
 import { inspect } from './report.mjs';
 import { S7_PORT, content, frame, memoryOf, nameOf, readS7 } from './s7.mjs';
-import { command, outside } from './shared.mjs';
+import { VERSION, command, outside } from './shared.mjs';
 import { compareShip, readShip, shipTemplate } from './ship.mjs';
 import { combineAll, readClock } from './timeline.mjs';
 
@@ -532,7 +532,7 @@ export function inspectNetwork(paths, { at = null, ship = null } = {}) {
   };
   const last = clock === null ? null : commands.filter(c => c.start <= clock);
   const reading = !messages ? 'no-control' : clock === null ? 'no-moment' : last.some(c => c.signs.some(s => s !== 'range')) ? 'new' : odd ? 'odd' : !last.length ? 'none' : !judged ? 'too-short' : 'usual';
-  return { format: 'SECURITE-NETWORK/1', rules: NETWORK, files: files.map(f => ({ name: f.name, bytes: f.bytes, sha256: f.hash.digest('hex'), packets: f.packets, unread: f.unread })),
+  return { format: 'SECURITE-NETWORK/1', software: VERSION, rules: NETWORK, files: files.map(f => ({ name: f.name, bytes: f.bytes, sha256: f.hash.digest('hex'), packets: f.packets, unread: f.unread })),
     start, end, packets: count, messages, moment: clock === null ? null : { at: String(at), t: clock, from, to, history, unread: [...dark].filter(s => s >= Math.floor(from) && s <= to).length, missed: spans.filter(s => s[0] < to && s[1] > from).length }, reading,
     ship: listed, clocks, senders, commands, switches, places, devices: [...devices].map(([address, d]) => ({ address, units: [...d.units].sort((a, b) => a - b) })), pauses, silences, remote, scans, contacts, floods, cuts, doubles, others, notes: note,
     unopened: counted(closed), plain: counted(plain), elsewhere: [...elsewhere.values()], shared: list.filter(l => l.vlans.size > 1 && l.messages).map(l => ({ client: l.client, server: l.server, networks: [...l.vlans] })), looked };

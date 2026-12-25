@@ -160,6 +160,8 @@ Controllers of the types S7-300 and S7-400 use S7 messages on port 102. Newer on
 | [Cyber4OT](https://doi.org/10.5281/zenodo.15005190), CC BY-NC 4.0 | Two controllers and an operator station. Normal work, searches, and an attacker who cuts the connection of the controllers and connects to one of them | 96 | 4,255,816 | 25,007 |
 | [Zero-SWARM](https://doi.org/10.5281/zenodo.15082260), CC BY 4.0 | One controller. Two normal recordings, one of them 7.6 hours long, and two that are described as flooding and as a port search | 4 | 3,178,757 | 526,783 |
 
+**The scripts for these two sets are not in this repository**, so an outsider cannot repeat the numbers of this section with one command. The checks of S7 and [with an attacker](ATTACK_CHECK.md) have their scripts and totals in [validation](../validation).
+
 **Reading.** The number of commands for every sender, device and code was equal to Wireshark 4.2.2 in all 100 files.
 
 **S7.** The reading was compared with Wireshark 4.2.2 as well.

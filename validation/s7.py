@@ -90,7 +90,7 @@ def synthetic():
             if seen.get(place) != v:
                 short.append((packet, place, v))
             seen[place] = v
-        near = sum(1 for a, b in zip(sorted(written), sorted(short)) if a[:2] == b[:2] and all(abs(x - y) <= 1e-3 * max(1, abs(y)) for x, y in zip(a[2], b[2], strict=True)))
+        near = sum(1 for a, b in zip(sorted(written), sorted(short)) if a[:2] == b[:2] and all(abs(x - y) <= 1e-6 * abs(y) if isinstance(y, float) else x == y for x, y in zip(a[2], b[2], strict=True)))
         mine, said = Counter(), Counter()
         for c in ours['commands']:
             mine[c['code']] += c['times']
