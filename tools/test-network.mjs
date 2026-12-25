@@ -224,7 +224,7 @@ try {
   d = read(dark(() => { const z = n.connect(BEGIN + 1650, C, B, 503); n.send(BEGIN + 1651, z, put); n.answer(BEGIN + 1651.01, z, put); }), BEGIN + 1700);
   assert.deepEqual([d.reading, d.elsewhere.map(x => [x.client, x.server, x.port, x.messages])], ['none', [[C, B, 503, 2]]]);
   assert.match(first2(d), /No command was seen in.*Not everything in this recording could be read: 2 messages between 10\.0\.0\.9 and 10\.0\.0\.2 on port 503 that look like Modbus.*?A command can be hidden there\. Some of it lies in the time around the event/s);
-  assert.match(d.page, /only Modbus TCP on its usual port 502 is read/);
+  assert.match(d.page, /only Modbus TCP on its usual port 502 and the older S7 of Siemens on port 102 are read/);
   const closed = (change, link = 1) => read(relay(dark(() => n.add(BEGIN + 1650, C, B, 9, 502, 0x18, 1, put)), link, x => (x.readUInt16BE(34) === 9 ? change(x) : x)), BEGIN + 1700);
   for (const [change, words] of [[x => { const y = Buffer.from(x); y[23] = 47; return y; }, /one packet that could not be opened: tunnel \(GRE\)/], [x => Buffer.concat([x.subarray(0, 12), hex('8864'), x.subarray(14)]), /one packet that could not be opened: Ethernet type 0x8864/], [x => x.subarray(0, 30), /one packet that could not be opened: incomplete or damaged header/]]) { d = closed(change); assert.equal(d.reading, 'none'); assert.match(first2(d), words); assert.match(d.page, /Not read<\/h2>/); }
   d = closed(x => Buffer.concat([x.subarray(0, 12), hex('88cc'), x.subarray(14)]));                      // LLDP cannot hold a command

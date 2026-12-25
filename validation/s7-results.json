@@ -1,0 +1,59 @@
+{
+ "wireshark": "TShark (Wireshark) 4.2.2",
+ "synthetic": {
+  "messages": 6000,
+  "malformed": 0,
+  "commands": {
+   "S7 clock": 34,
+   "S7 download": 161,
+   "S7 service": 142,
+   "S7 stop": 142,
+   "S7 test": 48,
+   "S7 write": 5569
+  },
+  "answers": {
+   "S7 clock done": 34,
+   "S7 download done": 161,
+   "S7 service done": 142,
+   "S7 stop done": 75,
+   "S7 stop refused": 67,
+   "S7 test done": 48,
+   "S7 write done": 4994,
+   "S7 write refused": 575
+  },
+  "valuesCompared": 5566,
+  "differences": []
+ },
+ "exercise": {
+  "sha256": "e8606c3b14d93ea639efaf06172021c8f144ac72b8a30ccbfc1507a172e54f46",
+  "packets": 1963085,
+  "questions": 29018,
+  "pairs": 10,
+  "commands": {
+   "S7 stop": 12
+  },
+  "refused": 6,
+  "devices": 6,
+  "minuteBefore": {
+   "reading": "odd",
+   "commands": 0
+  },
+  "minuteAfter": {
+   "reading": "new",
+   "commands": 6,
+   "markedAsNewSender": true
+  },
+  "notes": {
+   "untimed": 0,
+   "pieces": 0,
+   "cut": 0,
+   "lost": 0,
+   "unread": 0,
+   "half": 0,
+   "alone": 0,
+   "odd": 0,
+   "sent": 0
+  },
+  "differences": []
+ }
+}

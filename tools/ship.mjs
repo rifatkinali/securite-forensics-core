@@ -15,6 +15,9 @@ const plain = a => a.toLowerCase().replace(/(^|[.:])0+(?=[0-9a-f])/g, '$1');
 // The meaning of one register or output. Behind one address there may be several units. Then only an entry that names the unit counts.
 export const meaningOf = (places, units, server, unit, table, address) => places.get(`${server} unit ${unit} ${table} ${address}`) ?? (units.length > 1 ? undefined : places.get(`${server} ${table} ${address}`));
 
+// The name of a place in a Siemens controller, such as DB1.DBX0.3, M10.4 or QW4. German lists write E for an input and A for an output.
+const siemens = s => { const n = s.toUpperCase().replace(/\s+/g, '').replace(/^E(?=[BWD]?\d)/, 'I').replace(/^A(?=[BWD]?\d)/, 'Q'); return /^(D[BI]\d{1,5}\.D[BI](X\d{1,5}\.[0-7]|[BWD]\d{1,5})|P?[IQM]?(\d{1,5}\.[0-7]|[BWD]\d{1,5}))$/.test(n) ? n : null; };
+
 // Fields of one line. A field in quotes may hold the separator, as spreadsheets write it.
 const divide = (line, mark) => {
   const out = [];
@@ -49,7 +52,9 @@ export function readShip(text) {
       if (to < from) fail('the work ends before it begins.');
       ship.works.push({ from, to, address: /^any$/i.test(f[2]) ? null : address(f[2]), what: name });
     } else {
-      if (!/^\d{1,5}$/.test(f[1]) || +f[1] > 65535) fail('the number of a register is 0 to 65535.');
+      const own = siemens(f[1]);
+      if (own) { once(ship.places, `${address(f[0].replace(/\s+unit\s+\d+$/i, ''))} s7 ${own}`, name); continue; }
+      if (!/^\d{1,5}$/.test(f[1]) || +f[1] > 65535) fail('the number of a register is 0 to 65535, or a place in a Siemens controller such as DB1.DBX0.3.');
       const [, device, unit] = /^(.*?)(?:\s+unit\s+(\d{1,3}))?$/i.exec(f[0]);
       if (+unit > 255) fail('the unit of a device is 0 to 255.');
       once(ship.places, `${address(device)}${unit === undefined ? '' : ` unit ${+unit}`} ${kind === 'output' ? 'coil' : 'register'} ${+f[1]}`, name);
@@ -72,7 +77,7 @@ export function compareShip(ship, sent, from, to) {
 export function shipTemplate(d) {
   const givers = new Set(d.senders.map(s => s.address)), devices = d.devices.map(x => x.address), computers = [...new Set([...givers, ...d.contacts.map(c => c.client)])];
   const named = p => { const units = d.devices.find(x => x.address === p.server)?.units ?? []; return units.length > 1 || ![0, 1, 255].includes(p.unit); };
-  const places = [...new Set(d.places.map(p => `${p.table === 'coil' ? 'output' : 'register'}, ${p.server}${named(p) ? ` unit ${p.unit}` : ''}, ${p.address}`))];
+  const places = [...new Set(d.places.map(p => `${p.table === 'coil' || p.table === 'bit' ? 'output' : 'register'}, ${p.server}${named(p) ? ` unit ${p.unit}` : ''}, ${p.address}`))];
   return `# List of the ship. Fill it in from the drawings and records of the ship, not from the capture.
 # The addresses below were found in the capture. That does not mean that they belong there. Remove a computer that nobody knows.
 # Replace every “?”. Lines that start with # are not read.
@@ -83,7 +88,7 @@ ${computers.map(a => `# computer, ${a}, ?, ?`).join('\n')}
 # Control devices
 ${devices.map(a => `# device, ${a}, ?`).join('\n')}
 
-# What the registers and outputs do. The list of the yard or the maker tells it. The numbers start at 0, many lists start at 1.
+# What the registers and outputs do. The list of the yard or the maker tells it. The numbers start at 0, many lists start at 1. Places in a Siemens controller have the names of its program.
 # Several devices can share one address and differ by their unit. Then the unit stands after the address, such as 10.10.0.11 unit 7.
 ${places.slice(0, 200).map(p => `# ${p}, ?`).join('\n')}
 
