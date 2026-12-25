@@ -51,7 +51,7 @@ Commands after the event are listed in the same way. What is new among them is a
 
 ## The list of the ship
 
-The capture alone cannot tell a computer of the crew from a foreign one. The ship can. Write a text or CSV file with one entry in each line, separated by commas or semicolons:
+The capture alone cannot tell a computer of the crew from a foreign one. The ship can. The easiest way is [a form](SHIP_LIST.md) that the ship fills in before anything happens. It writes the lines below. You can also write a text or CSV file with one entry in each line, separated by commas or semicolons:
 
 ~~~text
 computer, 10.10.0.2, commands, Engine control room

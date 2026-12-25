@@ -66,7 +66,7 @@ Give the person the HTML file. Use the JSON for your own work. [docs/REPORT.md](
 - `contacts`, `floods`, `cuts`, `scans`, `remote` and `doubles` are connections to look at. `silences` are devices that stopped answering. If `asked` is `null`, the computer was never asked anything and only stopped sending.
 - Never call a result an attack, and never call it a fault. `new` can be a technician. `unopened`, `elsewhere`, `others` and `notes` count what could not be read, so name it beside `none` or `usual`. `usual` and `none` do not rule out an intruder on the usual computer or a command that did not pass this place.
 - Do not say what a register does unless the person gives you the list of the yard or the maker. Ask for it.
-- Ask for the drawings of the network and the records of service work. Write them as a [list of the ship](docs/NETWORK.md#the-list-of-the-ship) and add `--ship=LIST.txt`. `--list` prints one to fill in. Never fill it in from the capture, and never guess an entry. `ship.senders` then holds `allowed`, `reads-only` or `unlisted` for each sender, and `outsideWork` counts the commands without noted work.
+- Ask for the drawings of the network and the records of service work. Write them as a [list of the ship](docs/NETWORK.md#the-list-of-the-ship) and add `--ship=LIST.txt`. `--list` prints one to fill in, and [a form](docs/SHIP_LIST.md) writes the same lines. Never fill it in from the capture, and never guess an entry. `ship.senders` then holds `allowed`, `reads-only` or `unlisted` for each sender, and `outsideWork` counts the commands without noted work.
 - If there is also a log of the bridge or a voyage data recorder, prepare it and add `--log=X.log`, once for each log and each part. Look at `timeline.clock.kind` first. If it is `unknown`, give no order between the two recordings, and ask whether one computer recorded both (`--clock=same`) or how far the clocks differ (`--clock=+7`). `command` and `order` of a row are what was last recorded in the 30 s before. `found: null` means that it cannot be told, and `why` gives the reason: `order` (at about the same time, so do not say which came first), `clock`, `log`, `capture`, `unread` or `lost`. `holes` and `ended` are times that no log covers.
 - Report the signs that fit a fault as fully as those that fit someone on the network. Do not count the marks.
 - Tell the person to keep the control device, the computers and their memory as they are until a specialist has copied them.
@@ -92,6 +92,6 @@ Give the person the HTML file. Use the JSON for your own work. [docs/REPORT.md](
 ## Change the repository
 
 - Read [CONTRIBUTING.md](CONTRIBUTING.md). Never edit files under `core/`. It is a frozen snapshot, and `node core/tools/integrity.mjs` must pass.
-- Run the commands in [docs/REPRODUCTION.md](docs/REPRODUCTION.md). After a change to the core, the tools or `web/`, rebuild the page with `node web/build.mjs > docs/index.html`.
+- Run the commands in [docs/REPRODUCTION.md](docs/REPRODUCTION.md). After a change to the core, the tools or `web/`, rebuild the pages with `node web/build.mjs > docs/index.html` and `node web/build.mjs list > docs/ship-list.html`.
 - Use synthetic data only. Never add a real recording, a ship's name or a result with identifying details.
 - Text in this repository is English and plain. Report failed or skipped checks as they are.

@@ -35,6 +35,7 @@ node tools/test-network.mjs
 node tools/test-s7.mjs
 node tools/test-timeline.mjs
 node web/test.mjs
+node web/test-list.mjs
 ~~~
 
 | Check | Expected evidence |
@@ -54,6 +55,7 @@ node web/test.mjs
 | Siemens S7 commands | Writes, stops, services, loading of blocks, clock and test functions, refusals, places, other protocols on the port and divided messages pass on synthetic captures |
 | Time line | The list of the ship, work records, time servers, clocks, orders and commands before a change, signs and refusals pass on synthetic recordings |
 | Browser page | The page and the tools agree on synthetic files, and `docs/index.html` is built from the present sources |
+| Form for the list of the ship | What the form saves is read by the tool, mistakes stay with their entry, odd names add no line, and `docs/ship-list.html` is built from the present sources |
 | Relay search | Repeats across HDT and THS are found, separate instruments are not, and undecided cases are named |
 | Report | Interruptions, largest differences, unusable messages, empty recordings and refusals pass |
 

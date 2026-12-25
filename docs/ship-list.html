@@ -1,0 +1,3265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>SECURITE Forensics · List of the ship</title>
+<meta name="description" content="Write down the computers and control devices of a ship before anything happens. Nothing is uploaded.">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#f4f5f6;color:#191919;font:15px/1.5 system-ui,-apple-system,'Segoe UI',Arial,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:32px 20px 48px}
+h1{font-size:26px;line-height:1.25;margin:0 0 6px}h2{font-size:19px;margin:30px 0 2px}p{margin:6px 0}
+a{color:#1757ac}.quiet{color:#5a5a5a;font-size:14px}
+button,.button{display:inline-block;font:inherit;font-weight:600;padding:9px 16px;border:1px solid #1b64be;border-radius:7px;background:#1b64be;color:#fff;cursor:pointer}
+button.second,.button.second{background:#fff;color:#1b64be}
+button:focus-visible,select:focus-visible,input:focus-visible,input[type=file]:focus-visible+label{outline:3px solid #84b9f3;outline-offset:2px}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+.box{margin-top:12px;padding:14px 18px;border-radius:10px;background:#fff;border:1px solid #dcdfe3}
+#message{border-color:#1b64be}#message.bad{border-color:#dc3c3d}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 14px}
+.grid label{font-size:13px;color:#5a5a5a}
+.grid input,.grid select{display:block;width:100%;font:15px/1.4 system-ui,-apple-system,'Segoe UI',Arial,sans-serif;color:#191919;padding:6px 8px;border:1px solid #9aa4b0;border-radius:6px;background:#fff}
+.row{break-inside:avoid}.row button{margin-top:10px;padding:4px 10px;font-size:13px}
+.error{color:#b32425;font-weight:600}
+@media print{body{background:#fff}.bar,button,#message,.screen{display:none!important}main{max-width:none;padding:0}.box{padding:8px 10px}.grid{grid-template-columns:repeat(4,1fr);gap:4px 10px}.grid input,.grid select{display:none}.print{display:block!important}.value{min-height:18px;border-bottom:1px solid #9aa4b0;color:#191919;font-size:12px;overflow-wrap:anywhere}}
+.wide{grid-column:span 2}.print{display:none}
+@media(max-width:520px){.wide{grid-column:auto}}
+</style>
+</head>
+<body>
+<main>
+<h1>Which computers and control devices are on this ship?</h1>
+<p>Fill in this list before anything happens. After an incident it shows which computer was allowed to give commands, what the control devices do and whether service work was going on. Without it, a recording of the network cannot tell a computer of the crew from a foreign one.</p>
+<p class="screen">Start with the computers and control devices for propulsion, steering and electrical power. Take the entries from the drawings, the type plates and the service reports. Leave a field empty if nobody knows it.</p>
+<p class="quiet screen">The entries stay in this page until you save them. The page sends nothing and also works without the internet. <b>The list shows the network of the ship, so give it only to people who need it</b> and keep a printed copy on board.</p>
+<div class="bar">
+  <button id="save">Save the list</button>
+  <input type="file" id="file"><label class="button second" for="file">Open a saved list</label>
+  <button class="second" id="print">Print</button>
+  <button class="second" id="hardware">Equipment for Excel</button>
+  <button class="second" id="software">Software for Excel</button>
+  <button class="second" id="example">Show an example</button>
+</div>
+<p id="message" class="box" role="status" hidden></p>
+<p class="print">Ship: ____________________ &nbsp; Date: ______________ &nbsp; Filled in by: ____________________ &nbsp; Confidential</p>
+<div id="lists"></div>
+<p class="quiet screen">The fields marked with * are those that the class societies ask for in the inventory of new ships (IACS UR E27 Rev.1, section 3.1.1, through UR E26). A filled list is not an approval and does not replace the drawings and descriptions that the class also asks for. <a href="https://github.com/rifatkinali/securite-forensics-core/blob/main/docs/SHIP_LIST.md">How to fill it in</a></p>
+</main>
+<script>
+'use strict';
+const process = { argv: [] }, $modules = {}, $done = {};
+const $load = name => { if (!$done[name]) { $done[name] = {}; $modules[name]($done[name], $load); } return $done[name]; };
+$modules["web/list.mjs"] = ($out, $get) => {
+// The form for the list of the ship: check the entries, write the list and the inventory, and open a saved list again. See docs/SHIP_LIST.md.
+const { readShip } = $get("tools/ship.mjs");
+
+// [key, label, asked in IACS UR E27 section 3.1.1]
+const FIELDS = {
+  equipment: [
+    ['name', 'Name', true], ['system', 'Belongs to'], ['place', 'Where on board'], ['role', 'On the control network it is'], ['address', 'Network address'],
+    ['maker', 'Brand or manufacturer', true], ['model', 'Model or type', true], ['purpose', 'What it does', true], ['interfaces', 'Physical interfaces', true],
+    ['system_software', 'Operating system or firmware', true], ['version', 'Version and patch level', true], ['protocols', 'Protocols', true]
+  ],
+  software: [
+    ['installed', 'Installed on', true], ['maker', 'Brand or manufacturer', true], ['model', 'Name or type', true], ['purpose', 'What it does', true],
+    ['version', 'Version', true], ['licence', 'Licence and its end', true], ['updates', 'Updates so far', true]
+  ],
+  registers: [['address', 'Address of the device'], ['unit', 'Unit, behind a gateway'], ['type', 'Kind'], ['number', 'Number'], ['meaning', 'Meaning']],
+  work: [['from', 'Begin'], ['to', 'End'], ['zone', 'Clock, offset from UTC'], ['address', 'Computer used'], ['how', 'How'], ['what', 'Who did what']]
+};
+const CHOICES = {
+  // The functions and systems of IACS UR E26 section 1.3.2.
+  system: ['', 'Propulsion', 'Steering', 'Anchoring and mooring', 'Electrical power', 'Fire detection and extinguishing', 'Bilge, ballast and loading computer', 'Watertight integrity and flooding', 'Lighting', 'Other safety system', 'Navigation', 'Communication', 'Connected system outside control'],
+  role: ['not known', 'a computer that may give commands', 'a computer that only reads', 'a control device', 'a control device that also commands others', 'something else or not connected'],
+  type: ['register', 'output'],
+  how: ['on board', 'remote connection']
+};
+const [UNKNOWN, COMMANDS, READS, DEVICE, BOTH] = CHOICES.role, MARK = '# form ';
+const text = x => String(x ?? '').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim();
+// Quotes and marks at the end would be read as part of the layout of the list.
+const last = x => text(x).replaceAll('"', "'").replace(/[;,\s]+$/, '');
+const filled = (kind, row) => FIELDS[kind].some(([key]) => !['role', 'type', 'how', 'zone'].includes(key) && text(row[key]));
+
+const tidy = data => Object.fromEntries(Object.keys(FIELDS).map(kind => [kind, (Array.isArray(data?.[kind]) ? data[kind] : []).filter(r => r && typeof r === 'object').map(r => Object.fromEntries(FIELDS[kind].map(([key]) => {
+  const value = text(r[key]);
+  return [key, CHOICES[key] && !CHOICES[key].includes(value) ? CHOICES[key][0] : value];
+}))).filter(r => filled(kind, r))]));
+
+// The lines of one entry that the report on control commands reads.
+function linesOf(kind, r) {
+  if (kind === 'equipment') {
+    const roles = { [COMMANDS]: ['commands'], [READS]: ['reads'], [DEVICE]: ['device'], [BOTH]: ['device', 'commands'] }[r.role] ?? [];
+    return roles.flatMap(role => r.address.split(/[\s,;]+/).filter(Boolean).map(a => role === 'device' ? `device, ${a}, ${last(r.name)}` : `computer, ${a}, ${role}, ${last(r.name)}`));
+  }
+  if (kind === 'registers') return [`${r.type}, ${r.address}${r.unit ? ` unit ${r.unit}` : ''}, ${r.number}, ${last(r.meaning)}`];
+  if (kind === 'work') return [`work, ${r.from.replace('T', ' ')}${r.zone}, ${r.to.replace('T', ' ')}${r.zone}, ${r.address || 'any'}, ${last(r.what)}${r.how === CHOICES.how[1] ? ' (remote connection)' : ''}`];
+  return [];
+}
+
+// `errors` keep an entry out of the report. `open` is what nobody has filled in yet.
+function check(input) {
+  const data = tidy(input), errors = [], open = [], lines = [];
+  for (const [kind, rows] of Object.entries(data)) rows.forEach((r, i) => {
+    const say = (list, message) => list.push({ kind, row: i, message });
+    if (kind === 'equipment') {
+      if (!last(r.name)) return say(errors, 'Give it a name.');
+      if (r.role === UNKNOWN) say(open, 'Whether it may give commands is not known. The report will treat it as not on the list.');
+      else if (linesOf(kind, { ...r, address: 'x' }).length && !r.address) say(open, 'Without its network address the report cannot use it.');
+    }
+    if (kind === 'registers' && !last(r.meaning)) return say(errors, 'Write what it does.');
+    if (kind === 'work' && !last(r.what)) return say(errors, 'Write who did what.');
+    if (kind === 'work' && (!r.from || !r.to)) return say(errors, 'Give the begin and the end of the work.');
+    const missing = FIELDS[kind].filter(([key, , asked]) => asked && !r[key]).map(([, label]) => label);
+    if (missing.length) say(open, 'Not filled in: ' + missing.join(', ') + '.');
+    for (const line of linesOf(kind, r)) {
+      // The tool itself decides what it can read, also together with the entries before.
+      try { readShip([...lines, line].join('\n')); lines.push(line); } catch (e) { say(errors, e.message.replace(/^Line \d+ of the list of the ship: /, '').replace(/^./, c => c.toUpperCase())); }
+    }
+  });
+  return { data, errors, open, lines };
+}
+
+function writeList(input) {
+  const { data, errors, lines } = check(input);
+  if (errors.length) throw Error('Correct the marked entries first.');
+  if (!Object.values(data).some(rows => rows.length)) throw Error('The list is still empty.');
+  return `# List of the ship. Confidential, because it shows the network of the ship.
+# SECURITE Forensics reads the lines without #. Change the list with the form and not here.
+${lines.join('\n')}${lines.length ? '\n' : ''}${MARK}${JSON.stringify({ version: 1, ...data })}\n`;
+}
+
+function openList(source) {
+  const rows = String(source).replace(/^\uFEFF/, '').split(/\r?\n/), own = rows.filter(l => l.startsWith(MARK));
+  if (own.length !== 1) throw Error('This file was not saved by this form.');
+  let stored;
+  try { stored = JSON.parse(own[0].slice(MARK.length)); } catch { throw Error('The entries in this file are damaged. Use another copy.'); }
+  if (stored?.version !== 1) throw Error('This file comes from another version of the form.');
+  const now = check(stored), lines = rows.filter(l => l.trim() && !l.startsWith('#'));
+  // Someone may have changed the lines by hand. Then the form and the report would not say the same.
+  return { data: now.data, changed: lines.join('\n') !== now.lines.join('\n') };
+}
+
+// One table for a spreadsheet. A value that a spreadsheet would take for a formula gets an apostrophe.
+function writeInventory(input, kind) {
+  const { data } = check(input), cell = v => `"${(/^[=+\-@]/.test(v) ? "'" + v : v).replaceAll('"', '""')}"`;
+  return '\uFEFF' + [FIELDS[kind].map(([, label]) => label), ...data[kind].map(r => FIELDS[kind].map(([key]) => r[key]))].map(row => row.map(cell).join(';')).join('\r\n') + '\r\n';
+}
+
+const EXAMPLE = {
+  equipment: [
+    { name: 'Engine control room computer', system: 'Propulsion', place: 'Engine control room', role: COMMANDS, address: '10.10.0.2', maker: 'Example Marine', model: 'EM-100', purpose: 'Operates propulsion and pumps', interfaces: '2 network, 4 USB', system_software: 'Windows 10 IoT', version: '21H2', protocols: 'Modbus TCP' },
+    { name: 'Propulsion control', system: 'Propulsion', place: 'Engine control room, cabinet 1', role: DEVICE, address: '10.10.0.11', maker: 'Example Marine', model: 'PC-20', purpose: 'Controls the main engine', interfaces: '1 network, 2 serial', system_software: 'Firmware', version: '3.4.1', protocols: 'Modbus TCP' }
+  ],
+  software: [{ installed: 'Engine control room computer', maker: 'Example Marine', model: 'EM View', purpose: 'Screens and alarms', version: '5.2', licence: 'No end', updates: '2025-12-30 from 5.1 to 5.2' }],
+  registers: [{ address: '10.10.0.11', type: 'register', number: '1', meaning: 'Propulsion on or off (1 = on, 0 = off)' }],
+  work: [{ from: '2025-12-30 09:00', to: '2025-12-30 12:00', zone: '+00:00', address: '', how: 'on board', what: 'Example Marine, update of EM View' }]
+};
+
+Object.assign($out, { FIELDS, CHOICES, tidy, check, writeList, openList, writeInventory, EXAMPLE });
+};
+$modules["tools/ship.mjs"] = ($out, $get) => {
+const { Buffer } = $get("web/shim.mjs");
+// Read the list of a ship: which computers may give commands, what the registers do and when work was done. See docs/NETWORK.md#the-list-of-the-ship.
+const { createHash } = $get("web/shim.mjs");
+const { readMoment } = $get("tools/events.mjs");
+
+const ADDRESS = /^(\d{1,3}(\.\d{1,3}){3}|[0-9a-f]{1,4}(:[0-9a-f]{1,4}){7})$/;
+const HELP = {
+  computer: 'computer, ADDRESS, commands or reads, NAME', device: 'device, ADDRESS, NAME', register: 'register, DEVICE ADDRESS or DEVICE ADDRESS unit N, NUMBER, MEANING',
+  output: 'output, DEVICE ADDRESS or DEVICE ADDRESS unit N, NUMBER, MEANING', work: 'work, BEGIN, END, ADDRESS or any, WHAT WAS DONE'
+};
+const FIELDS = { computer: 4, device: 3, register: 4, output: 4, work: 5 };
+
+// Drawings may fill the parts of an address with zeros, such as 010.010.000.002. The capture has none.
+const plain = a => a.toLowerCase().replace(/(^|[.:])0+(?=[0-9a-f])/g, '$1');
+
+// The meaning of one register or output. Behind one address there may be several units. Then only an entry that names the unit counts.
+const meaningOf = (places, units, server, unit, table, address) => places.get(`${server} unit ${unit} ${table} ${address}`) ?? (units.length > 1 ? undefined : places.get(`${server} ${table} ${address}`));
+
+// The name of a place in a Siemens controller, such as DB1.DBX0.3, M10.4 or QW4. German lists write E for an input and A for an output.
+const siemens = s => { const n = s.toUpperCase().replace(/\s+/g, '').replace(/^E(?=[BWD]?\d)/, 'I').replace(/^A(?=[BWD]?\d)/, 'Q'); return /^(D[BI]\d{1,5}\.D[BI](X\d{1,5}\.[0-7]|[BWD]\d{1,5})|P?[IQM]?(\d{1,5}\.[0-7]|[BWD]\d{1,5}))$/.test(n) ? n : null; };
+
+// Fields of one line. A field in quotes may hold the separator, as spreadsheets write it.
+const divide = (line, mark) => {
+  const out = [];
+  for (let rest = line; rest !== null;) {
+    const quoted = /^\s*"((?:[^"]|"")*)"\s*(?=[,;]|$)/.exec(rest), end = quoted ? quoted[0].length : rest.indexOf(mark) < 0 ? rest.length : rest.indexOf(mark);
+    out.push((quoted ? quoted[1].replaceAll('""', '"') : rest.slice(0, end)).trim());
+    rest = end < rest.length ? rest.slice(end + 1) : null;
+  }
+  return out;
+};
+
+// One entry in each line. The last field may contain commas. Lines that start with # are remarks.
+function readShip(text) {
+  if (/^(PK\x03\x04|\xd0\xcf|\ufffd\ufffd\x11)/.test(text)) throw Error('The list of the ship is a spreadsheet or document. Save it as text or CSV first.');
+  const ship = { sha256: createHash('sha256').update(Buffer.from(text)).digest('hex'), computers: new Map(), devices: new Map(), places: new Map(), works: [] };
+  for (const [i, raw] of text.replace(/^\uFEFF/, '').split(/\r?\n/).entries()) {
+    const line = raw.replace(/[;,\s]+$/, '').trim();
+    if (!line || /^"?#/.test(line)) continue;
+    const fail = why => { throw Error(`Line ${i + 1} of the list of the ship: ${why}`); };
+    const mark = /^[^,;]*;/.test(line) ? ';' : ',', all = divide(line, mark), kind = all[0].toLowerCase();
+    if (!Object.hasOwn(FIELDS, kind)) fail(`it must start with ${Object.keys(FIELDS).join(', ')}.`);
+    const n = FIELDS[kind], f = [...all.slice(1, n - 1), all.slice(n - 1).join(mark + ' ')], name = f.at(-1);
+    if (all.length < n || f.some(x => !x)) fail(`write it as “${HELP[kind]}”.`);
+    const address = a => { a = plain(a); if (!ADDRESS.test(a) || a.includes('.') && a.split('.').some(x => +x > 255)) fail(`“${a}” is not an address as the report prints it.`); return a; };
+    const once = (map, key, value) => { if (map.has(key)) fail('this entry is there twice.'); map.set(key, value); };
+    if (kind === 'computer') {
+      if (!/^(commands|reads)$/i.test(f[1])) fail('write “commands” if this computer may give commands, or “reads” if it only asks for values.');
+      once(ship.computers, address(f[0]), { name, commands: f[1].toLowerCase() === 'commands' });
+    } else if (kind === 'device') once(ship.devices, address(f[0]), { name });
+    else if (kind === 'work') {
+      const [from, to] = [0, 1].map(k => { try { return Number(readMoment(f[k].replace(/ (?=(Z|[+-]\d\d:\d\d)$)/, ''))) / 1e9; } catch (e) { return fail(e.message); } });
+      if (to < from) fail('the work ends before it begins.');
+      ship.works.push({ from, to, address: /^any$/i.test(f[2]) ? null : address(f[2]), what: name });
+    } else {
+      const own = siemens(f[1]);
+      if (own) { once(ship.places, `${address(f[0].replace(/\s+unit\s+\d+$/i, ''))} s7 ${own}`, name); continue; }
+      if (!/^\d{1,5}$/.test(f[1]) || +f[1] > 65535) fail('the number of a register is 0 to 65535, or a place in a Siemens controller such as DB1.DBX0.3.');
+      const [, device, unit] = /^(.*?)(?:\s+unit\s+(\d{1,3}))?$/i.exec(f[0]);
+      if (+unit > 255) fail('the unit of a device is 0 to 255.');
+      once(ship.places, `${address(device)}${unit === undefined ? '' : ` unit ${+unit}`} ${kind === 'output' ? 'coil' : 'register'} ${+f[1]}`, name);
+    }
+  }
+  if (!ship.computers.size && !ship.devices.size && !ship.places.size && !ship.works.length) throw Error('The list of the ship is empty.');
+  return ship;
+}
+
+// Compare everyone who gave a command with the list. `sent` holds the seconds of the commands by sender.
+function compareShip(ship, sent, from, to) {
+  return [...sent].map(([address, times]) => {
+    const entry = ship.computers.get(address), near = times.filter(t => t >= from && t <= to), works = ship.works.filter(w => (w.address === null || w.address === address) && near.some(t => t >= w.from && t <= w.to));
+    const open = near.filter(t => !works.some(w => t >= w.from && t <= w.to));
+    return { address, name: entry?.name ?? ship.devices.get(address)?.name ?? null, status: !ship.computers.size ? 'no-list' : !entry ? 'unlisted' : entry.commands ? 'allowed' : 'reads-only', commands: near.length, first: near[0] ?? null, works: works.map(w => w.what), outsideWork: open.length };
+  }).filter(x => x.commands);
+}
+
+// A list to fill in, with the addresses and places that the capture holds.
+function shipTemplate(d) {
+  const givers = new Set(d.senders.map(s => s.address)), devices = d.devices.map(x => x.address), computers = [...new Set([...givers, ...d.contacts.map(c => c.client)])];
+  const named = p => { const units = d.devices.find(x => x.address === p.server)?.units ?? []; return units.length > 1 || ![0, 1, 255].includes(p.unit); };
+  const places = [...new Set(d.places.map(p => `${p.table === 'coil' || p.table === 'bit' ? 'output' : 'register'}, ${p.server}${named(p) ? ` unit ${p.unit}` : ''}, ${p.address}`))];
+  return `# List of the ship. Fill it in from the drawings and records of the ship, not from the capture.
+# The addresses below were found in the capture. That does not mean that they belong there. Remove a computer that nobody knows.
+# Replace every “?”. Lines that start with # are not read.
+
+# Computers. Write “commands” if the computer may give commands, or “reads” if it only asks for values.
+${computers.map(a => `# computer, ${a}, ?, ?`).join('\n')}
+
+# Control devices
+${devices.map(a => `# device, ${a}, ?`).join('\n')}
+
+# What the registers and outputs do. The list of the yard or the maker tells it. The numbers start at 0, many lists start at 1. Places in a Siemens controller have the names of its program.
+# Several devices can share one address and differ by their unit. Then the unit stands after the address, such as 10.10.0.11 unit 7.
+${places.slice(0, 200).map(p => `# ${p}, ?`).join('\n')}
+
+# Work on the control system, with the offset of the clock. Write “any” instead of an address if the computer is not known.
+# work, 2026-03-14 09:00+03:00, 2026-03-14 12:30+03:00, any, Service visit of the maker
+`;
+}
+
+Object.assign($out, { meaningOf, readShip, compareShip, shipTemplate });
+};
+$modules["web/shim.mjs"] = ($out, $get) => {
+// The few Node.js functions that the tools use, on files in memory. The page has no access to a real file system.
+const files = new Map(), folders = new Set(['/']);
+const decoder = new TextDecoder(), encoder = new TextEncoder();
+const clean = path => {
+  const parts = [];
+  for (const p of String(path).split('/')) if (p === '..') parts.pop(); else if (p && p !== '.') parts.push(p);
+  return '/' + parts.join('/');
+};
+const found = path => {
+  const bytes = files.get(clean(path));
+  if (!bytes) throw Error('No such file: ' + path);
+  return bytes instanceof Buffer ? bytes : new Buffer(bytes.buffer, bytes.byteOffset, bytes.length);
+};
+function clear() { files.clear(); folders.clear(); folders.add('/'); }
+const remove = path => files.delete(clean(path));
+
+class Buffer extends Uint8Array {
+  static alloc(n) { return new Buffer(n); }
+  static from(x, encoding) {
+    if (typeof x !== 'string') return new Buffer(x);
+    return new Buffer(encoding === 'latin1' ? Uint8Array.from({ length: x.length }, (_, i) => x.charCodeAt(i)) : encoder.encode(x));
+  }
+  static concat(list) {
+    const out = new Buffer(list.reduce((n, b) => n + b.length, 0));
+    let at = 0;
+    for (const b of list) { out.set(b, at); at += b.length; }
+    return out;
+  }
+  toString(encoding = 'utf8', start = 0, end = this.length) {
+    const part = super.subarray(start, end);
+    if (encoding !== 'latin1') return decoder.decode(part);
+    let text = '';
+    for (let i = 0; i < part.length; i += 8192) text += String.fromCharCode.apply(null, part.subarray(i, i + 8192));
+    return text;
+  }
+  get #view() { return new DataView(this.buffer, this.byteOffset, this.byteLength); }
+  readUInt16LE(i = 0) { return this.#view.getUint16(i, true); }
+  readUInt16BE(i = 0) { return this.#view.getUint16(i); }
+  readUInt32LE(i = 0) { return this.#view.getUint32(i, true); }
+  readUInt32BE(i = 0) { return this.#view.getUint32(i); }
+  readBigInt64LE(i = 0) { return this.#view.getBigInt64(i, true); }
+  readBigInt64BE(i = 0) { return this.#view.getBigInt64(i); }
+  writeUInt16LE(v, i = 0) { this.#view.setUint16(i, v, true); return i + 2; }
+  writeUInt32LE(v, i = 0) { this.#view.setUint32(i, v, true); return i + 4; }
+  writeUInt16BE(v, i = 0) { this.#view.setUint16(i, v); return i + 2; }
+  writeUInt32BE(v, i = 0) { this.#view.setUint32(i, v); return i + 4; }
+}
+
+// node:fs
+const open = new Map();
+let next = 3;
+const existsSync = path => files.has(clean(path)) || folders.has(clean(path));
+const realpathSync = clean;
+function mkdirSync(path) { for (let p = clean(path); p !== '/'; p = dirname(p)) folders.add(p); }
+const statSync = path => ({ isDirectory: () => folders.has(clean(path)), size: folders.has(clean(path)) ? 0 : found(path).length });
+function readdirSync(path, options) {
+  const inside = clean(path) + '/', names = [...files.keys()].filter(k => k.startsWith(inside) && !k.slice(inside.length).includes('/')).map(k => k.slice(inside.length));
+  return options?.withFileTypes ? names.map(name => ({ name, isFile: () => true, isDirectory: () => false })) : names;
+}
+const readFileSync = found;
+function writeFileSync(path, data, options) {
+  if (options?.flag === 'wx' && files.has(clean(path))) throw Error('The file exists: ' + path);
+  mkdirSync(dirname(clean(path)));
+  files.set(clean(path), typeof data === 'string' ? Buffer.from(data) : data);
+}
+const appendFileSync = (path, data) => writeFileSync(path, Buffer.concat([found(path), Buffer.from(data)]));
+function openSync(path) { open.set(next, { bytes: found(path), at: 0 }); return next++; }
+const closeSync = fd => open.delete(fd);
+function readSync(fd, target, offset = 0, length = target.length - offset, position = null) {
+  const f = open.get(fd), from = position ?? f.at, part = f.bytes.subarray(from, from + length);
+  target.set(part, offset);
+  if (position === null) f.at += part.length;
+  return part.length;
+}
+
+// node:path and node:url
+const sep = '/';
+const join = (...parts) => clean(parts.join('/'));
+const resolve = join;
+const basename = path => clean(path).slice(clean(path).lastIndexOf('/') + 1);
+const dirname = path => clean(path).slice(0, clean(path).lastIndexOf('/')) || '/';
+const fileURLToPath = () => '/program/tools/tool.mjs';
+const pathToFileURL = path => ({ href: 'file://' + path });
+
+// node:zlib. GZIP (RFC 1952) with DEFLATE (RFC 1951), because the tools need it in one step and browsers offer it only in the background.
+const CRC = Int32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? n >>> 1 ^ 0xedb88320 : n >>> 1; return n; });
+const ladder = (first, step, count) => { const base = [first], extra = [0]; for (let i = 1; i < count; i++) { base.push(base[i - 1] + (1 << extra[i - 1])); extra.push(i < 2 * step ? 0 : (i >> Math.log2(step)) - 1); } return [base, extra]; };
+const [LENGTH, LENGTH_BITS] = ladder(3, 4, 28), [AWAY, AWAY_BITS] = ladder(1, 2, 30), ORDER = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+LENGTH.push(258); LENGTH_BITS.push(0);
+// A table that turns the next 15 bits into the symbol and the number of its bits.
+function codeTable(sizes) {
+  const table = new Uint16Array(32768), next = new Uint16Array(17), counts = new Uint16Array(16);
+  for (const s of sizes) counts[s]++;
+  counts[0] = 0;
+  let room = 32768;
+  for (let s = 1; s < 16; s++) { next[s + 1] = next[s] + counts[s] << 1; room -= counts[s] << 15 - s; }
+  if (room < 0) throw Error('Invalid code.');
+  sizes.forEach((s, symbol) => {
+    if (!s) return;
+    let code = next[s]++, turned = 0;
+    for (let i = 0; i < s; i++) { turned = turned << 1 | code & 1; code >>= 1; }
+    for (let i = turned; i < 32768; i += 1 << s) table[i] = symbol << 4 | s;
+  });
+  return table;
+}
+let usual;
+const check = (bytes, from, to) => { let crc = -1; for (let i = from; i < to; i++) crc = CRC[(crc ^ bytes[i]) & 255] ^ crc >>> 8; return ~crc; };
+function gunzipSync(bytes, { maxOutputLength = Infinity } = {}) {
+  let at = 0, hold = 0, count = 0, out = new Buffer(Math.min(Math.max(bytes.length * 4, 65536), maxOutputLength)), size = 0;
+  const byte = () => { if (at >= bytes.length) throw Error('unexpected end of file'); return bytes[at++]; };
+  const take = n => { while (count < n) { hold |= byte() << count; count += 8; } const x = hold & (1 << n) - 1; hold >>>= n; count -= n; return x; };
+  // Near the end fewer than 15 bits may be left. The missing ones are read as zero, and using them is an error.
+  const symbol = table => {
+    while (count < 15 && at < bytes.length) { hold |= bytes[at++] << count; count += 8; }
+    const x = table[hold & 32767], n = x & 15;
+    if (!n || n > count) throw Error('Invalid data.');
+    hold >>>= n; count -= n;
+    return x >> 4;
+  };
+  const room = n => {
+    if (size + n > maxOutputLength) throw Error('The file is too large.');
+    if (size + n > out.length) { const more = new Buffer(Math.min(Math.max(out.length * 2, size + n), maxOutputLength)); more.set(out.subarray(0, size)); out = more; }
+  };
+  do {
+    const head = at;
+    if (byte() !== 31 || byte() !== 139 || byte() !== 8) throw Error('incorrect header check');
+    const flags = byte(), begin = size;
+    if (flags & 224) throw Error('unknown header flags set');
+    for (let i = 0; i < 6; i++) byte();
+    if (flags & 4) for (let n = byte() | byte() << 8; n > 0; n--) byte();
+    for (const f of [8, 16]) if (flags & f) while (byte());
+    if (flags & 2) { const own = check(bytes, head, at) & 65535; if ((byte() | byte() << 8) !== own) throw Error('header crc mismatch'); }
+    for (let last = 0; !last;) {
+      last = take(1);
+      const kind = take(2);
+      if (kind === 0) {
+        at -= count >> 3; hold = count = 0;                        // go back to the first whole byte that was not used
+        const n = byte() | byte() << 8;
+        if ((byte() | byte() << 8) !== (n ^ 65535) || at + n > bytes.length) throw Error('Invalid data.');
+        room(n); out.set(bytes.subarray(at, at + n), size); size += n; at += n;
+        continue;
+      }
+      let letters, ways;
+      if (kind === 1) [letters, ways] = usual ??= [codeTable(Array.from({ length: 288 }, (_, i) => (i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8))), codeTable(Array(30).fill(5))];
+      else if (kind === 2) {
+        const many = take(5) + 257, far = take(5) + 1, few = take(4) + 4, first = Array(19).fill(0), sizes = [];
+        for (let i = 0; i < few; i++) first[ORDER[i]] = take(3);
+        const table = codeTable(first);
+        while (sizes.length < many + far) {
+          const s = symbol(table);
+          if (s < 16) { sizes.push(s); continue; }
+          if (s === 16 && !sizes.length) throw Error('Invalid data.');
+          const value = s === 16 ? sizes.at(-1) : 0;
+          for (let n = s === 16 ? 3 + take(2) : s === 17 ? 3 + take(3) : 11 + take(7); n > 0; n--) sizes.push(value);
+        }
+        if (sizes.length > many + far || !sizes[256]) throw Error('Invalid data.');
+        letters = codeTable(sizes.slice(0, many)); ways = codeTable(sizes.slice(many));
+      } else throw Error('Invalid data.');
+      for (;;) {
+        const s = symbol(letters);
+        if (s < 256) { if (size === out.length) room(1); out[size++] = s; continue; }
+        if (s === 256) break;
+        if (s > 285) throw Error('Invalid data.');
+        const n = LENGTH[s - 257] + take(LENGTH_BITS[s - 257]), way = symbol(ways);
+        if (way > 29) throw Error('Invalid data.');
+        const back = AWAY[way] + take(AWAY_BITS[way]);
+        if (back > size - begin) throw Error('Invalid data.');
+        room(n);
+        for (let i = 0; i < n; i++, size++) out[size] = out[size - back];
+      }
+    }
+    at -= count >> 3; hold = count = 0;
+    const word = () => byte() | byte() << 8 | byte() << 16 | byte() << 24;
+    if (word() !== check(out, begin, size)) throw Error('incorrect data check');
+    if (word() !== (size - begin | 0)) throw Error('incorrect length check');
+  } while (at < bytes.length && bytes[at] !== 0);                  // as Node.js: zero bytes may follow, anything else must be a further member
+  return out.subarray(0, size);
+}
+
+// node:crypto. SHA-256 (FIPS 180-4), because the tools need it in small steps.
+const primes = Array.from({ length: 312 }, (_, i) => i).filter(n => n > 1 && !Array.from({ length: n }, (_, d) => d).some(d => d > 1 && n % d === 0));
+const fraction = (n, root) => {                                   // first 32 bits of the fractional part of a root
+  let low = 0n, high = 1n << 40n;
+  const target = BigInt(n) << BigInt(32 * root);
+  while (high - low > 1n) { const mid = (low + high) >> 1n; if (mid ** BigInt(root) <= target) low = mid; else high = mid; }
+  return Number(low & 0xffffffffn);
+};
+const K = Int32Array.from(primes.slice(0, 64), n => fraction(n, 3)), H = Int32Array.from(primes.slice(0, 8), n => fraction(n, 2));
+// MD5 (RFC 1321), only to read the list of digests in the export of a voyage data recorder.
+const SINES = Int32Array.from({ length: 64 }, (_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 32)), TURNS = [[7, 12, 17, 22], [5, 9, 14, 20], [4, 11, 16, 23], [6, 10, 15, 21]];
+function md5(bytes) {
+  const end = new Uint8Array(Math.ceil((bytes.length + 9) / 64) * 64), view = new DataView(end.buffer), h = [0x67452301, 0xefcdab89 | 0, 0x98badcfe | 0, 0x10325476];
+  end.set(bytes);
+  end[bytes.length] = 128;
+  view.setBigUint64(end.length - 8, BigInt(bytes.length) * 8n, true);
+  for (let at = 0; at < end.length; at += 64) {
+    let [a, b, c, d] = h;
+    for (let i = 0; i < 64; i++) {
+      const round = i >> 4, f = [b & c | ~b & d, b & d | c & ~d, b ^ c ^ d, c ^ (b | ~d)][round], word = [i, 5 * i + 1, 3 * i + 5, 7 * i][round] % 16;
+      const x = a + f + SINES[i] + view.getInt32(at + word * 4, true) | 0, n = TURNS[round][i % 4];
+      [a, d, c, b] = [d, c, b, b + (x << n | x >>> 32 - n) | 0];
+    }
+    [a, b, c, d].forEach((x, i) => { h[i] = h[i] + x | 0; });
+  }
+  const out = new DataView(new ArrayBuffer(16));
+  h.forEach((x, i) => out.setInt32(i * 4, x, true));
+  return Array.from(new Uint8Array(out.buffer), b => b.toString(16).padStart(2, '0')).join('');
+}
+function createHash(name) {
+  if (name === 'md5') {
+    let all = new Uint8Array();
+    const hash = { update(bytes) { all = all.length ? Buffer.concat([all, bytes]) : bytes; return hash; }, digest: () => md5(all) };
+    return hash;
+  }
+  if (name !== 'sha256') throw Error('Unknown digest.');
+  const h = H.slice(), w = new Int32Array(64), rest = new Uint8Array(64);
+  let held = 0, total = 0;
+  const block = (b, at) => {
+    for (let i = 0; i < 16; i++) w[i] = b[at + i * 4] << 24 | b[at + i * 4 + 1] << 16 | b[at + i * 4 + 2] << 8 | b[at + i * 4 + 3];
+    for (let i = 16; i < 64; i++) {
+      const x = w[i - 15], y = w[i - 2];
+      w[i] = w[i - 16] + w[i - 7] + ((x >>> 7 | x << 25) ^ (x >>> 18 | x << 14) ^ x >>> 3) + ((y >>> 17 | y << 15) ^ (y >>> 19 | y << 13) ^ y >>> 10) | 0;
+    }
+    let [a, b1, c, d, e, f, g, z] = h;
+    for (let i = 0; i < 64; i++) {
+      const t = z + ((e >>> 6 | e << 26) ^ (e >>> 11 | e << 21) ^ (e >>> 25 | e << 7)) + (e & f ^ ~e & g) + K[i] + w[i] | 0;
+      const u = ((a >>> 2 | a << 30) ^ (a >>> 13 | a << 19) ^ (a >>> 22 | a << 10)) + (a & b1 ^ a & c ^ b1 & c) | 0;
+      z = g; g = f; f = e; e = d + t | 0; d = c; c = b1; b1 = a; a = t + u | 0;
+    }
+    h[0] += a; h[1] += b1; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += z;
+  };
+  const hash = {
+    update(bytes) {
+      let at = 0;
+      total += bytes.length;
+      if (held) {
+        at = Math.min(64 - held, bytes.length);
+        rest.set(bytes.subarray(0, at), held);
+        held += at;
+        if (held < 64) return hash;
+        block(rest, 0);
+      }
+      for (; at + 64 <= bytes.length; at += 64) block(bytes, at);
+      rest.set(bytes.subarray(at));
+      held = bytes.length - at;
+      return hash;
+    },
+    digest() {
+      const end = new Uint8Array(held < 56 ? 64 : 128);
+      end.set(rest.subarray(0, held));
+      end[held] = 128;
+      new DataView(end.buffer).setBigUint64(end.length - 8, BigInt(total) * 8n);
+      for (let at = 0; at < end.length; at += 64) block(end, at);
+      return Array.from(h, x => (x >>> 0).toString(16).padStart(8, '0')).join('');
+    }
+  };
+  return hash;
+}
+
+Object.assign($out, { clear, remove, Buffer, existsSync, realpathSync, mkdirSync, statSync, readdirSync, readFileSync, writeFileSync, appendFileSync, openSync, closeSync, readSync, sep, join, resolve, basename, dirname, fileURLToPath, pathToFileURL, gunzipSync, createHash });
+};
+$modules["tools/events.mjs"] = ($out, $get) => {
+// List what changed in a recording: rudder, steering, engine, thrusters, alarms, turns and speed. See docs/REPORT.md#what-changed.
+const { channelScan } = $get("core/src/index.mjs");
+const { COMPARED, EVENT_TYPES } = $get("tools/shared.mjs");
+
+// A change is listed from `step`. Values up to `same` apart count as one value, and a new value must stay for `hold` seconds.
+// A share is a part of the largest value of that shaft or thruster in the recording.
+const CHANGES = {
+  rudder: { step: 5, same: 1, hold: 5 }, 'rudder-order': { step: 5, same: 1, hold: 5 }, course: { step: 5, same: 0.5, hold: 5 },
+  heading: { step: 10, same: 2, hold: 15 }, speed: { step: 2, same: 0.5, hold: 60, calm: 10, past: 300 },     // medians of 10 s, because a GPS speed jumps in waves
+  rpm: { share: 0.1, step: 5, sameShare: 0.02, same: 1, hold: 10 }, percent: { step: 10, same: 2, hold: 5 },
+  past: 60,               // seconds before a change that give the usual value
+  answer: 30,             // seconds in which the rudder or the engine room should react to an order
+  gap: 10,                // seconds without a message after which the moment of a change is not known well
+  repeat: 15,             // the same for the answer of the engine room, which some systems repeat every 10 s only
+  side: 90,               // degrees between two headings from which the side of a turn is not known
+  before: 600, after: 300 // seconds shown around a chosen moment
+};
+const NUMBER = /^[+-]?\d+(\.\d+)?$/, num = s => (NUMBER.test(s ?? '') ? Number(s) : NaN);
+const turn = (a, b, circular) => (circular ? ((a - b) % 360 + 540) % 360 - 180 : a - b);
+
+// The values in one message as [quantity, part, value, unit]. Positive is starboard and ahead. Words are states, numbers are measured.
+// `field` and `letter` are fields whose meaning was not checked against the standard. They are passed on as recorded.
+function readMessage(type, f) {
+  const out = [], put = (what, part, value, unit = '') => { if (typeof value === 'string' ? value : Number.isFinite(value)) out.push([what, part, value, unit]); };
+  if (type === 'RSA' || type === 'ROR') {
+    const what = type === 'RSA' ? 'rudder' : 'rudder-order';
+    for (const [i, part] of [[1, ''], [3, 'port']]) if (f[i + 1] === 'A' && Math.abs(num(f[i])) <= 90) put(what, part, num(f[i]), '°');
+  } else if (type === 'HTD' && f.length === 18) {
+    if (/^[AV]$/.test(f[1])) put('override', '', f[1]);
+    if (/^[MSHTR]$/.test(f[4])) put('steering', '', f[4]);
+    if (/^[LR]$/.test(f[3]) && num(f[2]) >= 0 && num(f[2]) <= 90) put('rudder-order', '', f[3] === 'L' ? -num(f[2]) : num(f[2]), '°');
+    else if (!f[3] && num(f[2]) === 0) put('rudder-order', '', 0, '°');
+    if (num(f[10]) >= 0 && num(f[10]) <= 360) put('course', '', num(f[10]), '°');
+    for (const [i, what] of [[14, 'rudder-limit'], [15, 'heading-limit'], [16, 'track-limit']]) if (/^[AV]$/.test(f[i])) put(what, '', f[i]);
+    if (/^[A-Z]$/.test(f[13])) put('letter', '', f[13]);
+  } else if (type === 'ETL' && /^[OA]$/.test(f[2])) {
+    if (/^(0[0-5]|1[1-5])$/.test(f[3])) put(f[2] === 'O' ? 'telegraph-order' : 'telegraph-answer', f[6] ?? '', f[3]);
+    if (/^[234]0$/.test(f[4])) put(f[2] === 'O' ? 'sub-order' : 'sub-answer', f[6] ?? '', f[4]);
+  } else if (type === 'RPM' && f[5] === 'A') {
+    put('rpm', (f[1] === 'E' ? 'engine ' : 'shaft ') + f[2], num(f[3]), ' rpm');
+    put('pitch', (f[1] === 'E' ? 'engine ' : 'shaft ') + f[2], num(f[4]), '%');
+  } else if (type === 'PRC' && f[2] === 'A') put('lever', f.length > 8 ? f[8] : f[7] ?? '', num(f[1]), '%');
+  else if (type === 'TRC' || type === 'TRD') {
+    const what = type === 'TRC' ? 'thruster-order' : 'thruster';
+    if (/^[PR]$/.test(f[3])) put(what, `${f[1]} speed`, num(f[2]), f[3] === 'P' ? '%' : ' rpm');
+    if (/^[PD]$/.test(f[5])) put(what, `${f[1]} pitch`, num(f[4]), f[5] === 'P' ? '%' : '°');
+    put('field', f[1], num(f[6]));
+  } else if (type === 'ALR' && /^[AV]$/.test(f[3]) && /^[AV]$/.test(f[4])) put('alarm', f[2], f[3] + f[4]);
+  else if (type === 'ALF' && f[2] === '1' && /^[ASNOUV]$/.test(f[7])) put('alert', [f[8], f[9], f[10]].join('.'), f[7]);
+  return out;
+}
+const rulesOf = (what, unit, samples) => {
+  if (CHANGES[what] && what !== 'rpm') return CHANGES[what];
+  if (unit === '%' || unit === '°' || what === 'field') return CHANGES.percent;
+  const r = CHANGES.rpm, top = samples.reduce((n, s) => Math.max(n, Math.abs(s.v)), 0);
+  return { step: Math.max(r.step, r.share * top), same: Math.max(r.same, r.sameShare * top), hold: r.hold };
+};
+
+// Find the changes of a measured value. Samples are { t: seconds, v, ref }. Returns the index before and after each change.
+function movements(samples, { step, same, hold, past: before = CHANGES.past }, circular = false) {
+  const found = [], off = (a, b) => turn(samples[a].v, samples[b].v, circular);
+  let level = 0;
+  for (let i = 1; i < samples.length; i++) {
+    if (Math.abs(off(i, level)) < step) continue;
+    const sign = Math.sign(off(i, level));
+    let top = i, flat = i, end = null;
+    for (let j = i; end === null && j < samples.length; j++) {
+      if (sign * off(j, top) > 0) top = j;
+      if (sign * off(top, j) > same) { end = top; break; }           // it turned back
+      if (Math.abs(off(j, flat)) > same) flat = j;
+      if (samples[j].t - samples[flat].t >= hold) end = flat;
+    }
+    end ??= top;
+    // The change begins where the value leaves what it was in the time before. In a slow turn this goes back step by step.
+    let first = i, usual;
+    const away = k => Math.abs(turn(samples[k].v, usual, circular)) > same;
+    do {
+      const past = [];
+      for (let k = first - 1; k >= level && (past.length < 1 || samples[first].t - samples[k].t <= before); k--) past.push(off(k, level));
+      usual = samples[level].v + past.sort((a, b) => a - b)[past.length >> 1];
+      if (!away(first)) break;
+      do first--; while (first > level && away(first));
+    } while (first > level);
+    // A slow drift has no clear beginning. It is counted from the last message with the old value.
+    if (sign * off(end, first) < step - same) for (usual = samples[level].v, first = i - 1; first > level && away(first);) first--;
+    found.push([first, end]);
+    level = end;
+    i = end;
+  }
+  return found;
+}
+
+// The same on medians of short parts. The place is then looked up in all messages between the parts.
+function calmMovements(samples, rules) {
+  const parts = [];
+  for (let i = 0; i < samples.length;) {
+    const k = Math.floor(samples[i].t / rules.calm), part = [];
+    while (i < samples.length && Math.floor(samples[i].t / rules.calm) === k) part.push(i++);
+    parts.push(part.sort((a, b) => samples[a].v - samples[b].v || a - b)[part.length >> 1]);
+  }
+  return movements(parts.map(i => samples[i]), rules).map(([a, b]) => {
+    const near = (i, v) => Math.abs(samples[i].v - v) <= rules.same / 2;
+    let first = parts[a + 1], last = parts[b - 1];
+    while (first > parts[a] && !near(first, samples[parts[a]].v)) first--;
+    while (last < parts[b] && !near(last, samples[parts[b]].v)) last++;
+    return first < last ? [first, last] : [parts[a], parts[b]];
+  });
+}
+
+const ns = r => {
+  const [seconds, part = ''] = r.logUTCText ? [Date.parse(r.logUTCText.slice(0, 19) + 'Z') / 1000, r.logUTCText.slice(20, -1)] : String(r.pcapSeconds).split('.');
+  return Number.isFinite(+seconds) ? BigInt(seconds) * 1000000000n + BigInt(part.padEnd(9, '0')) : null;
+};
+
+// One stream of messages. A type that reports several engines, shafts or thrusters in turn is one stream for each.
+const UNITS = { RPM: f => f[1] + f[2], PRC: f => (f.length > 8 ? f[8] : f[7]), TRC: f => f[1], TRD: f => f[1], ETL: f => f[2] + f[6] };
+const streamOf = (header, layout, origin, f = []) => JSON.stringify([header, layout, origin, UNITS[header.slice(2)]?.(f) ?? '']);
+
+// Read every message of the types above, and heading and speed from the usable messages of the core. `start` and `end` are those of the recording.
+// `arrivals` holds the times of all messages of a stream, with and without a usable value.
+function readLog(files, groups, start = null, end = null) {
+  const log = new Map(), arrivals = new Map(), wanted = new RegExp(`^\\$(?!P)[A-Z]{2}(${EVENT_TYPES.join('|')})$`), known = new RegExp(`^\\$(?!P)[A-Z]{2}(${[...COMPARED, ...EVENT_TYPES].join('|')})$`);
+  let unusable = 0;
+  const add = (what, part, unit, header, origin, series, sample, stream = null) => {
+    const key = JSON.stringify([what, part, unit, header, origin]);
+    if (!log.has(key)) log.set(key, { id: log.size + 1, what, part, unit, header, origin, series, stream, samples: [] });
+    log.get(key).samples.push(sample);
+  };
+  for (const [index, { bytes }] of files.entries()) if (bytes.length) channelScan(bytes, (g, r) => {
+    if (!known.test(g.address)) return;
+    const [a, z] = r.sentenceRange, f = String.fromCharCode(...bytes.subarray(a, z - 3)).split(','), t = r.logUTCText || r.pcapSeconds ? ns(r) : null, stream = streamOf(g.address.slice(1), g.layout, Object.values(g.origin).join(' '), f);
+    if (t !== null) if (arrivals.has(stream)) arrivals.get(stream).push(t); else arrivals.set(stream, [t]);
+    if (g.state !== 'XOR OK' || !wanted.test(g.address)) return;
+    const values = t === null ? [] : readMessage(g.address.slice(3), f), text = /ALR$/.test(g.address) ? f[5] : /ALF$/.test(g.address) ? f[13] : null;
+    if (!values.length) unusable++;
+    for (const [what, part, v, unit] of values) add(what, part, unit, g.address.slice(1), Object.values(g.origin).join(' '), null, {
+      ns: t, v, ref: { file: index + 1, packet: r.packet || null, line: r.line, range: r.range, sentence: r.sentenceRange }, ...(text !== null && { text, priority: f[0].endsWith('ALF') ? f[6] : '' }), ...(what === 'course' && /^[A-Z]$/.test(f[13]) && { letter: f[13] }) }, stream);
+  });
+  for (const { meta, data } of groups) for (const x of data) {
+    const f = x.body.split(','), speed = meta.header.endsWith('RMC') ? num(f[6]) : NaN, base = { ns: x.t, ref: x.ref }, origin = Object.values(meta.origin).join(' ');
+    if (meta.kind === 'heading') add('heading', '', '°', meta.header, origin, meta.id, { ...base, v: x.v });
+    else if (speed >= 0) add('speed', '', ' kn', meta.header, origin, meta.id, { ...base, v: speed });
+  }
+  // Several captures can be given in any order.
+  for (const { samples } of log.values()) if (samples.some((s, i) => i && s.ns < samples[i - 1].ns)) samples.sort((a, b) => (a.ns < b.ns ? -1 : a.ns > b.ns ? 1 : 0));
+  const list = [...log.values()], zero = list.reduce((n, q) => (n === null || q.samples[0].ns < n ? q.samples[0].ns : n), null), last = list.reduce((n, q) => (q.samples.at(-1).ns > n ? q.samples.at(-1).ns : n), zero);
+  for (const q of list) for (const s of q.samples) s.t = Number(s.ns - zero) / 1e9;
+  for (const times of arrivals.values()) times.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return { list, unusable, arrivals, begin: zero === null || start === null ? 0 : Number(start - zero) / 1e9, end: zero === null ? 0 : Number((end ?? last) - zero) / 1e9 };
+}
+
+const point = s => ({ ns: String(s.ns), v: s.v, ref: s.ref, ...(s.text && { text: s.text, priority: s.priority }), ...(s.letter && { letter: s.letter }) });
+const STATE = new Set(['letter', 'steering', 'override', 'rudder-limit', 'heading-limit', 'track-limit', 'telegraph-order', 'telegraph-answer', 'sub-order', 'sub-answer', 'alarm', 'alert']);
+
+// Degrees between two headings along all messages between them, positive to starboard. Null if the messages do not show the side.
+function turned(samples, a, b) {
+  let sum = 0;
+  for (let i = a + 1; i <= b; i++) {
+    const d = turn(samples[i].v, samples[i - 1].v, true);
+    if (Math.abs(d) > CHANGES.side || samples[i].t - samples[i - 1].t > CHANGES.gap) return null;
+    sum += d;
+  }
+  return sum;
+}
+
+// Did one sender show the order? `find` returns the first message that does, `shows` tests one message. Without 30 s of its messages the answer is not known.
+// { seconds } counts from the order, and null means not within 30 s. `since` is the last message before a pause that hides the moment. `unknown` and `replaced` say why nothing can be told.
+// `still` is true if the messages before a new order came all the time and none shows the first one.
+function reaction({ given, next, end }, q, i, gap, find, shows, hides = true) {
+  const { samples } = q, by = q.id, after = s => Number(s.ns - given.ns) / 1e9, window = [];
+  for (let k = i + 1; k < samples.length && samples[k].t - given.t <= CHANGES.answer; k++) window.push(samples[k]);
+  const hit = find(window);
+  if (hit) {
+    const before = window[window.indexOf(hit) - 1] ?? samples[i];
+    return { seconds: after(hit), by, ...(hides && hit.t - Math.max(before?.t ?? -Infinity, given.t) > gap && { since: Math.max(0, before ? after(before) : 0) }), ...point(hit) };
+  }
+  let last = given;
+  if (next && next.t - given.t <= CHANGES.answer) {
+    const until = window.filter(s => s.ns <= next.ns), still = until.length > 0 && [...until, next].every(s => { const close = s.t - last.t <= gap; last = s; return close; });
+    return { replaced: Number(next.ns - given.ns) / 1e9, ...(still && { still }), by };
+  }
+  for (const s of [...window, samples[i + 1 + window.length]].filter(Boolean)) {
+    if (s.t - last.t > gap) return { unknown: 'gap', from: after(last), to: after(s), then: shows(s), by };
+    if (s.t - given.t >= CHANGES.answer) return { seconds: null, by };
+    last = s;
+  }
+  return end - last.t <= gap && end - given.t < CHANGES.answer ? { unknown: 'end', after: end - given.t, by } : { unknown: 'gap', from: after(last), to: null, by };
+}
+
+// The first movement of more than 1 degree in the direction of the order. A rudder that still moves the other way is measured from where it turns back.
+// A rudder that stands 5 degrees or more beyond the ordered angle has to come back to it.
+function rudderReaction(order, q) {
+  const { given, change, next } = order, { same, step } = CHANGES.rudder, i = q.samples.findLastIndex(s => s.ns <= given.ns), base = q.samples[i], asked = Math.sign(change.to.v - change.from.v);
+  if (!base || given.t - base.t > CHANGES.gap) return { unknown: 'before', by: q.id };
+  const need = change.to.v - base.v, sign = Math.sign(need);
+  if (asked * need <= same && Math.abs(need) < step) return { already: true, by: q.id };
+  const find = later => {
+    let far = base, back = null;
+    for (const s of later) {
+      if (sign * (s.v - far.v) < 0) { far = s; back = null; } else if (!back && sign * (s.v - far.v) > same) back = s;
+      const hit = sign * (s.v - base.v) > same ? (sign * (base.v - far.v) > same ? back : s) : sign * (base.v - far.v) > same && sign * (s.v - far.v) >= step ? back : null;
+      if (hit) return !next || hit.ns <= next.ns ? hit : null;
+    }
+    return null;
+  };
+  return reaction(order, q, i, CHANGES.gap, find, s => sign * (s.v - base.v) > same);
+}
+
+// The same telegraph position in an answer. An answer after the next order of the same position belongs to that order.
+function telegraphReaction(order, q, again) {
+  const { given, change } = order, i = q.samples.findLastIndex(s => s.ns < given.ns), shows = s => s.v === change.to.v;
+  if (i >= 0 && shows(q.samples[i])) return { already: true, by: q.id };
+  // A system that sends an answer only once is not silent between two answers.
+  return reaction(order, q, i, CHANGES.repeat, later => later.find(s => shows(s) && (!again || s.ns < again.ns)), shows, q.samples.some((s, k) => k && s.v === q.samples[k - 1].v));
+}
+
+// The clearest answer comes first. Other senders are listed with it, because they can disagree.
+function together(answers) {
+  if (!answers.length) return { unknown: 'none' };
+  const rank = a => (a.seconds > 0 || a.seconds === 0 ? 0 : a.seconds === null ? 1 : a.already ? 2 : a.replaced === undefined ? 3 : a.still ? 4 : 5), [first, ...rest] = answers.sort((a, b) => rank(a) - rank(b) || (a.seconds ?? 0) - (b.seconds ?? 0));
+  const others = first.replaced === undefined ? rest : rest.filter(a => a.still);
+  return others.length ? { ...first, others: others.map(({ ns, v, ref, ...a }) => a) } : first;
+}
+
+// Does this order belong to one of two rudders? The first field of ROR is the starboard or the single order.
+const namesRudder = (q, list) => q.header.endsWith('ROR') && list.some(x => x.what === q.what && x.part === 'port' && x.header === q.header && x.origin === q.origin);
+
+// All changes in the order of time.
+function findChanges({ list, unusable, begin = 0, end = Infinity }) {
+  const changes = [], orders = [], widest = (samples, a, b) => { let n = 0; for (let i = a + 1; i <= b; i++) n = Math.max(n, samples[i].t - samples[i - 1].t); return n; };
+  // The first state counts if it comes clearly later than the recording begins. A sender with a steady longer interval is allowed that.
+  const late = samples => {
+    const steps = samples.slice(1).map((s, i) => s.t - samples[i].t).sort((a, b) => a - b), usual = steps[steps.length >> 1] * 1.5;
+    return samples[0].t - begin > Math.max(CHANGES.gap, steps.length >= 5 && steps[Math.floor(steps.length * 0.9)] <= usual ? usual : 0);
+  };
+  for (const q of list) {
+    const { samples } = q, own = [], put = (change, given) => { changes.push(change); own.push({ q, change, given }); };
+    if (STATE.has(q.what)) {
+      const alarm = q.what === 'alarm' || q.what === 'alert', idle = q.what.endsWith('limit') ? 'A' : q.what === 'override' ? 'V' : null;
+      for (let i = 0; i < samples.length; i++) {
+        const before = samples[i - 1], { v } = samples[i];
+        // An alarm that is not active when it is first seen is only a device reporting that all is well.
+        if (before ? before.v !== v : alarm ? /^(A|U$|S$|O$|V$)/.test(v) : v !== idle && late(samples)) put({ id: q.id, what: q.what, from: before ? point(before) : null, to: point(samples[i]), gap: null }, samples[i]);
+      }
+    } else {
+      const rules = rulesOf(q.what, q.unit, samples), circular = q.what === 'heading' || q.what === 'course' || q.what === 'field' && samples.every(s => s.v >= 0 && s.v <= 360);
+      for (const [a, b] of rules.calm ? calmMovements(samples, rules) : movements(samples, rules, circular)) {
+        const gap = widest(samples, a, b);
+        // An order counts from the first message that carries it, not from the last one with the old order.
+        put({ id: q.id, what: q.what, from: point(samples[a]), to: point(samples[b]), gap: gap > CHANGES.gap ? gap : null, ...(q.what === 'heading' && { turn: turned(samples, a, b) }) }, samples[a + 1]);
+      }
+    }
+    if (q.what === 'rudder-order' || q.what === 'telegraph-order') own.forEach((o, i) => orders.push({ ...o, end, next: own[i + 1]?.given, again: own.slice(i + 1).find(x => x.change.to.v === o.change.to.v)?.given }));
+  }
+  // ROR with an order for the port rudder names the rudders. A single order and HTD do not, so they are compared with every rudder.
+  for (const o of orders) {
+    const rudder = o.q.what === 'rudder-order', named = rudder && namesRudder(o.q, list);
+    const answers = list.filter(q => (rudder ? q.what === 'rudder' && (!named || q.part === o.q.part) : q.what === 'telegraph-answer' && q.part === o.q.part)).map(q => (rudder ? rudderReaction(o, q) : telegraphReaction(o, q, o.again)));
+    if (!rudder || !answers.length || answers.some(a => !a.already)) o.change.answer = together(answers);
+  }
+  changes.sort((a, b) => (BigInt(a.from?.ns ?? a.to.ns) < BigInt(b.from?.ns ?? b.to.ns) ? -1 : 1));
+  return {
+    rules: CHANGES, unusable, list: changes,
+    quantities: list.map(({ samples, stream, ...q }) => ({ ...q, count: samples.length, first: point(samples[0]), last: point(samples.at(-1)),
+      ...(!STATE.has(q.what) && q.what !== 'heading' && q.what !== 'course' && { low: samples.reduce((n, s) => Math.min(n, s.v), Infinity), high: samples.reduce((n, s) => Math.max(n, s.v), -Infinity) }) }))
+  };
+}
+
+// What every sender last said before a moment. `at` is recorder time in nanoseconds since 1970.
+function stateAt({ list }, at, start, end) {
+  if (at < start || at > end) throw Error('The chosen time is outside the recording.');
+  const second = 1000000000n, from = at - BigInt(CHANGES.before) * second, to = at + BigInt(CHANGES.after) * second;
+  return {
+    at: String(at), from: String(from < start ? start : from), to: String(to > end ? end : to),
+    state: list.map(q => ({ q, s: q.samples.findLast(s => s.ns <= at) })).filter(x => x.s).map(({ q, s }) => ({ id: q.id, ...point(s), age: Number(at - s.ns) / 1e9 }))
+  };
+}
+
+// Read `2026-03-14T22:16:00Z` or `2026-03-15T01:16+03:00`. The offset must be given.
+function readMoment(text) {
+  const m = /^(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d)(:\d\d)?(Z|[+-]\d\d:\d\d)$/.exec(text.trim()), local = m && `${m[1]}T${m[2]}${m[3] ?? ':00'}`, t = m ? Date.parse(local + m[4]) : NaN;
+  // JavaScript turns 30 February into 2 March. Such a date is refused.
+  if (!Number.isFinite(t) || new Date(Date.parse(local + 'Z')).toISOString().slice(0, 19) !== local) throw Error('Write the time as 2026-03-14T22:16:00Z, or with the offset of the ship as 2026-03-15T01:16:00+03:00.');
+  return BigInt(t) * 1000000n;
+}
+
+Object.assign($out, { CHANGES, readMessage, movements, streamOf, readLog, namesRudder, findChanges, stateAt, readMoment });
+};
+$modules["core/src/index.mjs"] = ($out, $get) => {
+const { compareSession } = $get("core/src/mc1/session.mjs");
+const { compareView, compareReport } = $get("core/src/mc1/report.mjs");
+const { sourceMapping } = $get("core/src/mapping/resolution.mjs");
+const { sourceCoverage, coverageReport } = $get("core/src/mapping/coverage.mjs");
+const { topologyIndex } = $get("core/src/mapping/observations.mjs");
+const { independenceObservations } = $get("core/src/si1/observations.mjs");
+const { independenceAssessment } = $get("core/src/si1/report.mjs");
+const { repeatObservations } = $get("core/src/si1/repeats.mjs");
+const { repeatAssessment } = $get("core/src/si1/reading.mjs");
+const { tuReport } = $get("core/src/temporal/report.mjs");
+const { steeringReview } = $get("core/src/temporal/steering.mjs");
+
+Object.assign($out, $get("core/src/capture/index.mjs"));
+{ const $m = $get("core/src/protocols/sentence.mjs"); Object.assign($out, { decodeSentence: $m.decodeSentence }); }
+{ const $m = $get("core/src/protocols/nmea0183.mjs"); Object.assign($out, { parseRmc: $m.parseRmc, auxiliary: $m.auxiliary, envelope: $m.envelope }); }
+{ const $m = $get("core/src/analysis/eligibility.mjs"); Object.assign($out, { compareDecode: $m.compareDecode, eligibility: $m.eligibility }); }
+{ const $m = $get("core/src/temporal/uncertainty.mjs"); Object.assign($out, { tuAnchors: $m.tuAnchors, tuInterval: $m.tuInterval }); }
+{ const $m = $get("core/src/temporal/tolerances.mjs"); Object.assign($out, { matchingLimitNs: $m.matchingLimitNs }); }
+{ const $m = $get("core/src/mc1/matching.mjs"); Object.assign($out, { comparePairs: $m.comparePairs }); }
+{ const $m = $get("core/src/mapping/observations.mjs"); Object.assign($out, { topologyEvidence: $m.topologyEvidence }); }
+{ const $m = $get("core/src/mapping/routes.mjs"); Object.assign($out, { topologyRoutes: $m.topologyRoutes }); }
+{ const $m = $get("core/src/si1/declarations.mjs"); Object.assign($out, { compareDeclarations: $m.compareDeclarations }); }
+{ const $m = $get("core/src/si1/assessment.mjs"); Object.assign($out, { assessEvidence: $m.assessEvidence }); }
+
+
+const contractVersion = '2.0.0';
+const encode = value => new TextEncoder().encode(JSON.stringify(value) + '\n');
+async function digest(bytes) {
+  const raw = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(raw), b => b.toString(16).padStart(2,'0')).join('');
+}
+function snapshot(bytes) {
+  if (!(bytes instanceof Uint8Array)) throw TypeError('Expected Uint8Array input.');
+  return new Uint8Array(bytes);
+}
+async function artifact(value) {
+  const bytes = encode(value);
+  return {bytes, sha256:await digest(bytes)};
+}
+
+// A single call owns its input snapshots. No previous view or map is reused.
+async function analyzeSession({files, fixture=false, pool=false, selection=null, map=null}) {
+  if (!Array.isArray(files) || !files.length || files.length>1024)
+    throw Error('Choose 1 to 1,024 files from one session.');
+  if (typeof fixture!=='boolean' || typeof pool!=='boolean') throw TypeError('Expected boolean flags.');
+  const {left,right,windowMs} = selection ?? {};
+  if (selection!==null && ![left,right,windowMs].every(Number.isInteger))
+    throw TypeError('Expected integer series IDs and windowMs.');
+  const vessel = map?.vessel;
+  if (map!==null && (!map?.bytes?.byteLength || map.bytes.byteLength>1048576))
+    throw Error('Choose a non-empty source map up to 1 MiB.');
+  const declaration = map===null ? null : snapshot(map.bytes);
+  let total=0;
+  const inputs=files.map(({name,bytes})=>{
+    total+=bytes.byteLength;
+    if (total>128*1024*1024) throw Error('Use one session up to 128 MiB.');
+    return {name,bytes:snapshot(bytes)};
+  });
+  for (const f of inputs) f.sha256=await digest(f.bytes);
+  const view=compareView(compareSession(inputs,fixture),pool);
+  const paths=topologyIndex(view);
+  const mapSha256=declaration===null ? null : await digest(declaration);
+  const mapped=declaration===null ? null : sourceMapping(view,declaration,mapSha256,vessel);
+  const coverage=declaration===null ? null : sourceCoverage(view,declaration,mapSha256,vessel);
+  const report=selection===null ? compareReport(view,null,null,null) : compareReport(view,left,right,windowMs);
+  const observations=independenceObservations(view,report);
+  // SI1/2 keeps every SI1/1 observation and declaration. The repeat search ignores windowMs.
+  const base=independenceAssessment(view.summary,observations,mapped);
+  const assessment=repeatAssessment(base,repeatObservations(view,report));
+  const mc1=await artifact(mapped ? {...report,sourceMap:mapped} : report);
+  const si1=assessment===null ? null : await artifact({...assessment,reportSha256:mc1.sha256});
+  const mapCoverage=coverage===null ? null : await artifact(coverageReport(view.summary,mapped,coverage));
+  return {view,paths,mapped,coverage,report,assessment,mc1,si1,mapCoverage};
+}
+
+// TU1 uses a separate evidence basis. Never adjust MC1 arrivals from this result.
+async function analyzeTiming({name,bytes},parameters) {
+  if (bytes.byteLength>2097152) throw Error('Use an ASCII file up to 2 MiB.');
+  const data=snapshot(bytes);
+  const options={...parameters};
+  const raw=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data);
+  const file={name,raw,sha256:await digest(data)};
+  const report=tuReport([],null,options,file,steeringReview);
+  return {report,tu1:await artifact(report)};
+}
+
+Object.assign($out, { compareSession: compareSession, compareView: compareView, compareReport: compareReport, sourceMapping: sourceMapping, topologyIndex: topologyIndex, sourceCoverage: sourceCoverage, coverageReport: coverageReport, independenceObservations: independenceObservations, independenceAssessment: independenceAssessment, repeatObservations: repeatObservations, repeatAssessment: repeatAssessment, tuReport: tuReport, steeringReview: steeringReview, contractVersion, analyzeSession, analyzeTiming });
+};
+$modules["tools/shared.mjs"] = ($out, $get) => {
+const { Buffer } = $get("web/shim.mjs");
+// Rules used by the tools.
+const { createHash } = $get("web/shim.mjs");
+const { appendFileSync, existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } = $get("web/shim.mjs");
+const { dirname, join, resolve, sep } = $get("web/shim.mjs");
+const { fileURLToPath, pathToFileURL } = $get("web/shim.mjs");
+
+const ROOT = realpathSync(join(dirname(fileURLToPath('')), '..'));
+// Below the core limits per session and file.
+const LIMITS = { sentences: 99000, lines: 240000, bytes: 31 * 1024 * 1024 };
+const LENGTHS = [1440, 720, 480, 360, 240, 180, 120, 60, 30, 10, 5, 1];                       // minutes
+
+const COMPARED = ['GGA', 'RMC', 'HDT', 'THS'];                                      // the types that the core compares
+const EVENT_TYPES = ['RSA', 'ROR', 'HTD', 'ETL', 'RPM', 'PRC', 'TRC', 'TRD', 'ALR', 'ALF'];   // read by events.mjs
+const DEFAULT_TYPES = [...COMPARED, ...EVENT_TYPES];
+// The files below a folder, for a message only. Folders that cannot be opened are passed over, and a large disk is not read to its end.
+function below(folder, limit = 20000) {
+  const found = [], open = [folder];
+  while (open.length && found.length < limit) {
+    const own = open.shift();
+    try { for (const e of readdirSync(own, { withFileTypes: true })) (e.isDirectory() ? open : found).push(join(own, e.name)); } catch { /* closed */ }
+  }
+  return found;
+}
+const add = (map, key, n = 1) => map.set(key, (map.get(key) ?? 0) + n);
+
+// Only these sentences count towards the limit of the core for comparisons.
+const COUNTED = new RegExp('\\$[A-Z]{2}(?:' + COMPARED.join('|') + '),', 'g');
+const compared = text => text.match(COUNTED)?.length ?? 0;
+
+function typePattern(types, flags = '') {
+  if (!types.length || types.some(t => !/^([A-Z]{2})?[A-Z]{3}$/.test(t))) throw Error('Types are three letters, or five with the talker.');
+  return new RegExp('\\$(' + types.map(t => t.length === 3 ? '[A-Z]{2}' + t : t).join('|') + '),', flags);
+}
+
+// Divide the text between two line feeds at every single carriage return, because the core ends a line there. Carriage returns at the edges
+// belong to the line end and are left out. Yields [text, offset] once for an empty line and otherwise for every part that holds text.
+function* atReturns(line) {
+  const parts = [...line.matchAll(/[^\r]+/g)];
+  if (!parts.length) yield ['', 0];
+  for (const p of parts) yield [p[0], p.index];
+}
+
+// Results stay outside the repository. Nothing is created here.
+function outside(path) {
+  const output = resolve(path);
+  let parent = output;
+  while (!existsSync(parent)) parent = dirname(parent);
+  const real = realpathSync(parent);
+  if (real === ROOT || real.startsWith(ROOT + sep)) throw Error('Choose an output folder outside the repository.');
+  return output;
+}
+
+// A new or empty folder.
+function outputFolder(path) {
+  const output = outside(path);
+  if (existsSync(output) && readdirSync(output).length) throw Error('The output folder is not empty. Nothing was changed.');
+  return output;
+}
+
+// Longest block that keeps every part within the core limits. `slots` maps a minute to its totals.
+function blockLength(slots) {
+  const length = LENGTHS.find(n => {
+    const blocks = new Map();
+    for (const [minute, s] of slots) {
+      const key = Math.floor(minute / n);
+      if (!blocks.has(key)) blocks.set(key, {});
+      for (const k in s) blocks.get(key)[k] = (blocks.get(key)[k] ?? 0) + s[k];
+    }
+    return [...blocks.values()].every(b => Object.keys(LIMITS).every(k => (b[k] ?? 0) <= LIMITS[k]));
+  });
+  if (!length) throw Error('One minute exceeds the core limits. Request fewer types.');
+  return length;
+}
+function blockName(key, length) {
+  const t = new Date(key * length * 60000).toISOString();
+  return t.slice(0, 13) + t.slice(14, 16);
+}
+
+// Write logs of `length` minutes, each with an index back to the original files. Lines arrive in the order of time.
+function blockWriter(output, length) {
+  const blocks = [];
+  let key = null, text = [], index = [];
+  const flush = () => {
+    if (key === null) return;
+    const name = blockName(key, length), bytes = Buffer.from(text.join(''), 'latin1');
+    writeFileSync(join(output, name + '.log'), bytes, { flag: 'wx' });
+    writeFileSync(join(output, name + '.index.tsv'), 'source\tline\tbyte\n' + index.join('\n') + '\n', { flag: 'wx' });
+    blocks.push({ name: name + '.log', lines: text.length, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') });
+  };
+  return {
+    add(minute, line, place) {
+      if (/[\r\n]/.test(line.slice(0, -1))) throw Error('A line of the log would end twice, so the index would be wrong. Nothing more was written.');
+      const now = Math.floor(minute / length);
+      if (now !== key) { flush(); key = now; text = []; index = []; }
+      text.push(line);
+      index.push(place);
+    },
+    close() { flush(); return blocks; }
+  };
+}
+
+function writeReport(output, columns, asides, report) {
+  mkdirSync(output, { recursive: true });
+  const path = join(output, 'set-aside.tsv');
+  writeFileSync(path, columns + '\n', { flag: 'wx' });
+  for (let i = 0; i < asides.length; i += 10000) appendFileSync(path, asides.slice(i, i + 10000).join('\n') + '\n');
+  writeFileSync(join(output, 'import.json'), JSON.stringify(report, null, 1) + '\n', { flag: 'wx' });
+}
+
+// Run `main` with parsed options when the file is started directly.
+function command(url, valued, main) {
+  if (!process.argv[1] || url !== pathToFileURL(realpathSync(process.argv[1])).href) return;
+  try {
+    const options = {}, rest = [];
+    for (const a of process.argv.slice(2)) {
+      const m = /^--([a-z]+)(?:=(.+))?$/.exec(a);
+      if (!m) rest.push(a);
+      else if (!(m[1] in valued) || valued[m[1]] !== (m[2] !== undefined)) throw Error('Unknown option ' + a);
+      else options[m[1]] = m[1] === 'types' ? m[2].split(',') : m[2] ?? true;
+    }
+    main(rest, options);
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+}
+
+Object.assign($out, { COMPARED, EVENT_TYPES, DEFAULT_TYPES, below, add, compared, typePattern, atReturns, outside, outputFolder, blockLength, blockName, blockWriter, writeReport, command });
+};
+$modules["core/src/mc1/session.mjs"] = ($out, $get) => {
+const { channelScan } = $get("core/src/capture/index.mjs");
+const { compareDecode } = $get("core/src/analysis/eligibility.mjs");
+const { utc, ptime, createGapCheck, assignSegments } = $get("core/src/mc1/continuity.mjs");
+
+// MC1/1. One analyst-defined session per load. Read only already captured bytes.
+// CI1 provides provenance. Never reconstruct an epoch from GNSS or a TAG clock.
+function compareSession(input,fixture=false){
+  if(!Array.isArray(input)||!input.length||input.length>1024)throw Error('Choose 1 to 1,024 files from one session.');
+  const used=new Set(),blocks=[], files=[], skipped=new Map(),headers={};
+  const counts={files:input.length,empty:0,frames:0,udp4:0,xorValid:0,udpWithoutValid:0,reviewLines:0,otherFrames:0,otherHeaders:0,eligible:0,rejected:0};
+  let total=0,records=0,clock='';
+  function exclude(reason,ref,header){
+    counts.rejected++;
+    if(!skipped.has(reason))skipped.set(reason,{reason,count:0,first:{...ref,header}});
+    const entry=skipped.get(reason); entry.count++;entry.last={...ref,header};
+  }
+  const checkGap=createGapCheck();
+  for(const [index,src] of input.entries()){
+    const {bytes:b,name,sha256}=src;
+    if(!b||typeof name!=='string'||!/^[a-f0-9]{64}$/.test(sha256))throw Error('Missing file identity.');
+    total+=b.length;
+    if(total>128*1024*1024)throw Error('Use one session up to 128 MiB.');
+    const file=index+1, meta={file,name,sha256,bytes:b.length};
+    files.push(meta);
+    if(!b.length){counts.empty++;meta.state='Empty · excluded';continue}
+    if(used.has(sha256))throw Error('Repeated file content at file '+file+'. Remove duplicate inputs.');
+    used.add(sha256);
+    const block={file,first:null,last:null,gaps:[],samples:[]};
+    let packet=0,withXor=0,lastXor=0,sampleTime=null;
+    const ts=t=>{
+      if(t===null)return;
+      if(block.first===null)block.first=t;
+      if(block.last!==null){
+        const gap=checkGap(block.last,t,file);
+        if(gap)block.gaps.push({...gap,file});
+      }
+      block.last=t;
+    };
+    const report=channelScan(b,(g,r)=>{
+      if(++records>500000)throw Error('Over 500,000 records. Split the session.');
+      if(r.packet){
+        if(packet!==r.packet){packet=r.packet;sampleTime=ptime(r.pcapSeconds);ts(sampleTime)}
+      }else{
+        sampleTime=r.logUTCText?utc(r.logUTCText):null;ts(sampleTime);
+      }
+      if(g.state!=='XOR OK')return;
+      const h=(g.layout.includes(' + TAG')?'TAG:':'raw:')+g.address.slice(1);
+      headers[h]=(headers[h]||0)+1;
+      if(r.packet&&lastXor!==packet){withXor++;lastXor=packet}
+      if(!/^\$[A-Z]{2}(?:RMC|GGA|HDT|THS)$/.test(g.address)||g.address.startsWith('$P')){
+        counts.otherHeaders++;return;
+      }
+      const [a,z]=r.sentenceRange;
+      const d=compareDecode(String.fromCharCode(...b.subarray(a,z)));
+      if(!d)throw Error('Unexpected header.');
+      const ref={file,packet:r.packet||null,line:r.line,range:r.range,sentence:r.sentenceRange};
+      if(d.reason)return exclude(d.reason,ref,d.header);
+      if(sampleTime===null)return exclude('Missing or invalid ISO Z arrival',ref,d.header);
+      if(!Object.keys(g.origin).length)return exclude('Unlabelled text path',ref,d.header);
+      if(++counts.eligible>100000)throw Error('Over 100,000 comparable observations. Split the session.');
+      block.samples.push({t:sampleTime,local:block.gaps.length,ref,origin:g.origin,layout:g.layout,...d});
+    });
+    const basis=report.kind==='Log'?'ISO Z':'PCAP';
+    if(clock&&clock!==basis)throw Error('Keep PCAP and text clocks in separate sessions.');
+    clock=basis;
+    if(basis==='ISO Z'&&input.length>1)throw Error('Use one ISO Z text log or one set of PCAPs.');
+    Object.assign(meta,{state:report.kind,firstNs:block.first===null?null:String(block.first),lastNs:block.last===null?null:String(block.last),
+      frames:report.frames,udp4:report.udp,xorValid:report.accepted,reviewLines:report.review,otherFrames:report.excluded,
+      udpWithoutValid:report.udp-withXor,eligible:block.samples.length});
+    for(const k of ['frames','udp4','xorValid','reviewLines','otherFrames','udpWithoutValid'])counts[k]+=meta[k];
+    if(block.first!==null)blocks.push(block);
+  }
+  if(!clock)throw Error('All selected files are empty.');
+  const {gaps,samples}=assignSegments(blocks,checkGap);
+  if(counts.xorValid!==counts.eligible+counts.rejected+counts.otherHeaders)throw Error('Accounting mismatch.');
+  return {summary:{schema:'SECURITE-MC1/1',build:'0.9.19-lab',fixture,clock,files,counts,headers,
+    segments:blocks.length?1+gaps.length:0,gaps,excluded:[...skipped.values()],
+    timeOrder:blocks.map(b=>b.file),offsets:'File, line and packet start at 1. Byte ranges are zero based, end excluded. Times in integer epoch ns.',
+    scope:'One session selected by the analyst. Arrival-time comparisons only. Device identities, independence, clock accuracy and cause are unresolved.'},samples};
+}
+
+Object.assign($out, { compareSession });
+};
+$modules["core/src/mc1/report.mjs"] = ($out, $get) => {
+const { comparePairs } = $get("core/src/mc1/matching.mjs");
+
+function compareView(session,pool){
+  const map=new Map();
+  for(const s of session.samples){
+    const origin={...s.origin};
+    if(pool&&origin.flow){
+      // Only remove the source port. Keep VLAN stack, source address, destination and all TAG labels.
+      const key=origin.flow.replace(/:\d+ → /,':* → ');
+      if(key===origin.flow)throw Error('Unknown endpoint notation. Use exact paths.');
+      origin.flow=key;
+    }
+    const key=JSON.stringify([s.header,s.layout,origin]);
+    if(!map.has(key)){
+      if(map.size>=8192)throw Error('Over 8,192 observed series. Use a shorter capture.');
+      map.set(key,{meta:{id:map.size+1,kind:s.kind,header:s.header,origin,layout:s.layout,count:0,paths:0},data:[],flows:new Set()});
+    }
+    const x=map.get(key);
+    x.flows.add(s.origin.flow||'text');
+    x.meta.paths=x.flows.size;x.meta.count++;x.data.push(s);
+  }
+  const groups=[...map.values()];
+  const summary={...session.summary,grouping:pool?'Ignore UDP source port only':'Exact observed paths',pooled:pool,series:groups.map(g=>g.meta)};
+  return {groups,summary};
+}
+
+function compareReport(view,l,r,windowMs){
+  const report={...view.summary,comparison:null};
+  if(l===null&&r===null)return report;
+  const a=view.groups[l-1],b=view.groups[r-1];
+  if(!Number.isInteger(l)||!Number.isInteger(r)||l===r||!a||!b||a.meta.kind!==b.meta.kind)
+    throw Error('Choose two different series of the same quantity.');
+  const {pairs,...stats}=comparePairs(a.data,b.data,windowMs);
+  const loc=x=>({...x.ref,tNs:String(x.t),seg:x.seg,flow:x.origin.flow||null});
+  report.comparison={series:[l,r],windowMs,gapThresholdNs:'10000000000',
+    method:'Reciprocal unique nearest within segment, inclusive window, no reuse. Sphere radius 6371000 m or absolute circular angle. Identical compares the exact field string after the header.',
+    ...stats,pairs:pairs.map(({l:i,r:j,...v})=>({left:loc(a.data[i]),right:loc(b.data[j]),...v}))};
+  return report;
+}
+
+Object.assign($out, { compareView, compareReport });
+};
+$modules["core/src/mapping/resolution.mjs"] = ($out, $get) => {
+const { key } = $get("core/src/mapping/path.mjs");
+const { readDeclaration } = $get("core/src/mapping/declarations.mjs");
+
+// Count exact observed paths against the declared validity interval.
+// Never assign a device from port grouping alone.
+function sourceMapping(view, bytes, sha256, vessel) {
+  const {declaration, index, start, end, v2} = readDeclaration(bytes, sha256, vessel);
+  // Pooling changes group metadata only. Count the original samples first so
+  // each exact path needs just one lookup, even for many conflicting rules.
+  function resolve({meta, data}) {
+    const counts = new Map();
+    for (const sample of data) {
+      const k = key(sample);
+      if (!counts.has(k)) counts.set(k, {origin:{...sample.origin}, inRange:0, outside:0});
+      const path = counts.get(k);
+      if (sample.t >= start && sample.t < end) path.inRange++;
+      else path.outside++;
+    }
+    const paths = [];
+    let status, first;
+    for (const [k, path] of counts) {
+      const candidates = path.inRange ? (index.get(k) || []) : [];
+      const [rule] = candidates;
+      path.rules = candidates.map(r => r.id);
+      if (!path.inRange) path.status = 'outside';
+      else if (path.outside) path.status = 'mixed';
+      else if (!rule) path.status = 'unmatched';
+      else if (candidates.length > 1) path.status = 'conflict';
+      else path.status = rule.device === null ? 'unknown' : 'declared';
+
+      if (!paths.length) {
+        status = path.status;
+        first = rule;
+      } else if (status !== path.status ||
+          ((status === 'declared' || status === 'unknown') &&
+           (first.device !== rule.device || first.multiplexer !== rule.multiplexer || first.receiver !== rule.receiver))) {
+        status = 'mixed';
+      }
+      paths.push(path);
+    }
+    return {id:meta.id, status, device:status === 'declared' ? first.device : null, paths};
+  }
+  // Retain all candidates for the observed paths (even for ambiguous results).
+  // The digest identifies the original file, not this session-specific excerpt.
+  const series = view.groups.map(resolve);
+  const referenced = new Set();
+  for (const s of series) for (const p of s.paths) for (const id of p.rules) referenced.add(id);
+  const rules = declaration.rules.filter(r => referenced.has(r.id));
+  const deviceIds = new Set(rules.map(r => r.device));
+  const receiverIds = new Set(rules.map(r => r.receiver));
+  const muxIds = new Set(rules.map(r => r.multiplexer));
+  return {
+    schema:v2 ? 'SECURITE-SM1-RESULT/2' : 'SECURITE-SM1-RESULT/1', sha256, confirmedVessel:vessel,
+    declaration:{
+      ...declaration, rules,
+      ...(v2 ? {receivers:declaration.receivers.filter(r => receiverIds.has(r.id))} : {}),
+      devices:declaration.devices.filter(d => deviceIds.has(d.id)),
+      multiplexers:declaration.multiplexers.filter(m => muxIds.has(m.id))
+    },
+    series,
+    scope:'SHA-256 identifies the full input. Declaration includes only candidates for exact observed paths with arrivals in [validFrom, validUntil). Operator declarations do not verify vessel or device identity, independence, timing accuracy or cause.'
+  };
+}
+
+Object.assign($out, { sourceMapping });
+};
+$modules["core/src/mapping/coverage.mjs"] = ($out, $get) => {
+const { key } = $get("core/src/mapping/path.mjs");
+const { readDeclaration } = $get("core/src/mapping/declarations.mjs");
+
+// Which declared rules were exercised by this recording? sourceMapping keeps only
+// the rules it used, so a declared path without observations is reported here.
+function sourceCoverage(view, bytes, sha256, vessel) {
+  const {declaration, start, end} = readDeclaration(bytes, sha256, vessel);
+  const seen = new Map();
+  for (const {data} of view.groups) for (const x of data) {
+    const k = key(x);
+    if (!seen.has(k)) seen.set(k, {inRange:0, outside:0});
+    seen.get(k)[x.t >= start && x.t < end ? 'inRange' : 'outside']++;
+  }
+  // Session totals count checksum-valid sentences, including the ones that MC1 rejected.
+  const headers = view.summary.headers;
+  const rules = declaration.rules.map(r => {
+    const {inRange, outside} = seen.get(key(r)) || {inRange:0, outside:0};
+    return {
+      id:r.id, status:inRange ? 'observed' : outside ? 'outside-only' : 'no-eligible-observation',
+      header:r.header, layout:r.layout, origin:r.origin,
+      device:r.device, multiplexer:r.multiplexer, ...('receiver' in r ? {receiver:r.receiver} : {}),
+      inRange, outside,
+      headerInSession:(headers['raw:' + r.header] || 0) + (headers['TAG:' + r.header] || 0)
+    };
+  });
+  const observed = rules.filter(r => r.status === 'observed').length;
+  return {declared:rules.length, observed, missing:rules.length - observed, rules};
+}
+
+// A separate export, because the MC1 and SM1 bytes must not change.
+function coverageReport(summary, mapped, coverage) {
+  const {vessel, revision, validFrom, validUntil} = mapped.declaration;
+  return {
+    schema:'SECURITE-SM1-COVERAGE/1', build:'0.9.23-lab', fixture:summary.fixture, mapSha256:mapped.sha256,
+    vessel, revision, validFrom, validUntil,
+    files:summary.files.map(({file, name, sha256}) => ({file, name, sha256})), ...coverage,
+    scope:'Counts eligible MC1 observations on each declared path. A rule without observations does not establish that a device was absent or failed.'
+  };
+}
+
+Object.assign($out, { sourceCoverage, coverageReport });
+};
+$modules["core/src/mapping/observations.mjs"] = ($out, $get) => {
+// MC1 keeps each series in arrival order. Use the original samples even when
+// group metadata masks source ports. No operator declaration filters this index.
+function topologyIndex(view) {
+  if (!Array.isArray(view?.groups)) throw Error('Open a session before inspecting paths.');
+  return view.groups.map((group, i) => {
+    const {meta, data} = group || {};
+    if (meta?.id !== i + 1 || !Array.isArray(data) || !data.length || meta.count !== data.length)
+      throw Error('Invalid MC1 series for the path index.');
+    const paths = new Map();
+    for (const sample of data) {
+      const {origin, t} = sample;
+      if (sample.header !== meta.header || sample.layout !== meta.layout || typeof t !== 'bigint' || !origin)
+        throw Error('Inconsistent observation in MC1 series.');
+      const key = JSON.stringify([origin.flow, origin.port, origin.object, origin.s]);
+      let path = paths.get(key);
+      if (!path) {
+        path = {origin:{...origin}, count:0, firstNs:String(t), lastNs:null};
+        paths.set(key, path);
+      }
+      path.count++;
+      path.lastNs = String(t);
+    }
+    if (paths.size !== meta.paths) throw Error('MC1 path count mismatch.');
+    return {id:meta.id, paths:[...paths.values()]};
+  });
+}
+
+// Return a bounded page, with counts and times for the entire selected path.
+// This also includes unpaired samples and arrivals outside a map's validity.
+function topologyEvidence(view, seriesId, origin, offset) {
+  if (!Array.isArray(view?.groups) || !Number.isSafeInteger(seriesId) || seriesId < 1)
+    throw Error('Choose a series from the current session.');
+  const group = view.groups[seriesId - 1];
+  if (group?.meta?.id !== seriesId || !Array.isArray(group.data) || !group.data.length ||
+      group.meta.count !== group.data.length)
+    throw Error('Series unavailable in the current view.');
+  if (!Number.isSafeInteger(offset) || offset < 0)
+    throw Error('Invalid observation offset.');
+  const keys = origin && typeof origin === 'object' && !Array.isArray(origin) ? Reflect.ownKeys(origin) : [];
+  if (!keys.length || !keys.every(k => ['flow','port','object','s'].includes(k) &&
+      typeof origin[k] === 'string' && origin[k].length > 0))
+    throw Error('Choose an exact recorded path.');
+
+  const rows = [];
+  let count = 0, first, last;
+  for (const sample of group.data) {
+    const path = sample.origin;
+    if (sample.header !== group.meta.header || sample.layout !== group.meta.layout ||
+        typeof sample.t !== 'bigint' || !path)
+      throw Error('Inconsistent observation in MC1 series.');
+    if (Object.keys(path).length !== keys.length ||
+        !keys.every(k => Object.hasOwn(path,k) && path[k] === origin[k])) continue;
+    if (count === 0) first = sample.t;
+    last = sample.t;
+    count++;
+    if (count <= offset || rows.length === 10) continue;
+
+    const {file, packet, line, range, sentence} = sample.ref;
+    rows.push({
+      file, packet, line, range:[...range], sentence:[...sentence],
+      tNs:String(sample.t), seg:sample.seg, flow:path.flow ?? null,
+      header:sample.header, kind:sample.kind, value:Array.isArray(sample.v) ? [...sample.v] : sample.v
+    });
+  }
+  if (!count) throw Error('Path unavailable in the selected series.');
+  if (offset >= count) throw Error('Observation offset outside the selected path.');
+  return {count, firstNs:String(first), lastNs:String(last), offset, rows};
+}
+
+Object.assign($out, { topologyIndex, topologyEvidence });
+};
+$modules["core/src/si1/observations.mjs"] = ($out, $get) => {
+// Descriptive counts only. These observations cannot identify a device or prove
+// source independence. The worker serializes this function without module scope.
+function independenceObservations(view, report) {
+  const c = report.comparison;
+  if (c === null) return null;
+
+  // Keep the original path under port grouping. Header is deliberately omitted
+  // so two different sentence types on one recorded path can be recognized.
+  function pathKey({layout, origin}) {
+    return JSON.stringify([layout, origin.flow, origin.object, origin.port, origin.s]);
+  }
+  function refKey({file, sentence}) {
+    return file + ':' + sentence[0] + ':' + sentence[1];
+  }
+  function index(id) {
+    const group = view.groups[id - 1];
+    if (group?.meta.id !== id) throw Error('Comparison series unavailable in this view.');
+    const paths = new Set(), flows = new Set(), samples = new Map();
+    for (const sample of group.data) {
+      paths.add(pathKey(sample));
+      if (sample.origin.flow) flows.add(sample.origin.flow);
+      samples.set(refKey(sample.ref), sample);
+    }
+    return {header:group.meta.header, paths, flows, samples};
+  }
+  function intersection(a, b) {
+    let count = 0;
+    for (const key of a) if (b.has(key)) count++;
+    return count;
+  }
+  function lookup(series, ref) {
+    const sample = series.samples.get(refKey(ref));
+    if (!sample || sample.seg !== ref.seg || sample.ref.packet !== ref.packet ||
+        (sample.origin.flow ?? null) !== ref.flow || String(sample.t) !== ref.tNs)
+      throw Error('Pair reference does not match the current recording.');
+    return sample;
+  }
+
+  const [a,b] = c.series.map(index);
+  const comparableFields = a.header.slice(2) === b.header.slice(2);
+  const pcap = view.summary.clock === 'PCAP';
+  const examples = {samePath:null, samePacket:null, identical:null, different:null};
+  const bodies = new Set();
+  const longestRun = {length:0, firstPair:null, lastPair:null};
+  let samePathPairs = 0, samePacketPairs = 0, sameFlowPairs = 0;
+  let run = 0, segment = null;
+  for (const [i,pair] of c.pairs.entries()) {
+    const number = i + 1;
+    const left = lookup(a,pair.left), right = lookup(b,pair.right);
+    if (pathKey(left) === pathKey(right)) {
+      samePathPairs++;
+      examples.samePath ??= number;
+    }
+    if (left.origin.flow && left.origin.flow === right.origin.flow) sameFlowPairs++;
+    if (left.ref.packet != null && left.ref.packet === right.ref.packet && left.ref.file === right.ref.file) {
+      samePacketPairs++;
+      examples.samePacket ??= number;
+    }
+
+    // Count adjacent MC1 pairs within one continuity segment. Intervening
+    // unpaired samples do not break this run. Keep the earliest run on ties.
+    if (!comparableFields) continue;
+    if (segment !== left.seg) run = 0;
+    segment = left.seg;
+    if (!pair.identical) {
+      examples.different ??= number;
+      run = 0;
+      continue;
+    }
+    examples.identical ??= number;
+    bodies.add(left.body);
+    if (++run > longestRun.length) {
+      longestRun.length = run;
+      longestRun.firstPair = number - run + 1;
+      longestRun.lastPair = number;
+    }
+  }
+  return {
+    series:[...c.series], windowMs:c.windowMs, matched:c.matched, identical:c.identical,
+    comparableFields, samePathPairs, samePacketPairs,
+    sharedPaths:intersection(a.paths,b.paths), paths:[a.paths.size,b.paths.size],
+    sharedFlows:pcap ? intersection(a.flows,b.flows) : null, sameFlowPairs:pcap ? sameFlowPairs : null,
+    distinctIdenticalBodies:comparableFields ? bodies.size : null,
+    longestRun:comparableFields ? longestRun : null, examples
+  };
+}
+
+Object.assign($out, { independenceObservations });
+};
+$modules["core/src/si1/report.mjs"] = ($out, $get) => {
+const { compareDeclarations } = $get("core/src/si1/declarations.mjs");
+const { assessEvidence } = $get("core/src/si1/assessment.mjs");
+
+// SI1 reads the active comparison. It never selects a rule, alters pairs or authenticates hardware.
+function independenceAssessment(summary, observations, mapped) {
+  if (!observations) return null;
+  const o = observations;
+  const declarations = compareDeclarations(o.series, mapped);
+  const assessment = assessEvidence(o, declarations);
+  const series = o.series.map(id => {
+    const {header, count} = summary.series[id-1];
+    return {id, header, eligible:count};
+  });
+  return {
+    schema:'SECURITE-SI1/1', build:'0.9.22-lab', fixture:summary.fixture, pooled:summary.pooled,
+    series, mapSha256:mapped?.sha256 ?? null, observations:o, declarations,
+    assessment,
+    reference:'Pair numbers are 1-based in comparison.pairs of the hashed MC1 report. Runs count consecutive matched pairs within one segment and may span unpaired samples. Field strings exclude header and checksum. Counts describe this selection only.'
+  };
+}
+
+Object.assign($out, { independenceAssessment });
+};
+$modules["core/src/si1/repeats.mjs"] = ($out, $get) => {
+// SI1/2. Look for one constant lag at which series A and B carry the same field
+// strings. The result does not depend on the MC1 pairing window.
+function repeatObservations(view, report) {
+  const c = report.comparison;
+  if (c === null) return null;
+  const SEARCH = 5e9, BIN = 2e7, PROBES = 2000, WORK = 2e7, CANDIDATES = 8, RUN = 60;
+
+  function load(id) {
+    const group = view.groups[id - 1];
+    if (group?.meta.id !== id) throw Error('Comparison series unavailable in this view.');
+    return {header:group.meta.header, data:group.data};
+  }
+  const [a, b] = c.series.map(load);
+  const base = {searchMs:SEARCH / 1e6, comparableFields:a.header.slice(2) === b.header.slice(2)};
+  if (!base.comparableFields) return {...base, complete:true, lag:null};
+
+  // Align every sample of the shorter series with the longer one, so a feed that
+  // was thinned out by a multiplexer is still tested in full.
+  const flip = b.data.length < a.data.length;
+  const sparse = flip ? b.data : a.data, dense = flip ? a.data : b.data;
+  const sign = flip ? 1 : -1;   // lag = arrival in B - arrival in A
+  const zero = sparse[0].t < dense[0].t ? sparse[0].t : dense[0].t;
+  const st = sparse.map(x => Number(x.t - zero)), dt = dense.map(x => Number(x.t - zero));
+  const value = x => Array.isArray(x.v) ? x.v.join() : x.v;
+
+  const steps = [];
+  for (let i = 1; i < dense.length; i++) if (dense[i].seg === dense[i-1].seg) steps.push(dt[i] - dt[i-1]);
+  steps.sort((x, y) => x - y);
+  const step = steps.length ? steps[steps.length >> 1] : 0;
+  const tolerance = Math.min(Math.max(step / 2, 1e6), SEARCH / 2);
+
+  function lowerBound(list, x) {
+    let lo = 0, hi = list.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (list[mid] < x) lo = mid + 1; else hi = mid;
+    }
+    return lo;
+  }
+
+  // 1. Candidate lags come from value changes only. Constant output fits any lag.
+  // MC1 segments are more than 10 s apart, so this search never joins two of them.
+  const changed = [];
+  for (let i = 1; i < sparse.length; i++)
+    if (sparse[i].seg === sparse[i-1].seg && value(sparse[i]) !== value(sparse[i-1])) changed.push(i);
+  const stride = Math.max(1, changed.length / PROBES);
+  const bodies = new Map();
+  for (const [j, x] of dense.entries()) {
+    if (!bodies.has(x.body)) bodies.set(x.body, []);
+    bodies.get(x.body).push(dt[j]);
+  }
+  const bins = new Map();
+  let work = 0;
+  for (let p = 0; p < changed.length; p += stride) {
+    const i = changed[Math.floor(p)], times = bodies.get(sparse[i].body);
+    if (!times) continue;
+    let last = null;
+    for (let k = lowerBound(times, st[i] - SEARCH); k < times.length && times[k] <= st[i] + SEARCH; k++) {
+      if (++work > WORK) return {...base, complete:false, lag:null};
+      const bin = Math.round(sign * (st[i] - times[k]) / BIN);
+      if (bin === last) continue;
+      last = bin;
+      bins.set(bin, (bins.get(bin) || 0) + 1);
+    }
+  }
+  const ranked = [...bins.keys()].map(k =>
+    [k * BIN, bins.get(k) + (bins.get(k-1) || 0) + (bins.get(k+1) || 0)]);
+  ranked.sort((x, y) => y[1] - x[1] || Math.abs(x[0]) - Math.abs(y[0]) || x[0] - y[0]);
+  const candidates = [];
+  for (const [lag] of ranked) {
+    if (candidates.every(x => Math.abs(x - lag) > tolerance / 2)) candidates.push(lag);
+    if (candidates.length === CANDIDATES) break;
+  }
+
+  // 2. Test each candidate against every sample, including the ones that disagree.
+  function align(lag) {
+    const out = {lag, same:0, different:0, unaligned:0, changes:0, reproduced:0, run:0,
+      first:null, last:null, conflict:null, lags:[]};
+    const strings = new Set();
+    let previous = null, run = 0, start = null;
+    for (let i = 0; i < sparse.length; i++) {
+      if (i && sparse[i].seg !== sparse[i-1].seg) { previous = null; run = 0; }
+      const target = st[i] - sign * lag, near = lowerBound(dt, target);
+      let best = -1, gap = Infinity, tied = false;
+      for (let k = near - 1; k <= near; k++) {
+        if (k < 0 || k >= dense.length || dense[k].seg !== sparse[i].seg) continue;
+        const d = Math.abs(dt[k] - target);
+        const outer = dense[k < near ? k - 1 : k + 1];
+        const twin = outer && outer.t === dense[k].t && outer.body !== dense[k].body;
+        if (d < gap) { best = k; gap = d; tied = Boolean(twin); }
+        else if (d === gap && dense[k].body !== dense[best].body) tied = true;
+      }
+      if (best < 0 || gap > tolerance || tied) { out.unaligned++; previous = null; run = 0; continue; }
+      const same = sparse[i].body === dense[best].body, now = {i, j:best, same};
+      if (same) {
+        out.same++; strings.add(sparse[i].body);
+        out.lags.push(sign * (st[i] - dt[best]));
+      } else out.different++;
+      if (previous && value(sparse[i]) !== value(sparse[i-1])) {
+        out.changes++;
+        if (same && previous.same) {
+          out.reproduced++;
+          if (!run++) start = previous;
+          if (run > out.run) { out.run = run; out.first = start; out.last = now; }
+        }
+      }
+      if (!same) { run = 0; out.conflict ??= now; }
+      previous = now;
+    }
+    out.strings = strings.size;
+    out.lags.sort((x, y) => x - y);
+    return out;
+  }
+  // A long unbroken run outranks scattered coincidences. It can be a feed that was
+  // forwarded for only part of the session, for example after a sensor changeover.
+  function better(x, y) {
+    if (!y || (x.run >= RUN) !== (y.run >= RUN)) return !y || x.run >= RUN;
+    const d = x.same - x.different - (y.same - y.different);
+    return d > 0 || (d === 0 && Math.abs(x.lag) < Math.abs(y.lag));
+  }
+  let best = null;
+  for (const lag of candidates) {
+    const first = align(lag);
+    if (better(first, best)) best = first;
+    if (!first.lags.length) continue;
+    const centre = first.lags[first.lags.length >> 1];
+    if (centre === lag || Math.abs(centre) > SEARCH) continue;
+    const second = align(centre);
+    if (better(second, best)) best = second;
+  }
+  const valueChanges = changed.length;
+  if (!best || !best.same) return {...base, complete:true, tested:sparse.length, valueChanges, lag:null};
+
+  const ref = x => ({...x.ref, tNs:String(x.t), seg:x.seg, flow:x.origin.flow || null});
+  const pair = x => x && (flip ? {left:ref(dense[x.j]), right:ref(sparse[x.i])} :
+    {left:ref(sparse[x.i]), right:ref(dense[x.j])});
+  const ms = x => Math.round(x) / 1e6;
+  return {
+    ...base, complete:true, tested:sparse.length, testedSeries:c.series[flip ? 1 : 0], valueChanges,
+    lag:{medianMs:ms(best.lags[best.lags.length >> 1]), minMs:ms(best.lags[0]), maxMs:ms(best.lags.at(-1)), toleranceMs:ms(tolerance)},
+    same:best.same, different:best.different, unaligned:best.unaligned, distinctStrings:best.strings,
+    changes:{compared:best.changes, reproduced:best.reproduced, longestRun:best.run},
+    examples:{first:pair(best.first), last:pair(best.last), different:pair(best.conflict)}
+  };
+}
+
+Object.assign($out, { repeatObservations });
+};
+$modules["core/src/si1/reading.mjs"] = ($out, $get) => {
+// SI1/2 extends the SI1/1 assessment. The paired counts, declarations and transport
+// findings stay as they were. Only the reading of repeated field strings changes.
+function repeatAssessment(base, repeats) {
+  if (!base) return null;
+  // Measured in tests/criteria.mjs: copies reproduced at least 0.96 of the value changes.
+  // Simulated independent sensors with 0.02 degrees of noise reached at most 0.66.
+  const criteria = {minimumChanges:20, minimumShare:0.95, minimumRun:60};
+  const r = repeats, n = x => x.toLocaleString('en-US');
+  const {compared = 0, reproduced = 0, longestRun = 0} = r.changes ?? {};
+  let pattern;
+  if (!r.comparableFields) pattern = 'different-formats';
+  else if (!r.complete) pattern = 'not-assessed';
+  else if (compared >= criteria.minimumChanges && reproduced >= criteria.minimumShare * compared) pattern = 'sustained';
+  else if (longestRun >= criteria.minimumRun) pattern = 'partial';
+  else if (r.valueChanges < criteria.minimumChanges || (r.lag && compared < criteria.minimumChanges)) pattern = 'too-few-changes';
+  else pattern = r.lag ? 'coincident' : 'none';
+
+  const at = r.lag ? (r.lag.medianMs === 0 ? 'the same arrival time' :
+    'a lag of ' + n(Math.abs(r.lag.medianMs)) + ' ms (' + (r.lag.medianMs > 0 ? 'B' : 'A') + ' later)') : '';
+  const reading = {
+    'different-formats':'The sentence formats differ. Exact repeats cannot be tested.',
+    'not-assessed':'The repeat search stopped at its work limit. Repeats were not assessed. Use a shorter recording.',
+    sustained:'One feed repeats the other. At ' + at + ', ' + n(reproduced) + ' of ' + n(compared) +
+      ' value changes match exactly. Check for forwarding or duplication.',
+    partial:'Part of one feed repeats the other. At ' + at + ', ' + n(longestRun) +
+      ' value changes in a row match exactly. Check for a changeover or temporary forwarding.',
+    'too-few-changes':(compared ? 'At ' + at + ', ' + n(reproduced) + ' of ' + n(compared) + ' value changes match exactly. ' : '') +
+      'At least ' + criteria.minimumChanges + ' comparable value changes are needed to tell a repeated feed from steady output.',
+    coincident:'Some field strings coincide, but at best ' + n(reproduced) + ' of ' + n(compared) +
+      ' value changes match. Separate sensors reading the same quantity can produce this.',
+    none:'No field string recurs at a constant lag up to 5 seconds. Reformatted values can hide a repeated feed.'
+  }[pattern];
+
+  const strong = pattern === 'sustained' || pattern === 'partial';
+  const reasons = base.assessment.reasons.slice(0, -1); // The last SI1/1 reason reads the paired strings.
+  const contradiction = strong && base.declarations.device === 'different';
+  if (strong) reasons.unshift(reading); else reasons.push(reading);
+  if (contradiction) reasons.unshift('The map names two devices, but one feed repeats the other. Check the declaration against the installation.');
+  const {reference, ...rest} = base;
+  return {
+    ...rest, schema:'SECURITE-SI1/2', build:'0.9.23-lab', repeats:{...r, criteria},
+    assessment:{...base.assessment, repeats:pattern, repeatReading:reading, contradictsMap:contradiction, reasons},
+    reference:reference + ' The repeat search covers all eligible samples and ignores the pairing window. Lag is arrival in B minus arrival in A. A value change is a different position or heading in consecutive samples of the tested series.'
+  };
+}
+
+Object.assign($out, { repeatAssessment });
+};
+$modules["core/src/temporal/report.mjs"] = ($out, $get) => {
+const { tuRequire, tuInt, tuKeys } = $get("core/src/temporal/guards.mjs");
+const { tuLog } = $get("core/src/temporal/sources.mjs");
+const { tuAnchors, tuInterval } = $get("core/src/temporal/uncertainty.mjs");
+
+function tuReport(book,bookHash,p,f=null,steeringReview,study){
+ const e=p.errorMs
+ tuRequire(e===null||tuInt(e,0,600000),'Use a whole total error bound from 0 to 600000 ms or leave it blank.')
+ const result={format:'TU1',version:'0.9.17-lab',parameters:p,source:null,analysis:null,correctionApplied:false,physicalDelayMs:null,cause:null}
+ if(p.mode==='case'){
+  tuKeys(p,'mode id errorMs angleCd jitterMs')
+  const d=book.find(z=>z.id===p.id)
+  tuRequire(d&&!f,'Unknown case or unexpected file.')
+  tuRequire(typeof study==='function','Casebook analysis requires a study adapter.')
+  study(result,book,bookHash,p,d,e)
+ }else{
+  tuRequire(f&&typeof f.name==='string'&&f.name.length<=255&&f.name.trim()&&!/[\x00-\x1f\x7f]/.test(f.name)&&/^[0-9a-f]{64}$/.test(f.sha256),'Missing source identity.')
+  tuRequire(typeof f.raw==='string'&&f.raw.length<=2097152&&!/[^\x20-\x7e\r\n]/.test(f.raw),'Use an ASCII file up to 2 MiB.')
+  tuRequire(typeof p.basis==='string'&&p.basis.trim()===p.basis&&p.basis.length>0&&p.basis.length<=140&&!/[\x00-\x1f\x7f]/.test(p.basis),'Supply a short evidence reference, up to 140 characters.')
+  result.source={name:f.name,sha256:f.sha256,bytes:f.raw.length}
+  if(p.mode==='anchors'){
+   tuKeys(p,'mode errorMs basis')
+   const x=tuAnchors(f.raw,e)
+   const steps=x.pairs.slice(1).map((pair,i)=>{
+    const prev=x.pairs[i],changeMs=pair.deltaMs-prev.deltaMs
+    const rangeMs=e===null?null:[changeMs-2*e,changeMs+2*e]
+    return {from:prev.id,to:pair.id,changeMs,rangeMs,
+            state:rangeMs===null?'unknown':rangeMs[0]>0?'increase':rangeMs[1]<0?'decrease':'unresolved'}
+   })
+   result.analysis={type:'anchors',...x,steps}
+  }else{
+   tuRequire(p.mode==='steering','Unknown input mode.')
+   tuKeys(p,'mode errorMs basis first last level direction maxGapMs')
+   const d=tuLog(f,p,steeringReview)
+   result.source.senders=d.senders
+   result.source.clock='UTC'
+   result.analysis=tuInterval(d,e)
+  }
+ }
+ return result
+}
+
+Object.assign($out, { tuReport });
+};
+$modules["core/src/temporal/steering.mjs"] = ($out, $get) => {
+const { auxiliary, envelope } = $get("core/src/protocols/nmea0183.mjs");
+// Integer microseconds. Never mix clocks on one axis.
+function loggerUs(s) {
+  const match =
+    /^(19[89]\d|20[0-7]\d)-\d\d-\d\dT[0-2]\d:[0-5]\d:[0-5]\d(?:\.(\d{1,6}))?Z$/.exec(
+      s,
+    );
+  if (!match) return null;
+  const base = Date.parse(s.slice(0, 19) + "Z");
+  if (
+    !Number.isFinite(base) ||
+    new Date(base).toISOString().slice(0, 19) !== s.slice(0, 19)
+  )
+    return null;
+  return base * 1000 + Number((match[2] || "").padEnd(6, "0"));
+}
+
+function nearestAcross(table,rows,a,b,tolerance){
+ const out=new Map(),ms=rows.map(r=>r.time?Date.parse(r.time.endsWith('Z')?r.time:r.time+'Z'):NaN)
+ function nearest(id,k){
+  let best=tolerance+1,winner=null
+  for(let j=-1;j<=1;j++){
+   const s=new Date(ms[id]+j*1000).toISOString().slice(0,19)
+   const ids=table.get(s)?.[k]||[]
+   for(const other of ids){
+    const d=Math.abs(ms[id]-ms[other])
+    if(d>tolerance)continue
+    if(d<best){best=d;winner=ids.length===1?other:null}
+    else if(d===best)winner=null
+   }
+  }
+  return winner
+ }
+ for(const [s,slot] of table){
+  if(slot[a]?.length!==1||slot[b]?.length>1)continue
+  const i=slot[a][0],j=nearest(i,b)
+  if(j!==null&&nearest(j,a)===i)out.set(s,[j])
+ }
+ return out
+}
+function rejectEquivalent(files){
+ const normalized=files.map(f=>f.raw.replace(/\r\n?/g,'\n').replace(/\n$/,''))
+ if(new Set(normalized).size<files.length)throw Error('Equivalent log contents, including possible line-ending copies. Review separately.')
+}
+// SR1 is deliberately separate from ST1. Never silently convert recorder time to UTC.
+function steeringReview(files,groups={}) {
+ rejectEquivalent(files)
+ const types=['HTD','RSA','ROT','HDT'], rows=[], buckets=new Map(), clocks=new Set()
+ const policy={sampleHz:1,maxSpreadMs:250,runSeconds:5,feedbackMinDeg:5,deltaDeg:3,rotMinDegMin:3,headingMinDeg:0.1}
+ const sources=files.map(({name,sha256})=>({name,sha256}))
+ if(!files.length||files.length>16||new Set(files.map(f=>f.sha256)).size!==files.length)throw Error('Choose 1–16 distinct files.')
+ let prior=null, reversed=false
+ for(const [file,f] of files.entries()){
+  if(!f.raw||/[^\x20-\x7e\r\n]/.test(f.raw))throw Error('Expected non-empty printable ASCII logs.')
+  prior=null
+  for(const m of f.raw.matchAll(/([^\r\n]*)(?:\r\n|\r|\n|$)/g)){
+   if(!m[0])continue
+   const raw=m[1],r={file,line:prior?prior.line+1:1,start:m.index,end:m.index+m[0].length,raw}
+   if(rows.length>=5000||raw.length>4096)throw Error('Limit 5,000 lines and 4,096 characters per line.')
+   rows.push(r)
+   const previous=prior
+   prior=r
+   r.last=previous?.last
+   const iso=raw.match(/^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z) ([!$].+)$/)
+   const wrap=raw.match(/^\d{3}(?:\/\d\d){5}\/\d{3}\/\d{6}:<([a-z]\d+,\d+,\d+)>:\d+:\d+:\d+:\d+\|(\d\d)\/(\d\d)\/(\d{4}) (\d\d:\d\d:\d\d\.\d{3}) ([!$].+)$/)
+   if(!iso&&!wrap){r.issue='Unsupported prefix';continue}
+   const stamp=iso?iso[1]:wrap[4]+'-'+wrap[3]+'-'+wrap[2]+'T'+wrap[5]+'Z'
+   r.clock=iso?'UTC':'Recorder DD/MM · zone unknown'
+   clocks.add(r.clock)
+   r.channel=wrap?.[1]||null
+   r.body=iso?iso[2]:wrap[6]
+   r.prefix=raw.slice(0,-r.body.length)
+   if(loggerUs(stamp)===null){r.issue='Invalid time';continue}
+   r.time=stamp.slice(0,23)
+   if(r.last && r.last>r.time)reversed=true
+   r.last=r.time
+   if(!envelope(r.body)){r.issue=/^[!$][^*]+\*[\da-f]{2}$/i.test(r.body)?'Checksum mismatch':'Malformed envelope';continue}
+   const a=r.body.slice(1,-3).split(','),k=r.kind=a[0].slice(-3)
+   if(!types.includes(k)){r.issue='Outside steering scope';continue}
+   let v
+   if(k==='HTD'){
+    // Narrow sample profile. Positive port magnitudes and signed port values are supported.
+    if(/^\$[A-Z]{2}HTD,/.test(r.body)&&a.length===18&&a[1]==='V'&&/^-?\d+(\.\d+)?$/.test(a[2])&&Math.abs(+a[2])<=90&&['L','R'].includes(a[3])&&!(a[3]==='R'&&+a[2]<0))
+     v=a[3]==='L'?-Math.abs(+a[2]):+a[2]
+   }else if(a.length===(k==='RSA'?5:3))v=auxiliary(r.body)?.value
+   if(!Number.isFinite(v)||Math.abs(v)>(k==='RSA'?90:720)){r.issue='Unsupported fields or status';continue}
+   r.value=v
+   const s=r.time.slice(0,19)
+   if(!buckets.has(s))buckets.set(s,{})
+   const b=buckets.get(s)
+   ;(b[k]??=[]).push(rows.length-1)
+  }
+ }
+ rows.forEach(r=>delete r.last)
+ const stop=clocks.size>1?'Mixed clock bases':reversed?'Time reversal within file':null
+ const frames=[],events=[]
+ const rules=[
+  ['Tracking difference',['HTD','RSA'],x=>Math.abs(x.HTD-x.RSA)>policy.deltaDeg],
+  ['Opposite turn',['RSA','ROT'],x=>Math.abs(x.RSA)>=policy.feedbackMinDeg&&Math.abs(x.ROT)>=policy.rotMinDegMin&&x.RSA*x.ROT<0],
+  ['Heading versus ROT',['ROT','HDT'],x=>Math.abs(x.ROT)>=policy.rotMinDegMin]
+ ]
+ const seconds=[...buckets.keys()].sort()
+ const gaps=[]
+ if(!stop)seconds.slice(1).forEach((s,i)=>{
+  const missing=(Date.parse(s+'Z')-Date.parse(seconds[i]+'Z'))/1000-1
+  if(missing>0)gaps.push({after:seconds[i],before:s,missing})
+ })
+ const edges=rules.map(([rule,keys,test])=>{
+  let streak=0,longest=0,run=[],paired=0,active=null,previous,signature
+  const [a,b]=keys
+  const dependency=!groups[a]||!groups[b]?'Unknown':groups[a]===groups[b]?'Shared group':'Distinct groups declared'
+  const matches=nearestAcross(buckets,rows,a,b,250)
+  if(!stop)for(const s of seconds){
+   const bucket=buckets.get(s),refs=keys.map(k=>bucket[k]||[])
+   const match=matches.get(s)
+   if(match)refs[1]=match
+   const rr=refs.map(ids=>rows[ids[0]])
+   const reason=refs.some(ids=>!ids.length)?'Missing':refs.some(ids=>ids.length>1)?'Ambiguous':Math.abs(Date.parse(rr[0].time+"Z")-Date.parse(rr[1].time+"Z"))>policy.maxSpreadMs?'Time spread':!match?'Ambiguous':null
+   const frame={s,rule,refs,reason}
+   frames.push(frame)
+   if(reason){streak=0;run=[];active=null;continue}
+   paired++
+   const x=Object.fromEntries(rr.map(r=>[r.kind,r.value]))
+   const sig=JSON.stringify(rr.map(r=>[r.channel,r.body.slice(1,6),a==='HTD'||r.kind==='HDT'?0:Math.sign(r.value)]))
+   if(previous!==Date.parse(s+'Z')-1000||sig!==signature){streak=0;run=[];active=null}
+   longest=Math.max(longest,++streak)
+   previous=Date.parse(s+'Z');signature=sig
+   if(!test(x)){run=[];active=null;continue}
+   run.push({s,x,refs})
+   if(run.length>policy.runSeconds)run.shift()
+   if(run.length<policy.runSeconds)continue
+   let delta=null
+   if(b==='HDT'){
+    delta=((x.HDT-run[0].x.HDT+540)%360)-180
+    if(Math.abs(delta)<policy.headingMinDeg||Math.abs(delta)===180||delta*x.ROT>=0){active=null;continue}
+   }
+   if(!active){
+    active={rule,dependency,from:run[0].s,to:s,firstWindow:run.slice(),delta}
+    events.push(active)
+   }else active.to=s
+  }
+  return {rule,a,b,dependency,paired,longest,excluded:stop?null:buckets.size-paired,episodes:events.filter(e=>e.rule===rule).length}
+ })
+ // Context never removes an event or changes recorder times.
+ policy.followUpSeconds=8
+ policy.confirmSamples=2
+ policy.preSamples=2
+ const byRule=new Map(rules.map(([name])=>[name,new Map()]))
+ for(const f of frames)byRule.get(f.rule).set(f.s,f)
+ function context(e){
+  if(e.rule===rules[2][0])return null
+  const index=byRule.get(e.rule),start=Date.parse(e.from+'Z')
+  const sample=i=>{
+   const f=index.get(new Date(start+1000*i).toISOString().slice(0,19))
+   if(!f||f.reason)return null
+   const pair=f.refs.map(ids=>rows[ids[0]])
+   return {a:pair[0].value,b:pair[1].value,refs:f.refs.flat(),
+    source:JSON.stringify(pair.map(r=>[r.channel,r.body.slice(1,6)]))}
+  }
+  const now=sample(0),prior=[sample(-2),sample(-1)]
+  const result={status:'Insufficient history',refs:[],elapsedMs:null}
+  if(prior.some(p=>!p||p.source!==now.source))return result
+  result.refs=prior.flatMap(p=>p.refs)
+  if(e.rule==='Opposite turn'){
+   let reversed=false,run=0
+   result.refs=[]
+   for(let i=1;i<=10;i++){
+    const p=sample(-i)
+    if(!p||p.source!==now.source||p.b*now.b<=0||Math.abs(p.b)<3)break
+    result.refs.unshift(...p.refs)
+    run=p.a*now.a<0&&Math.abs(p.a)>=5?run+1:0
+    if(run===2){reversed=true;break}
+   }
+   result.status=reversed?'Rudder reversed during continuing turn':'No qualifying reversal'
+   return result
+  }
+  if(!prior.every(p=>p.a===prior[0].a&&Math.abs(p.a-p.b)<=3&&Math.abs(p.a-now.a)>3)){
+   result.status='No qualifying order step'
+   return result
+  }
+  let first=null,moved=false
+  for(let i=0;i<=policy.followUpSeconds;i++){
+   const p=sample(i)
+   if(!p||p.source!==now.source||p.a!==now.a){
+    result.status='Follow-up interrupted'
+    return result
+   }
+   result.refs.push(...p.refs)
+   if(Math.abs(p.b-prior[1].b)>0.1)moved=true
+   if(Math.abs(p.b-now.a)>3){first=null;continue}
+   if(first!==null){
+    result.status='Feedback reached order band'
+    result.elapsedMs=Date.parse(rows[first].time+'Z')-Date.parse(rows[now.refs[0]].time+'Z')
+    return result
+   }
+   first=p.refs[1]
+  }
+  result.status=moved?'Movement without confirmed recovery':'No confirmed recovery in window'
+  return result
+ }
+ for(const e of events)e.context=context(e)
+ const orders=steeringOrders(rows,frames,stop)
+ const timing=steeringTiming(rows,frames,edges,orders,[...clocks])
+ return {format:'SR1',version:'0.9.14',policy,sources,groups,clocks:[...clocks],stop,gaps,rows,frames,edges,events,orders,timing}
+}
+
+// An order can be observable even when no five-sample alarm was triggered.
+// A recorder without a time zone retains its local clock basis.
+function steeringOrders(rows,frames,stop){
+ const policy={bandDeg:3,movementDeg:0.1,confirmationSamples:2}
+ const ledger={stop,policy,validHTD:0,invalidHTD:0,ambiguousHTD:0,baselines:0,
+  unchanged:0,candidates:0,confirmed:0,interrupted:0,excluded:0,items:[]}
+ const rejected=new Map()
+ for(const [id,r] of rows.entries()){
+  if(r.issue&&r.time&&(r.kind==='RSA'||/^\$[A-Z]{2}RSA,/.test(r.body))){
+   const s=r.time.slice(0,19)
+   if(!rejected.has(s))rejected.set(s,[])
+   rejected.get(s).push(id)
+  }
+  if(r.kind==='HTD'&&!r.issue)ledger.validHTD++
+  if(r.issue&&(r.kind==='HTD'||/^\$[A-Z]{2}HTD,/.test(r.body)))ledger.invalidHTD++
+ }
+ if(stop)return ledger
+ const tick=s=>Date.parse(s+'Z')
+ const sameSource=(a,b)=>a.file===b.file&&a.channel===b.channel&&a.body.slice(1,6)===b.body.slice(1,6)
+ function discontinuity(a,b){
+  if(tick(b.f.s)-tick(a.f.s)!==1000)return 'Order gap'
+  if(!sameSource(a.h,b.h))return 'Order source changed'
+  if(a.mode!==b.mode)return 'Mode changed'
+  if(a.f.reason==='Missing'&&rejected.has(a.f.s))return 'Baseline feedback rejected'
+  if(a.f.reason)return 'Baseline unavailable'
+  if(b.f.reason==='Missing'&&rejected.has(b.f.s))return 'Feedback rejected'
+  if(b.f.reason)return 'Feedback '+b.f.reason.toLowerCase()
+  if(!sameSource(a.r,b.r))return 'Feedback source changed'
+  return null
+ }
+ let prior=null,open=null,inBand=null
+ function cite(f){
+  open.refs.push(...f.refs[0],...f.refs[1])
+  if(f.reason==='Missing'&&rejected.has(f.s))open.refs.push(...rejected.get(f.s))
+ }
+ function close(status,reason){
+  open.status=status
+  open.reason=reason
+  open.refs=[...new Set(open.refs)].sort((a,b)=>a-b)
+  ledger[status]++
+  open=null
+  inBand=null
+ }
+ function consume(frame){
+  const r=frame.r
+  const delay=tick(r.time)-tick(open.time)
+  if(delay<0)return
+  open.samples++
+  open.sampleRefs.push(frame.f.refs[1][0])
+  open.lastDeg=r.value
+  open.errorDeg=open.targetDeg-r.value
+  const shift=r.value-open.startDeg
+  if(open.firstMovementMs===null&&Math.abs(shift)>policy.movementDeg+1e-9){
+   open.firstMovementMs=delay
+   open.initialMotion=open.targetDeg===open.startDeg?'from target':
+    Math.sign(shift)===Math.sign(open.targetDeg-open.startDeg)?'toward':'away'
+  }
+  if(Math.abs(open.errorDeg)>policy.bandDeg){inBand=null;return}
+  if(open.firstEntryMs===null)open.firstEntryMs=delay
+  if(inBand===null){inBand=delay;return}
+  open.confirmedEntryMs=inBand
+  open.confirmationMs=delay
+  close('confirmed','Two in band')
+ }
+ for(const f of frames){
+  if(f.rule!=='Tracking difference'||!f.refs[0].length)continue
+  if(f.refs[0].length!==1){
+   if(open){cite(f);close('interrupted','Ambiguous order')}
+   ledger.ambiguousHTD+=f.refs[0].length
+   prior=null
+   continue
+  }
+  const ref=f.refs[0][0],h=rows[ref],mode=h.body.split(',')[4]
+  const curr={f,ref,h,mode,r:f.reason?null:rows[f.refs[1][0]]}
+  if(!prior){ledger.baselines++;prior=curr;continue}
+  const changed=h.value!==prior.h.value
+  const reason=discontinuity(prior,curr)
+  if(open){
+   cite(f)
+   if(reason||changed)close('interrupted',reason||'New order')
+   else consume(curr)
+  }
+  if(changed){
+   open={id:++ledger.candidates,commandRef:ref,previousRef:prior.ref,time:h.time,mode,
+    previousDeg:prior.h.value,targetDeg:h.value,direction:h.value>prior.h.value?'increasing':'decreasing',
+    startDeg:null,firstMovementMs:null,initialMotion:null,firstEntryMs:null,confirmedEntryMs:null,
+    confirmationMs:null,lastDeg:null,errorDeg:null,samples:0,refs:[],startRef:null,sampleRefs:[]}
+   ledger.items.push(open)
+   cite(prior.f)
+   cite(f)
+   if(reason)close('excluded',reason)
+   else if(tick(prior.r.time)>=tick(h.time))close('excluded','Baseline not earlier')
+   else{
+    open.startRef=prior.f.refs[1][0]
+    open.startDeg=prior.r.value
+    consume(curr)
+   }
+  }else ledger.unchanged++
+  prior=curr
+ }
+ if(open)close('interrupted','End of recording')
+ return ledger
+}
+
+// Signed differences use recorder prefixes only. Common arithmetic on civil
+// timestamps preserves local offsets without assigning them a UTC zone.
+function steeringTiming(rows,frames,edges,orders,clockBases){
+ const streams=new Map(),millis=[]
+ for(const [id,r] of rows.entries()){
+  if(r.issue)continue
+  millis[id]=Date.parse(r.time+'Z')
+  const talker=r.body.slice(1,3)
+  const key=JSON.stringify([r.file,r.channel,talker,r.kind])
+  if(!streams.has(key))streams.set(key,{file:r.file,channel:r.channel,talker,kind:r.kind,firstRef:id,lastRef:id,count:0})
+  const stream=streams.get(key)
+  stream.lastRef=id
+  stream.count++
+ }
+ const changes=new Set(orders.items.map(x=>x.commandRef))
+ const feedback=new Map()
+ const links=edges.map(({rule,a,b})=>{
+  const out={rule,a,b,paired:0,crossSecond:0,rightBeforeLeft:0,preCommandPairs:a==='HTD'?0:null,
+   minSignedMs:null,maxSignedMs:null,minRefs:null,maxRefs:null}
+  for(const f of frames){
+   if(f.rule!==rule||f.reason)continue
+   const [i,j]=f.refs.map(r=>r[0]),ms=millis[i]-millis[j]
+   out.paired++
+   if(rows[i].time.slice(0,19)!==rows[j].time.slice(0,19))out.crossSecond++
+   if(ms>0)out.rightBeforeLeft++
+   if(a==='HTD'&&changes.has(i)){
+    feedback.set(i,j)
+    if(ms>0)out.preCommandPairs++
+   }
+   if(out.minSignedMs===null||ms<out.minSignedMs){out.minSignedMs=ms;out.minRefs=[i,j]}
+   if(out.maxSignedMs===null||ms>out.maxSignedMs){out.maxSignedMs=ms;out.maxRefs=[i,j]}
+  }
+  return out
+ })
+ const offsets=orders.items.map(({id,commandRef,startRef,sampleRefs})=>{
+  const pairedRef=feedback.get(commandRef)??null,firstRef=sampleRefs[0]??null
+  const delta=i=>i===null?null:millis[i]-millis[commandRef]
+  return {id,commandRef,startRef,startOffsetMs:delta(startRef),pairedRef,pairedOffsetMs:delta(pairedRef),
+   firstRef,firstOffsetMs:delta(firstRef)}
+ })
+ return {basis:'Recorder prefixes',clockBases,stop:orders.stop,deviceTimeAvailable:false,
+  latencyCorrectionApplied:false,groupEvidence:'Analyst declarations only',signedConvention:'Left minus right',orderConvention:'RSA minus HTD',
+  streams:[...streams.values()],links,orders:offsets}
+}
+
+
+
+Object.assign($out, { steeringReview: steeringReview });
+};
+$modules["core/src/capture/index.mjs"] = ($out, $get) => {
+{ const $m = $get("core/src/capture/pcap.mjs"); Object.assign($out, { channelPcap: $m.channelPcap }); }
+{ const $m = $get("core/src/capture/scan.mjs"); Object.assign($out, { channelScan: $m.channelScan }); }
+
+Object.assign($out, {  });
+};
+$modules["core/src/protocols/sentence.mjs"] = ($out, $get) => {
+// Preserve empty fields and the unnormalised body, including on checksum errors.
+// Standard five-letter headers only. This does not decide measurement eligibility.
+function decodeSentence(sentence) {
+  if (typeof sentence !== 'string') return null;
+  const match = /^([!$])([A-Z]{5}),/.exec(sentence);
+  if (!match) return null;
+  const [, delimiter, header] = match;
+  const star = sentence.indexOf('*');
+  const body = sentence.slice(7, star < 0 ? sentence.length : star);
+  const skip = error => ({delimiter, header, body, error, fields: null});
+  if (sentence.length > 4096 || star !== sentence.length - 3 ||
+      !/^[0-9a-fA-F]{2}$/.test(sentence.slice(-2)) || /[^ -~]/.test(body))
+    return skip('Malformed envelope');
+  let xor = 0;
+  for (let i = 1; i < star; i++) xor ^= sentence.charCodeAt(i);
+  if (xor !== parseInt(sentence.slice(-2), 16)) return skip('XOR mismatch');
+  const f = [header, ...body.split(',')];
+
+  return {delimiter, header, body, error: '', fields: f};
+}
+
+Object.assign($out, { decodeSentence });
+};
+$modules["core/src/protocols/nmea0183.mjs"] = ($out, $get) => {
+// Independent 0.9.22 track and auxiliary decoders. No grouping or clock alignment.
+function coord(s, h, lat) {
+  if (
+    !(lat ? /^\d{4}(\.\d+)?$/ : /^\d{5}(\.\d+)?$/).test(s) ||
+    !(lat ? ["N", "S"] : ["E", "W"]).includes(h)
+  )
+    return NaN;
+  let m = +s % 100,
+    v = Math.floor(+s / 100) + m / 60;
+  return m >= 60 || v > (lat ? 90 : 180)
+    ? NaN
+    : v * ("SW".includes(h) ? -1 : 1);
+}
+function parse(line, i) {
+  let match = line.match(/^\$([A-Z]{2}RMC,[^*]+)\*([0-9a-fA-F]{2})$/);
+  if (
+    !match ||
+    [...match[1]].reduce((a, c) => a ^ c.charCodeAt(0), 0) !==
+      parseInt(match[2], 16)
+  )
+    return;
+  let [, t, status, a, b, c, d, sog, , date, , , mode] = match[1].split(",");
+  if (
+    status !== "A" ||
+    ["N", "E", "M", "S"].includes(mode) ||
+    !/^([01]\d|2[0-3])[0-5]\d[0-5]\d(\.\d{1,3})?$/.test(t) ||
+    !/^\d{6}$/.test(date)
+  )
+    return;
+  let lat = coord(a, b, true),
+    lon = coord(c, d, false),
+    y = +date.slice(4),
+    month = +date.slice(2, 4),
+    day = +date.slice(0, 2);
+  let ms = Date.UTC(
+    y + (y < 80 ? 2000 : 1900),
+    month - 1,
+    day,
+    +t.slice(0, 2),
+    +t.slice(2, 4),
+    +t.slice(4, 6),
+    +t.slice(7).padEnd(3, "0"),
+  );
+  if (
+    !Number.isFinite(lat + lon) ||
+    new Date(ms).getUTCDate() !== day ||
+    month < 1 ||
+    month > 12
+  )
+    return;
+  return {
+    line: i + 1,
+    ms,
+    lat,
+    lon,
+    sog: /^\d+(\.\d+)?$/.test(sog) && Number.isFinite(+sog) ? +sog : null,
+    raw: line,
+  };
+}
+function ais(fields) {
+  const [id, total, part, , , body, pad] = fields;
+  if (
+    fields.length !== 7 ||
+    total !== "1" ||
+    part !== "1" ||
+    pad !== "0" ||
+    !/^[0-W`-w]{28}$/.test(body)
+  )
+    return;
+  const bits = Array.from(body, (c) => {
+    const v = c.charCodeAt(0) - 48;
+    return (v > 39 ? v - 8 : v).toString(2).padStart(6, "0");
+  }).join("");
+  const n = (offset, size) => parseInt(bits.slice(offset, offset + size), 2);
+  const signed = (o, w) => n(o, w) - (bits[o] === "1" ? 2 ** w : 0);
+  const type = n(0, 6),
+    mmsi = n(8, 30);
+  if (type < 1 || type > 3 || !mmsi || mmsi > 999999999) return;
+  const lon = signed(61, 28) / 600000,
+    lat = signed(89, 27) / 600000;
+  const available = Math.abs(lon) <= 180 && Math.abs(lat) <= 90;
+  const sog = n(50, 10),
+    cog = n(116, 12),
+    heading = n(128, 9),
+    sec = n(137, 6);
+  return {
+    kind: id.slice(-3),
+    type,
+    mmsi: String(mmsi).padStart(9, "0"),
+    lon: available ? lon : null,
+    lat: available ? lat : null,
+    sog: sog === 1023 ? null : sog / 10,
+    speedLowerBound: sog === 1022,
+    cog: cog < 3600 ? cog / 10 : null,
+    heading: heading < 360 ? heading : null,
+    sec: sec < 60 ? sec : null,
+  };
+}
+function auxiliary(line) {
+  const m = line.match(/^([!$])([^*]+)\*([0-9A-Fa-f]{2})$/);
+  if (
+    !m ||
+    [...m[2]].reduce((a, c) => a ^ c.charCodeAt(0), 0) !== parseInt(m[3], 16)
+  )
+    return;
+  const a = m[2].split(","),
+    kind = a[0].slice(-3);
+  if (m[1] === "!") return /^AIVD[MO]$/.test(a[0]) ? ais(a) : undefined;
+  if (!/^[A-Z]{5}$/.test(a[0])) return;
+  const num = (v) => (/^[+-]?\d+(\.\d+)?$/.test(v) && isFinite(+v) ? +v : NaN);
+  const v = num(a[1]);
+  if (kind === "HDT" && a[2] === "T" && v >= 0 && v < 360)
+    return { kind, value: v };
+  if (kind === "ROT" && a[2] === "A" && Number.isFinite(v))
+    return { kind, value: v };
+  if (kind === "RSA" && a[2] === "A" && Math.abs(v) <= 180)
+    return { kind, value: v };
+  if (kind === "VHW" && a[6] === "N" && num(a[5]) >= 0)
+    return { kind, value: num(a[5]) };
+  if (
+    kind === "GGA" &&
+    /^([01]\d|2[0-3])[0-5]\d[0-5]\d(\.\d+)?$/.test(a[1]) &&
+    /^[1-8]$/.test(a[6])
+  ) {
+    const lat = coord(a[2], a[3], true),
+      lon = coord(a[4], a[5], false);
+    if (Number.isFinite(lat + lon))
+      return { kind, lat, lon, utc: a[1], quality: +a[6] };
+  }
+}
+// A syntactically valid envelope is transparent to the RMC track unless
+// the sentence IS an RMC that failed its domain checks.
+function envelope(raw) {
+  const m = raw.match(/^[!$]([A-Z0-9]{3,10},[ -~]*)\*([0-9a-fA-F]{2})$/);
+  if (!m || m[1].includes("*")) return false;
+  let check = 0;
+  for (let i = 0; i < m[1].length; i++) check ^= m[1].charCodeAt(i);
+  return check === parseInt(m[2], 16);
+}
+
+
+
+Object.assign($out, { parseRmc: parse, auxiliary: auxiliary, envelope: envelope });
+};
+$modules["core/src/analysis/eligibility.mjs"] = ($out, $get) => {
+const { decodeSentence } = $get("core/src/protocols/sentence.mjs");
+
+// Comparison eligibility for the fields actually compared. CI1 retains all
+// inventory records. The matching clock is supplied outside this function.
+function compareDecode(sentence) {
+  return eligibility(decodeSentence(sentence));
+}
+
+// Input is a decoder result. Out-of-scope records stay null even on bad XOR.
+function eligibility(record) {
+  if (!record || record.delimiter !== '$') return null;
+  const {header, body, fields: f, error} = record;
+  const match = /^(?!P)[A-Z]{2}(RMC|GGA|HDT|THS)$/.exec(header);
+  if (!match) return null;
+  const type = match[1];
+  const kind = type === 'RMC' || type === 'GGA' ? 'position' : 'heading';
+  const skip = reason => ({header, kind, body, v: null, reason});
+  const use = v => ({header, kind, body, v, reason: ''});
+
+  if (error) return skip(error);
+
+  if (kind === 'heading') {
+    if (f.length !== 3) return skip('Heading field count');
+    if (type === 'HDT' && f[2] !== 'T') return skip('HDT true marker missing');
+    if (type === 'THS' && f[2] !== 'A') {
+      if (f[2] === 'S') return skip('THS simulator');
+      if (f[2] === 'V') return skip('THS invalid status');
+      return skip('THS mode unsupported');
+    }
+    if (!/^\d{1,3}(?:\.\d{1,9})?$/.test(f[1]) || Number(f[1]) >= 360)
+      return skip('Invalid true heading');
+    return use(Number(f[1]));
+  }
+
+  if (type === 'RMC') {
+    if (f[2] === 'V') return skip('RMC void');
+    if (f[2] !== 'A') return skip('RMC status missing or unknown');
+    if (f.length < 12 || f.length > 14) return skip('RMC field count');
+    // No mode field is allowed for older RMC. A supplied blank field is
+    // treated as unresolved. S in field 12 and S in field 13 differ.
+    if (f[12] === 'S') return skip('RMC simulator');
+    if (f[12] === 'N') return skip('RMC invalid mode');
+    if (f.length >= 13 && !/^[ADFRP]$/.test(f[12])) return skip('RMC mode unsupported');
+    if (f.length === 14 && f[13] !== 'S') return skip('RMC navigation status not safe or unknown');
+    if (!/^\d{6}$/.test(f[9])) return skip('Invalid RMC date');
+    const day = Number(f[9].slice(0, 2)), month = Number(f[9].slice(2, 4));
+    const yy = Number(f[9].slice(4));
+    // Only for checking the calendar date. Never assign the RMC date to PCAP.
+    const year = yy + (yy < 80 ? 2000 : 1900);
+    if (month < 1 || month > 12 || day < 1 ||
+        day > new Date(Date.UTC(year, month, 0)).getUTCDate())
+      return skip('Invalid RMC date');
+  } else {
+    if (f[6] === '0') return skip('GGA no fix');
+    if (f[6] === '8') return skip('GGA simulator');
+    if (!/^[1-5]$/.test(f[6])) return skip('GGA fix missing or unsupported');
+    if (f.length !== 15) return skip('GGA field count');
+  }
+  if (!/^(?:[01]\d|2[0-3])[0-5]\d[0-5]\d(?:\.\d{1,9})?$/.test(f[1]))
+    return skip('Invalid or unsupported UTC field');
+
+  function degrees(text, hemi, lat) {
+    const pattern = lat ? /^\d{4}(?:\.\d{1,9})?$/ : /^\d{5}(?:\.\d{1,9})?$/;
+    if (!pattern.test(text) || !(lat ? /^[NS]$/ : /^[EW]$/).test(hemi)) return null;
+    const size = lat ? 2 : 3, limit = lat ? 90 : 180;
+    const d = Number(text.slice(0, size)), minutes = Number(text.slice(size));
+    if (minutes >= 60 || d > limit || (d === limit && minutes !== 0)) return null;
+    const value = d + minutes / 60;
+    return value === 0 || hemi === 'N' || hemi === 'E' ? value : -value;
+  }
+  const i = type === 'RMC' ? 3 : 2;
+  const lat = degrees(f[i], f[i + 1], true), lon = degrees(f[i + 2], f[i + 3], false);
+  if (lat === null || lon === null) return skip('Invalid or missing coordinates');
+  return use([lat, lon]);
+}
+
+Object.assign($out, { compareDecode, eligibility });
+};
+$modules["core/src/temporal/uncertainty.mjs"] = ($out, $get) => {
+const { tuRequire } = $get("core/src/temporal/guards.mjs");
+const { requireStep } = $get("core/src/temporal/tolerances.mjs");
+const { readAnchors } = $get("core/src/temporal/sources.mjs");
+
+// Only explicit, jointly identified events from one clock segment are comparable.
+// A positive delta means B's stamp is later than A's. No timestamps are changed.
+function tuAnchors(raw, boundMs) {
+  if (boundMs !== null &&
+      (!Number.isInteger(boundMs) || boundMs < 0 || boundMs > 600000)) {
+    throw Error('Use a whole error bound from 0 to 600000 ms or leave it unknown.');
+  }
+  const {pairs, min, max, segment} = readAnchors(raw);
+  // Intersect the closed intervals [delta - E, delta + E]. E is the combined
+  // error per pair. The minimum feasible integer E is only a sensitivity limit.
+  const spanMs = max - min;
+  const minErrorMs = Math.ceil(spanMs / 2);
+  let lowMs = null, highMs = null, state = 'unknown';
+  if (boundMs !== null) {
+    if (boundMs < minErrorMs) state = 'inconsistent';
+    else {
+      state = 'compatible';
+      lowMs = max - boundMs;
+      highMs = min + boundMs;
+    }
+  }
+  return {pairs, lowMs, highMs, state, minErrorMs, spanMs, segment};
+}
+
+function tuDirection(ab){return ab[0]>0?'a-first':ab[1]<0?'b-first':'unresolved'}
+function tuDifference(a,b){return [b[0]-a[1],b[1]-a[0]]}
+function tuIntersections(deltas,e){
+ const hi=Math.max(...deltas),lo=Math.min(...deltas),spanMs=hi-lo
+ const common=e!==null&&hi-e<=lo+e
+ return {spanMs,minErrorMs:Math.ceil(spanMs/2),state:e===null?'unknown':common?'compatible':'inconsistent',
+         lowMs:common?hi-e:null,highMs:common?lo+e:null}
+}
+function tuCross(spec,gap,pad){
+ if(spec.marker){
+  const t=spec.marker.t
+  return {name:spec.name,level:null,direction:null,marker:true,events:[{rangeMs:[t,t],refs:[spec.marker]}],maxStepMs:null}
+ }
+ const {name,points,level,direction:d}=spec
+ tuRequire(points.length>=2&&[1,-1].includes(d)&&Number.isFinite(level),'Invalid threshold or too few samples.')
+ const events=[]
+ let maxStepMs=0
+ for(let i=0;i<points.length;i++){
+  const q=points[i]
+  tuRequire(Number.isSafeInteger(q.t)&&Number.isFinite(q.v),'Invalid observation in '+name+'.')
+  if(!i)continue
+  const p=points[i-1],step=q.t-p.t
+  tuRequire(step>0,'Non-increasing time in '+name+'.')
+  requireStep(step,gap,name)
+  maxStepMs=Math.max(step,maxStepMs)
+  if(d*(p.v-level)<0&&d*(q.v-level)>=0){
+   events.push({rangeMs:[p.t-pad,q.t+pad],refs:[p,q]})
+  }
+ }
+ return {name,level,direction:d,marker:false,events,maxStepMs}
+}
+function tuInterval(data,e){
+ const a=tuCross(data.a,data.maxGapMs,data.selectionMs),b=tuCross(data.b,data.maxGapMs,data.selectionMs)
+ const out={type:'interval',a,b,state:'no-crossing',recordedMs:null,scenarioMs:null,scenarioState:null,
+            selectionMs:data.selectionMs,maxGapMs:data.maxGapMs,additionalMs:[]}
+ if(!a.events.length||!b.events.length)return out
+ const ab=tuDifference(a.events[0].rangeMs,b.events[0].rangeMs)
+ // Preserve every alternative in its own channel. Never auto-pair repeated
+ // crossings in an imported file. Only named published first-crossing studies
+ // may describe multiple endpoints against a unique reference.
+ if(a.events.length!==1||b.events.length!==1){
+  out.state='multiple'
+  if(!data.firstStudy||a.events.length!==1)return out
+  out.additionalMs=b.events.slice(1).map(x=>tuDifference(a.events[0].rangeMs,x.rangeMs))
+ }
+ out.recordedMs=ab
+ out.state=tuDirection(ab)
+ if(e!==null){
+  out.scenarioMs=[ab[0]-e,ab[1]+e]
+  out.scenarioState=tuDirection(out.scenarioMs)
+ }
+ return out
+}
+
+
+
+Object.assign($out, { tuAnchors: tuAnchors, tuDirection: tuDirection, tuDifference: tuDifference, tuIntersections: tuIntersections, tuCross: tuCross, tuInterval: tuInterval });
+};
+$modules["core/src/temporal/tolerances.mjs"] = ($out, $get) => {
+const { tuRequire, tuInt } = $get("core/src/temporal/guards.mjs");
+
+// TU1 coverage and sampling rules, in integer milliseconds.
+function validateGap(p){
+ tuRequire(tuInt(p.maxGapMs,1,60000),'Specify an allowed sample step of 1–60000 ms.')
+}
+function requireCoverage(s,begin,end,p){
+  tuRequire(s.points.length>=2&&s.points[0].t-begin<=p.maxGapMs&&end-s.points.at(-1).t<=p.maxGapMs,
+    'Insufficient coverage at the window edges in '+s.name+'.')
+}
+function requireStep(step,gap,name){
+  tuRequire(step<=gap,'Gap exceeds the declared limit in '+name+'. Narrow the window or review the source.')
+}
+
+// MC1 arrival window only. The nearest-neighbour algorithm stays in MC1.
+function matchingLimitNs(windowMs) {
+  if (!Number.isInteger(windowMs) || windowMs < 1 || windowMs > 5000)
+    throw RangeError('Choose a whole number of milliseconds from 1 to 5000.');
+  const limit = BigInt(windowMs) * 1000000n;
+  return limit;
+}
+
+Object.assign($out, { validateGap, requireCoverage, requireStep, matchingLimitNs });
+};
+$modules["core/src/mc1/matching.mjs"] = ($out, $get) => {
+const { matchingLimitNs } = $get("core/src/temporal/tolerances.mjs");
+const { separation } = $get("core/src/mc1/geometry.mjs");
+
+// Compare observed arrivals. The caller has already defined two disjoint paths
+// and assigned shared continuity segments. Wall times stay in integer ns.
+function comparePairs(left, right, windowMs) {
+  const limit = matchingLimitNs(windowMs);
+  let unit = '';
+
+  function ordered(samples) {
+    if (!Array.isArray(samples) || samples.length > 250000)
+      throw RangeError('Each series must be an array of up to 250,000 samples.');
+    const order = [];
+    for (let i = 0; i < samples.length; i++) {
+      const sample = samples[i];
+      if (!sample || !Number.isSafeInteger(sample.seg) || typeof sample.t !== 'bigint' ||
+          typeof sample.body !== 'string' || !/^[ -~]+$/.test(sample.body))
+        throw TypeError('Invalid comparison sample.');
+      const v = sample.v, kind = Array.isArray(v) ? 'm' : 'deg';
+      if (kind === 'm') {
+        if (v.length !== 2 || !Number.isFinite(v[0]) || !Number.isFinite(v[1]) ||
+            Math.abs(v[0]) > 90 || Math.abs(v[1]) > 180)
+          throw RangeError('Invalid coordinate pair.');
+      } else if (!Number.isFinite(v) || v < 0 || v >= 360) {
+        throw RangeError('Invalid true heading.');
+      }
+      if (unit && unit !== kind) throw TypeError('Select two series of the same quantity.');
+      unit = kind;
+      order.push(i);
+    }
+    return order.sort((i, j) => {
+      const a = samples[i], b = samples[j];
+      return a.seg - b.seg || (a.t < b.t ? -1 : a.t > b.t ? 1 : i - j);
+    });
+  }
+  const ls = ordered(left), rs = ordered(right);
+  const NO_PEER = -1, OUTSIDE = -2, TIE = -3;
+  const abs = d => d < 0n ? -d : d;
+
+  // A moving lower bound gives the nearest candidates on either side.
+  // Equal distances and repeated timestamps both preclude unique selection.
+  function nearest(a, order, b, other) {
+    const chosen = new Int32Array(a.length);
+    let j = 0;
+    for (const i of order) {
+      const {t, seg} = a[i];
+      while (j < other.length) {
+        const p = b[other[j]];
+        if (p.seg > seg || (p.seg === seg && p.t >= t)) break;
+        j++;
+      }
+      let best = NO_PEER, gap = null, tied = false;
+      for (let k = Math.max(0, j-1); k <= j && k < other.length; k++) {
+        const p = b[other[k]];
+        if (p.seg !== seg) continue;
+        const d = abs(p.t - t);
+        if (gap === null || d < gap) {
+          best = other[k];
+          gap = d;
+          const adjacent = b[other[k < j ? k-1 : k+1]];
+          tied = Boolean(adjacent && adjacent.seg === seg && adjacent.t === p.t);
+        } else if (d === gap) tied = true;
+      }
+      chosen[i] = gap === null ? NO_PEER : gap > limit ? OUTSIDE : tied ? TIE : best;
+    }
+    return chosen;
+  }
+  const lr = nearest(left, ls, right, rs), rl = nearest(right, rs, left, ls);
+
+  function exclusions(forward, reverse) {
+    const c = {noPeer:0, outside:0, tie:0, reverseTie:0, nonMutual:0};
+    for (let i = 0; i < forward.length; i++) {
+      const j = forward[i];
+      if (j === NO_PEER) c.noPeer++;
+      else if (j === OUTSIDE) c.outside++;
+      else if (j === TIE) c.tie++;
+      else if (reverse[j] === TIE) c.reverseTie++;
+      else if (reverse[j] !== i) c.nonMutual++;
+    }
+    return c;
+  }
+
+  function stats(values) {
+    if (!values.length) return [];
+    values.sort((x, y) => x - y);
+    const n = values.length, mid = Math.floor(n / 2);
+    return [values[0], n % 2 ? values[mid] : (values[mid-1] + values[mid]) / 2, values[n-1]];
+  }
+
+  const pairs = [], deltas = [], distances = [];
+  let identical = 0;
+  for (const l of ls) {
+    const r = lr[l];
+    if (r < 0 || rl[r] !== l) continue;
+    const a = left[l], b = right[r];
+    const delta = abs(a.t - b.t), distance = separation(a.v, b.v, unit);
+    const same = a.body === b.body;
+    if (same) identical++;
+    deltas.push(Number(delta)); // At most 5,000,000,000 ns after the window check.
+    distances.push(distance);
+    pairs.push({l, r, deltaNs:String(delta), distance, identical:same});
+  }
+  pairs.sort((x, y) => {
+    const a = left[x.l], b = left[y.l];
+    return a.t < b.t ? -1 : a.t > b.t ? 1 : a.seg - b.seg;
+  });
+  return {
+    left:left.length, right:right.length, matched:pairs.length, identical, unit,
+    distance:stats(distances), deltaMs:stats(deltas).map(d => d / 1e6),
+    unmatchedLeft:exclusions(lr, rl), unmatchedRight:exclusions(rl, lr), pairs
+  };
+}
+
+Object.assign($out, { comparePairs });
+};
+$modules["core/src/mapping/routes.mjs"] = ($out, $get) => {
+// Project the candidate chains of one current MC1 view without changing it.
+// An absent declaration leaves a path visible with no rule.
+function topologyRoutes(index, summary, mapped = null) {
+  const registry = items => new Map((items || []).map(item => [item.id, item]));
+  const d = mapped?.declaration;
+  const inventory = {source:registry(d?.devices), mux:registry(d?.multiplexers), target:registry(d?.receivers)};
+  const rules = registry(d?.rules);
+  const lanes = [];
+  let count = 0;
+  for (const group of index) {
+    const meta = summary.series[group.id - 1], series = mapped?.series[group.id - 1];
+    for (const [i, observed] of group.paths.entries()) {
+      const path = series?.paths[i];
+      if (mapped && (series?.id !== meta.id || !path ||
+          ['flow','object','port','s'].some(k => path.origin[k] !== observed.origin[k]) ||
+          path.inRange + path.outside !== observed.count))
+        throw Error('Inconsistent source map path.');
+      count++;
+      for (const id of path?.rules.length ? path.rules : [null])
+        lanes.push({observed, meta, path, series, rule:rules.get(id)});
+    }
+  }
+  return {inventory, lanes, count};
+}
+
+Object.assign($out, { topologyRoutes });
+};
+$modules["core/src/si1/declarations.mjs"] = ($out, $get) => {
+// Read only explicit, fully covered roles. Pair values never select a rule.
+function compareDeclarations(series, mapped) {
+  const roles = ['device', 'multiplexer', 'receiver'];
+  const rules = new Map(mapped?.declaration.rules.map(r => [r.id,r]));
+  const sides = series.map(id => {
+    const group = mapped?.series[id-1];
+    const status = group?.status ?? 'no-map';
+    const side = {id, status, device:null, multiplexer:null, receiver:null, rules:[]};
+    if (!group || group.id !== id || !['declared','unknown'].includes(status)) return side;
+    const candidates = [];
+    for (const p of group.paths) {
+      if (p.status !== status || p.outside || !p.inRange || p.rules.length !== 1) return side;
+      const r = rules.get(p.rules[0]);
+      if (!r || r.device !== group.device) return side;
+      candidates.push(r);
+    }
+    const first = candidates[0];
+    if (!first || candidates.some(r => roles.some(key => r[key] !== first[key]))) return side;
+    for (const role of roles) side[role] = first[role] ?? null;
+    side.rules = candidates.map(r => r.id);
+    return side;
+  });
+  const declarations = {sides};
+  for (const role of roles) {
+    const [a,b] = sides.map(x => x[role]);
+    declarations[role] = !a || !b ? 'unresolved' : a === b ? 'same' : 'different';
+  }
+  return declarations;
+}
+
+Object.assign($out, { compareDeclarations });
+};
+$modules["core/src/si1/assessment.mjs"] = ($out, $get) => {
+// Describe the selected evidence without assigning a physical identity or score.
+function assessEvidence(o, declarations) {
+  let fields;
+  if (!o.matched) fields = 'no-pairs';
+  else if (!o.comparableFields) fields = 'different-formats';
+  else if (!o.identical) fields = 'no-identical';
+  else if (o.identical === 1) fields = 'one-identical';
+  else fields = o.distinctIdenticalBodies > 1 ? 'repeated-varied' : 'repeated-single';
+
+  let recording = 'no-observed-overlap';
+  if (o.samePacketPairs) recording = 'shared-packet';
+  else if (o.samePathPairs) recording = 'shared-path';
+  else if (o.sameFlowPairs) recording = 'shared-flow';
+  else if (o.sharedPaths || o.sharedFlows) recording = 'shared-in-session';
+
+  const reasons = [];
+  if (declarations.device === 'same') reasons.push('Both routes name the same source. Treat them as one declared source when seeking corroboration.');
+  if (declarations.device === 'different') reasons.push('The map names two devices. Their upstream inputs could still be shared.');
+  if (declarations.device === 'unresolved') reasons.push('There is no unambiguous device declaration covering both series in full.');
+  if (declarations.multiplexer === 'same') reasons.push('Both routes pass through the same declared multiplexer.');
+  if (declarations.receiver === 'same') reasons.push('The declared destination is shared. This alone says nothing about the source.');
+  if (recording !== 'no-observed-overlap') reasons.push({
+    'shared-packet':'Some paired observations were carried in the same captured packet.',
+    'shared-path':'Some pairs share an exact labelled recording path.',
+    'shared-flow':'Some pairs share a UDP flow despite having different recorded paths.',
+    'shared-in-session':'The series overlap in the session inventory, but no matched pair shares a path or UDP flow.'
+  }[recording]);
+  reasons.push({
+    'no-pairs':'No matched pairs at this window. There is no paired field evidence.',
+    'different-formats':'The sentence formats differ. A field-by-field identity test would be misleading.',
+    'no-identical':'No paired field strings match exactly. Formatting or timing differences can change them.',
+    'one-identical':'One exact field match is too little to establish a repeated feed.',
+    'repeated-single':'One field string repeats. Constant output can produce this pattern.',
+    'repeated-varied':'Multiple distinct field strings recur on both sides. Check for forwarding or duplication.'
+  }[fields]);
+  return {
+    independence:'unverified', recording, fields, reasons,
+    scope:'These records cannot verify physical independence. Check antenna, upstream feed, clock and power dependencies against installation records.'
+  };
+}
+
+Object.assign($out, { assessEvidence });
+};
+$modules["core/src/mc1/continuity.mjs"] = ($out, $get) => {
+// One counter per session, shared by within-file and between-file checks.
+const billion=1000000000n,cut=10n*billion;
+function utc(s){
+  const m=/^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d{1,9}))?Z$/.exec(s);
+  if(!m)return null;
+  const t=Date.parse(m[1]+'Z');
+  if(!Number.isFinite(t)||new Date(t).toISOString().slice(0,19)!==m[1])return null;
+  return BigInt(t)*1000000n+BigInt((m[2]||'').padEnd(9,'0'));
+}
+function ptime(s){
+  const [sec,part]=s.split('.');
+  return BigInt(sec)*billion+BigInt(part.padEnd(9,'0'));
+}
+
+function createGapCheck(){
+  let gapsCount=0;
+  const checkGap=(a,b,which)=>{
+    if(b<a)throw Error('Time runs backwards in file '+which+'. Split the recording before comparing.');
+    if(b-a<=cut)return null;
+    if(++gapsCount>10000)throw Error('Too many time gaps. Use a shorter capture.');
+    return {beforeNs:String(a),afterNs:String(b),durationNs:String(b-a)};
+  };
+  return checkGap;
+}
+
+// Consumes session-owned blocks, replacing local offsets with global segments.
+function assignSegments(blocks,checkGap){
+  blocks.sort((a,b)=>a.first<b.first?-1:a.first>b.first?1:a.file-b.file);
+  const gaps=[],samples=[];
+  let prev=null;
+  for(const block of blocks){
+    if(prev){
+      if(block.first<prev.last)throw Error('Overlapping file times. Select non-overlapping parts of one recording.');
+      const gap=checkGap(prev.last,block.first,block.file);
+      if(gap)gaps.push({...gap,file:block.file,previousFile:prev.file});
+    }
+    for(const s of block.samples){s.seg=1+gaps.length+s.local;delete s.local;samples.push(s)}
+    gaps.push(...block.gaps);prev=block;
+  }
+  return {gaps,samples};
+}
+
+Object.assign($out, { utc, ptime, createGapCheck, assignSegments });
+};
+$modules["core/src/mapping/path.mjs"] = ($out, $get) => {
+// The same exact path fields identify declarations and observed samples.
+function key({header, layout, origin}) {
+  // The JSON array preserves field boundaries and uses null for every absent field.
+  return JSON.stringify([header, layout, origin.flow, origin.object, origin.port, origin.s]);
+}
+
+Object.assign($out, { key });
+};
+$modules["core/src/mapping/declarations.mjs"] = ($out, $get) => {
+const { key } = $get("core/src/mapping/path.mjs");
+
+// The caller hashes the original bytes and supplies a separately entered vessel alias.
+function readDeclaration(bytes, sha256, vessel) {
+  function check(ok, message) {
+    if (!ok) throw Error(message);
+  }
+
+  function readMap() {
+    check(bytes instanceof Uint8Array && bytes.byteLength > 0 && bytes.byteLength <= 1048576,
+      'Choose a non-empty source map up to 1 MiB.');
+    let text, value;
+    try {
+      text = new TextDecoder('utf-8', {fatal:true}).decode(bytes);
+      value = JSON.parse(text);
+    } catch {
+      throw Error('Use valid UTF-8 JSON for the source map.');
+    }
+
+    // JSON.parse accepts repeated keys. On syntactically valid JSON, every colon
+    // outside a string follows a key. Compare decoded names in their own object.
+    const objects = [];
+    let lastString;
+    for (const [token] of text.matchAll(/"(?:[^"\\]|\\.)*"|[{}:]/g)) {
+      if (token === '{') {
+        check(objects.length < 3, 'Unexpected nested object in source map.');
+        objects.push(new Set());
+      } else if (token === '}') {
+        objects.pop();
+      } else if (token === ':') {
+        const keys = objects.at(-1), name = JSON.parse(lastString);
+        check(!keys.has(name), 'Duplicate JSON field in source map.');
+        keys.add(name);
+      } else lastString = token;
+    }
+    return value;
+  }
+
+  const matches = (x, re) => typeof x === 'string' && re.test(x);
+  const isId = x => matches(x, /^[A-Za-z0-9_.-]{1,64}$/);
+  const isObject = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+  function fields(x, required, where) {
+    check(isObject(x) && Object.keys(x).length === required.length && required.every(k => Object.hasOwn(x,k)),
+      'Invalid fields in ' + where + '. Expected ' + required.join(', ') + '.');
+  }
+  function description(x, where) {
+    check(typeof x === 'string' && x.length > 0 && x.length <= 320 && x === x.trim() &&
+      Array.from(x).length <= 160 && !/[\p{C}\p{Zl}\p{Zp}]/u.test(x),
+      'Use 1–160 printable characters with no leading or trailing space for ' + where + '.');
+  }
+  function instant(x, where) {
+    const m = typeof x === 'string' && /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d{1,9}))?Z$/.exec(x);
+    const ms = m ? Date.parse(m[1]+'Z') : NaN;
+    check(Number.isFinite(ms) && new Date(ms).toISOString().slice(0,19) === m[1],
+      'Use a valid UTC timestamp ending in Z for ' + where + '.');
+    return BigInt(ms) * 1000000n + BigInt((m[2] || '').padEnd(9,'0'));
+  }
+
+  // Match the exact transport notation in channels/pcap.js, including VLAN order.
+  function validFlow(flow) {
+    if (typeof flow !== 'string') return false;
+    const m = /^(?:VLAN (\d{1,4})(?:\/(\d{1,4}))? \/ )?((?:\d{1,3}\.){3}\d{1,3}):(\d{1,5}) → ((?:\d{1,3}\.){3}\d{1,3}):(\d{1,5})$/.exec(flow);
+    const canonical = (s, max) => String(Number(s)) === s && Number(s) <= max;
+    return m && (!m[1] || canonical(m[1],4095)) && (!m[2] || canonical(m[2],4095)) &&
+      [m[3],m[5]].every(ip => ip.split('.').every(n => canonical(n,255))) &&
+      canonical(m[4],65535) && canonical(m[6],65535);
+  }
+  function validPath({header, layout, origin}) {
+    if (!matches(header,/^(?!P)[A-Z]{2}(RMC|GGA|HDT|THS)$/) ||
+        typeof layout !== 'string' || !isObject(origin)) return false;
+    if (!Object.keys(origin).every(k => ['flow','object','port','s'].includes(k))) return false;
+    const {flow,object,port,s} = origin;
+    const base = layout.replace(/ \+ TAG$/, '');
+    if (s !== undefined && (base === layout || !matches(s,/^[A-Za-z0-9_.-]{1,48}$/))) return false;
+    if (base === 'UDP' || base === 'UdPbC')
+      return validFlow(flow) && object === undefined && port === undefined;
+    if (flow !== undefined) return false;
+    if (base === 'ISO Z + port')
+      return matches(port,/^(COM\d{1,5}|UDP|TCP)$/) && (object === undefined || isId(object));
+    if (port !== undefined) return false;
+    if (base === 'ISO Z + object') return matches(object,/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/);
+    return base === 'ISO Z' && object === undefined && s !== undefined;
+  }
+  check(matches(sha256,/^[a-f0-9]{64}$/), 'Missing source map SHA-256.');
+  const declaration = readMap();
+  const v2 = declaration?.schema === 'SECURITE-SM1/2';
+  fields(declaration, ['schema','vessel','revision','basis','validFrom','validUntil','devices','multiplexers','rules',...(v2 ? ['receivers'] : [])], 'source map');
+  check(v2 || declaration.schema === 'SECURITE-SM1/1', 'Expected SECURITE-SM1/1 or SECURITE-SM1/2.');
+  check(isId(vessel) && declaration.vessel === vessel, 'Check the vessel alias against the recording and source map.');
+  description(declaration.revision, 'revision');
+  description(declaration.basis, 'basis');
+  const start = instant(declaration.validFrom, 'validFrom');
+  const end = instant(declaration.validUntil, 'validUntil');
+  check(start < end, 'validUntil must be later than validFrom.');
+
+  function collection(name, required, validate) {
+    const entries = declaration[name], ids = new Set();
+    check(Array.isArray(entries) && entries.length <= 1024, 'Use an array of up to 1,024 entries for ' + name + '.');
+    for (const [index, entry] of entries.entries()) {
+      const where = name + '[' + index + ']';
+      fields(entry, required, where);
+      check(isId(entry.id) && !ids.has(entry.id), 'Invalid or duplicate ID in ' + where + '.');
+      ids.add(entry.id);
+      validate(entry, where);
+    }
+    return ids;
+  }
+  const labels = (entry, where) => description(entry.label, where + '.label');
+  const devices = collection('devices', ['id','label'], labels);
+  const muxes = collection('multiplexers', ['id','label'], labels);
+  const receivers = v2 && collection('receivers', ['id','label'], labels);
+  const index = new Map();
+  collection('rules', ['id','header','layout','origin','device','multiplexer',...(v2 ? ['receiver'] : [])], (r, where) => {
+    if (v2) check(r.receiver === null || receivers.has(r.receiver), 'Unknown receiver in ' + where + '.');
+    check(validPath(r), 'Use an exact observed MC1 header, layout and origin in ' + where + '.');
+    check(r.device === null || devices.has(r.device), 'Unknown device in ' + where + '.');
+    check(r.multiplexer === null || muxes.has(r.multiplexer), 'Unknown multiplexer in ' + where + '.');
+    const k = key(r);
+    if (!index.has(k)) index.set(k, []);
+    index.get(k).push(r);
+  });
+
+  return {declaration, index, start, end, v2, sha256, vessel};
+}
+
+Object.assign($out, { readDeclaration });
+};
+$modules["core/src/temporal/guards.mjs"] = ($out, $get) => {
+// TU1 works on immutable recording coordinates. No steering or clock diagnosis.
+function tuRequire(ok,why){if(!ok)throw Error(why)}
+function tuKeys(obj,expected){
+ tuRequire(obj && Object.keys(obj).sort().join(',')===expected.split(' ').sort().join(','),'Unexpected report options.')
+}
+function tuInt(n,lo,hi){return Number.isSafeInteger(n)&&n>=lo&&n<=hi}
+
+
+
+Object.assign($out, { tuRequire: tuRequire, tuKeys: tuKeys, tuInt: tuInt });
+};
+$modules["core/src/temporal/sources.mjs"] = ($out, $get) => {
+const { tuRequire, tuInt } = $get("core/src/temporal/guards.mjs");
+const { validateGap, requireCoverage } = $get("core/src/temporal/tolerances.mjs");
+
+function readAnchors(raw) {
+  if (typeof raw !== 'string') throw Error('Expected ASCII CSV text.');
+  const lines = raw.split(/\r?\n/, 2003);
+  if (lines[lines.length - 1] === '') lines.pop();
+  if (lines[0] !== 'event_id,clock,ms,segment') {
+    throw Error('Expected header event_id,clock,ms,segment.');
+  }
+  if (lines.length > 2001) throw Error('At most 2000 data rows are allowed.');
+  const clocks = {A: new Map(), B: new Map()};
+  const last = {A: -1, B: -1};
+  const token = /^[A-Za-z0-9_-]{1,40}$/;
+  let segment;
+  for (let i = 1; i < lines.length; i++) {
+    const fields = lines[i].split(',', 5);
+    const [id, clock, stamp, part] = fields;
+    const line = i + 1;
+    if (fields.length !== 4 || !token.test(id) || !token.test(part) ||
+        (clock !== 'A' && clock !== 'B') || !/^[0-9]+$/.test(stamp) ||
+        Number(stamp) > 86400000) {
+      throw Error('Invalid anchor row at line ' + line + '.');
+    }
+    if (segment === undefined) segment = part;
+    if (part !== segment) throw Error('Segment changed at line ' + line + '.');
+    if (clocks[clock].has(id)) throw Error('Duplicate event at line ' + line + '.');
+    const ms = Number(stamp);
+    if (ms <= last[clock]) throw Error('Clock did not advance at line ' + line + '.');
+    last[clock] = ms;
+    clocks[clock].set(id, {ms, line});
+  }
+  const {A, B} = clocks;
+  if (A.size !== B.size) throw Error('Unmatched events across clocks.');
+  if (A.size < 2) throw Error('At least two event pairs are required.');
+
+  const pairs = [];
+  let min = Infinity, max = -Infinity, previousB = -1;
+  for (const [id, a] of A) {
+    const b = B.get(id);
+    if (!b) throw Error('No matching event for line ' + a.line + '.');
+    if (b.ms <= previousB) throw Error('Event order differs across clocks.');
+    previousB = b.ms;
+    const deltaMs = b.ms - a.ms;
+    min = Math.min(min, deltaMs);
+    max = Math.max(max, deltaMs);
+    pairs.push({id, aMs: a.ms, bMs: b.ms, deltaMs, lineA: a.line, lineB: b.line});
+  }
+  return {pairs, min, max, segment};
+}
+
+// Inject the pinned UTC steering parser. Preserve original lines and byte ranges.
+function tuLog(f,p,steeringReview){
+ tuRequire(tuInt(p.first,1,5000)&&tuInt(p.last,p.first+1,5000),'Select a valid inclusive line range.')
+ tuRequire([1,-1].includes(p.direction)&&Number.isFinite(p.level)&&Math.abs(p.level)<=90,'Use a signed angle in ±90 degrees and choose a direction.')
+ validateGap(p)
+ const sr=steeringReview([f])
+ tuRequire(!sr.stop&&sr.clocks.length===1&&sr.clocks[0]==='UTC','One ordered UTC log is required.')
+ tuRequire(sr.rows.length>=p.last,'Last line exceeds file length.')
+ const senders={},points={HTD:[],RSA:[]}
+ for(const r of sr.rows){
+  const k=r.kind
+  tuRequire(!r.issue&&r.time&&['HTD','RSA'].includes(k),'Expected valid UTC HTD and RSA only. Check line '+r.line+'.')
+  const sender=r.body.slice(1,6)
+  tuRequire(!senders[k]||senders[k]===sender,'Sender label changed in '+k+'.')
+  senders[k]=sender
+  const t=Date.parse(r.time+'Z')
+  tuRequire(Number.isSafeInteger(t)&&(!points[k].length||t>points[k].at(-1).t),'Non-increasing time at line '+r.line+'.')
+  points[k].push({t,v:r.value,line:r.line,start:r.start,end:r.end})
+ }
+ const stream=k=>({name:k,points:points[k].filter(x=>x.line>=p.first&&x.line<=p.last),level:p.level,direction:p.direction})
+ const a=stream('HTD'),b=stream('RSA')
+ const begin=Date.parse(sr.rows[p.first-1].time+'Z'),end=Date.parse(sr.rows[p.last-1].time+'Z')
+ for(const s of [a,b]){
+  requireCoverage(s,begin,end,p)
+ }
+ return {a,b,maxGapMs:p.maxGapMs,selectionMs:0,senders}
+}
+
+Object.assign($out, { readAnchors, tuLog });
+};
+$modules["core/src/capture/pcap.mjs"] = ($out, $get) => {
+// Passive framing only. Classic PCAP 2.4, Ethernet, 0–2 802.1Q/802.1ad
+// headers, IPv4 without fragmentation and exactly one UDP datagram.
+// No reassembly, port filtering, protocol decoding or checksum verification.
+// clock is PCAP time, with no adjustment to sensor time. Offsets are relative
+// to the first byte of b. A skipped packet has an empty range at end.
+// A malformed container throws. Discard any partial results in that case.
+function channelPcap(b, emit) {
+  if (b.byteLength < 4) return false;
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const magic = v.getUint32(0);
+  if (magic === 0x0a0d0d0a) throw Error("PCAPNG unsupported. Export classic PCAP.");
+  const little = magic === 0xd4c3b2a1 || magic === 0x4d3cb2a1;
+  if (!little && magic !== 0xa1b2c3d4 && magic !== 0xa1b23c4d) return false;
+  const nano = magic === 0x4d3cb2a1 || magic === 0xa1b23c4d;
+  const be = (i) => v.getUint16(i);
+  const u32 = (i) => v.getUint32(i, little);
+  const ip = (i) => b[i] + "." + b[i + 1] + "." + b[i + 2] + "." + b[i + 3];
+  if (b.length < 24) throw Error("Incomplete PCAP header.");
+  if (v.getUint16(4, little) !== 2 || v.getUint16(6, little) !== 4)
+    throw Error("Requires classic PCAP 2.4.");
+  const snaplen = u32(16), network = u32(20);
+  if (!snaplen) throw Error("Invalid PCAP snapshot length.");
+  // If explicitly present, the FCS length field counts 16-bit words.
+  const fcs = network & 0x04000000 ? (network >>> 28) * 2 : 0;
+  function frame(row, pos, end) {
+    if ((network & 65535) !== 1) return "Non-Ethernet";
+    if (pos + 14 > end) return "Truncated Ethernet";
+    let h = pos + 14, type = be(h - 2), vlan = "";
+    for (let n = 0; type === 0x8100 || type === 0x88a8; n++) {
+      if (n === 2) return "Too many VLAN tags";
+      if (h + 4 > end) return "Truncated VLAN";
+      vlan += (n ? "/" : "VLAN ") + (be(h) & 4095);
+      type = be(h + 2);
+      h += 4;
+    }
+    if (type !== 0x0800) return "Non-IPv4";
+    if (h + 20 > end) return "Truncated IPv4";
+    const ihl = (b[h] & 15) * 4, length = be(h + 2);
+    if ((b[h] >>> 4) !== 4 || ihl < 20 || length < ihl)
+      return "Invalid IPv4 header";
+    const limit = h + length;
+    if (limit > end) return "Truncated IPv4";
+    if (be(h + 6) & 0x3fff) return "Fragmented IPv4";
+    if (b[h + 9] !== 17) return "Non-UDP";
+    const udp = h + ihl;
+    if (udp + 8 > limit) return "Truncated UDP";
+    if (udp + be(udp + 4) !== limit) return "Invalid UDP length";
+    row.source = (vlan ? vlan + " / " : "") + ip(h + 12) + ":" + be(udp)
+      + " → " + ip(h + 16) + ":" + be(udp + 2);
+    row.payloadStart = udp + 8;
+    row.payloadEnd = limit;
+    return "";
+  }
+  let packet = 0;
+  for (let start = 24, end; start < b.length; start = end) {
+    ++packet;
+    const pos = start + 16;
+    if (pos > b.length) throw Error("Incomplete PCAP packet header #" + packet);
+    const sec = u32(start), part = u32(start + 4);
+    const len = u32(start + 8), wire = u32(start + 12);
+    end = pos + len;
+    if (end > b.length || len > snaplen || len > wire || part >= (nano ? 1e9 : 1e6))
+      throw Error("Invalid PCAP record #" + packet);
+    const row = {
+      packet, start, end, payloadStart: end, payloadEnd: end, source: "",
+      clock: sec + "." + String(part).padStart(nano ? 9 : 6, "0"),
+      reason: "",
+    };
+    row.reason = len < wire ? "Truncated frame" : frame(row, pos, end - fcs);
+    emit(row);
+  }
+  return true;
+}
+
+Object.assign($out, { channelPcap });
+};
+$modules["core/src/capture/scan.mjs"] = ($out, $get) => {
+const { channelPcap } = $get("core/src/capture/pcap.mjs");
+
+// CI1 is a syntax inventory. It does not decide sensor identity or event time.
+function channelScan(b, visit = null) {
+  if (!b.length || b.length > 32*1024*1024) throw Error('Select a non-empty file up to 32 MiB.');
+  const buckets = new Map(), types = new Set(), channels = new Set();
+  let excluded=0, records=0, frames=0, rows=0, accepted=0, tagged=0, grouped=0, udp=0;
+  const xor=s=>{let n=0;for(let i=0;i<s.length;i++)n^=s.charCodeAt(i);return n};
+  function add(ref, layout, origin, address, state, note='', shape='') {
+    if (++records>250000) throw Error('Limit of 250,000 records. No partial report.');
+    const key=JSON.stringify([layout,origin,address,state,note,shape]);
+    if(!buckets.has(key)){
+      if(buckets.size>=2048) throw Error('Limit of 2,048 inventory groups. No partial report.');
+      buckets.set(key,{layout,origin,address,state,note,shape,count:0,first:ref,last:ref});
+    }
+    const x=buckets.get(key); x.count++; x.last=ref;
+    if(visit)visit(x,ref);
+    if(state==='XOR OK'){
+      accepted++; types.add(address);
+      channels.add(JSON.stringify([layout,origin]));
+    }
+  }
+  function record(start,end,line,packet,prefix){
+    rows++;
+    const ref=packet?{packet:packet.packet,packetRange:[packet.start,packet.end],line,
+      pcapSeconds:packet.clock,range:[start,end]}:{line,range:[start,end]};
+    let origin=packet?{flow:packet.source}:{};
+    let layout=prefix?'UdPbC':packet?'UDP':'Text';
+    const skip=why=>add(ref,layout,origin,'',why);
+    if(end===start)return skip('Empty');
+    if(end-start>4096)return skip('Over 4096 bytes');
+    if(!packet&&start===0&&b[0]===239&&b[1]===187&&b[2]===191)start+=3;
+    let s='';
+    for(let i=start;i<end;i++){
+      if((b[i]<32&&b[i]!==9)||b[i]>126)return skip('Non-ASCII or binary');
+      s+=String.fromCharCode(b[i]);
+    }
+    if(!packet){
+      // Prefixes are literal text only. Preserve all clock digits, infer no zone.
+      let m=/^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d{1,9})?)\s+/.exec(s);
+      if(m){
+        ref.logLocal=m[1];s=s.slice(m[0].length);layout='Local time';
+      } else if((m=/^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z)\s+/.exec(s))){
+        ref.logUTCText=m[1];s=s.slice(m[0].length);layout='ISO Z';
+      } else if((m=/^NAV (\d{4}\/\d\d\/\d\d [\d:.]+) ([\w.-]{1,64}) /.exec(s))){
+        ref.logText=m[1];origin.object=m[2];layout='NAV';s=s.slice(m[0].length);
+      } else if((m=/^(\d\d\/\d\d\/\d{4},[\d:.]+),/.exec(s))){
+        ref.logText=m[1];layout='SCS';s=s.slice(m[0].length);
+      }
+      if(!origin.object&&(m=/^(?:([A-Za-z0-9_.-]{1,64})\s+)?(COM\d{1,5}|UDP|TCP):[ \t]+/.exec(s))){
+        if(m[1])origin.object=m[1];
+        origin.port=m[2];layout+=' + port';s=s.slice(m[0].length);
+      }else if(!origin.object&&(m=/^([A-Za-z][A-Za-z0-9_.-]{0,63}):[ \t]+(?=[!$\\])/.exec(s))){
+        origin.object=m[1];layout+=' + object';s=s.slice(m[0].length);
+      }
+    }
+    if(s.startsWith('\\')){
+      layout+=' + TAG';
+      const m=/^\\([^*\\^]{1,240})\*([A-Fa-f0-9]{2})\\/.exec(s);
+      if(!m||xor(m[1])!==parseInt(m[2],16))return skip('Unverified TAG');
+      const tags=new Map();
+      for(const pair of m[1].split(',')){
+        const kv=/^([a-z]):([ -~]+)$/.exec(pair);
+        if(!kv||tags.has(kv[1]))return skip('Unsupported TAG fields');
+        tags.set(kv[1],kv[2]);
+      }
+      if(tags.has('s')){
+        if(!/^[a-zA-Z0-9_.-]{1,48}$/.test(tags.get('s')))return skip('Unsupported source label');
+        origin.s=tags.get('s');
+      }
+      if(tags.has('c'))ref.tagClockText=tags.get('c');
+      if(tags.has('g'))grouped++;
+      tagged++;s=s.slice(m[0].length);
+    }
+    const h=/^([!$][A-Z0-9]{3,10}),/.exec(s);
+    if(!h)return skip('Unrecognized syntax');
+    const address=h[1];
+    ref.sentenceRange=[end-s.length,end];
+    const m=/^([!$])([A-Z0-9]{3,10},[^*\t]*)\*([0-9A-Fa-f]{2})$/.exec(s);
+    if(!m)return add(ref,layout,origin,address,s.includes('*')?'Invalid envelope':'Checksum absent');
+    if(xor(m[2])!==parseInt(m[3],16))return add(ref,layout,origin,address,'XOR mismatch');
+    const f=m[2].split(','), len=f.length-1;
+    const fmt=/^\$[A-Z]{2}[A-Z]{3}$/.test(address)&&!address.startsWith('$P') ? address.slice(-3) : '';
+    const token=v=>v===undefined?'absent':!v?'blank':/^[A-Z]$/.test(v)?v:'other';
+    // Name field positions without imposing a sensor model or validating their values.
+    let note='';
+    if(fmt==='RMC'){
+      note='status '+token(f[2])+' · mode '+token(f[12])+' · nav '+token(f[13]);
+      if(f[2]==='V')note+=' · void';
+      if(f[12]==='S')note+=' · simulator';
+    }else if(fmt==='GGA'){
+      note='quality '+(/^\d$/.test(f[6])?f[6]:token(f[6]));
+    }else if(fmt==='HSC'){
+      note='field 5 '+token(f[5]);
+    }else if(fmt==='TTM'){
+      note='ID width '+(f[1]||'').length+' · name '+(f[11]?'present':token(f[11]))+' · UTC '+(f[14]?'present':token(f[14]));
+    }else if(fmt==='THS'){
+      note='mode '+token(f[2]);
+    }else if(fmt==='HTD'){
+      note='override '+token(f[1])+' · mode '+token(f[4])+' · field 14 '+token(f[14]);
+    }else if(fmt==='RSA'||fmt==='ROR'){
+      note='status 2 / 4 · '+token(f[2])+' / '+token(f[4]);
+    }
+    const blanks=[];
+    for(let i=1;i<f.length&&i<=64;i++)if(f[i]==='')blanks.push(i);
+    const shape=len+' fields'+(blanks.length?' · empty '+blanks.join(','):'')+(len>64?' · mask ends at 64':'');
+    add(ref,layout,origin,address,'XOR OK',note,shape);
+  }
+  function split(a,z,packet,prefix){
+    let line=0;
+    for(let start=a,i=a;i<=z;i++){
+      if(i<z && b[i]!==13 && b[i]!==10)continue;
+      if(i!==z||start<i||!line) record(start,i,++line,packet,prefix);
+      if(i<z&&b[i]===13&&i+1<z&&b[i+1]===10)i++;
+      start=i+1;
+    }
+  }
+  const cap=channelPcap(b,p=>{
+    frames++;
+    if(p.reason){excluded++;return add({packet:p.packet,range:[p.start,p.end],pcapSeconds:p.clock},'PCAP',{},'',p.reason);}
+    udp++;
+    const a=p.payloadStart,z=p.payloadEnd;
+    const prefix=z-a>=6&&b[a]===85&&b[a+1]===100&&b[a+2]===80&&b[a+3]===98&&b[a+4]===67&&b[a+5]===0;
+    split(a+(prefix?6:0),z,p,prefix);
+  });
+  if(!cap){
+    if((b[0]===80&&b[1]===75&&b[2]===3&&b[3]===4)||b[0]===31&&b[1]===139)
+      throw Error('Extract the archive locally and choose the log or PCAP inside.');
+    if(b.includes(0))throw Error('Unknown binary or UTF-16 input. No text interpretation.');
+    split(0,b.length,null,false);
+  }
+  const seen=new Map();
+  for(const x of buckets.values()){
+    if(x.state!=='XOR OK')continue;
+    if(!seen.has(x.address))seen.set(x.address,new Set());
+    seen.get(x.address).add(JSON.stringify([x.layout,x.origin]));
+  }
+  const shared=[...seen].filter(([,set])=>set.size>1).map(([address,set])=>({address,paths:set.size}));
+  return {kind:cap?'Classic PCAP':'Log',bytes:b.length,frames,udp,rows,records,accepted,
+    review:rows-accepted,excluded,shared,tagged,grouped,channels:channels.size,addresses:[...types].sort(),groups:[...buckets.values()]};
+}
+
+Object.assign($out, { channelScan });
+};
+$modules["core/src/mc1/geometry.mjs"] = ($out, $get) => {
+// Inputs have already been validated by comparePairs.
+function separation(a, b, unit) {
+  if (unit === 'deg') {
+    const d = Math.abs(a - b);
+    return Math.min(d, 360 - d);
+  }
+  // Form the complementary haversine independently, preserving resolution
+  // at both ends of the range, including near-antipodal points.
+  const rad = Math.PI / 180;
+  const hav = x => Math.sin(x * rad / 2) ** 2;
+  const cosLat = x => Math.abs(x) === 90 ? 0 : Math.cos(x * rad);
+  const w = cosLat(a[0]) * cosLat(b[0]);
+  const lon = Math.abs(a[1] - b[1]);
+  const d = lon > 180 ? (180 - Math.abs(a[1])) + (180 - Math.abs(b[1])) : lon;
+  const h = hav(a[0] - b[0]) + w * hav(d);
+  const complement = hav(a[0] + b[0]) + w * hav(180 - d);
+  return 2 * 6371000 * Math.atan2(Math.sqrt(h), Math.sqrt(complement));
+}
+
+Object.assign($out, { separation });
+};
+
+const { CHOICES, EXAMPLE, FIELDS, check, openList, tidy, writeInventory, writeList } = $load('web/list.mjs');
+const $ = id => document.getElementById(id);
+const TITLES = {
+  equipment: ['Computers and control devices', 'Everything with a processor that controls, watches or steers something, and the switches and gateways between them. Several addresses are separated by a space.', 'Add equipment'],
+  software: ['Software', 'Programs on these computers. The operating system belongs to the equipment above.', 'Add software'],
+  registers: ['What the control devices are told', 'Registers and outputs, from the list of the yard or the maker. It is enough to begin with those that stop the engine or move the rudder.', 'Add a register or output'],
+  work: ['Service work on the control system', 'Write down every visit and every remote connection, with the time.', 'Add service work']
+};
+const HINTS = { address: '10.10.0.11', from: '2026-03-14 09:00', to: '2026-03-14 12:30', zone: '+03:00', number: '1 or DB1.DBX0.3', interfaces: '2 network, 1 serial' };
+const WIDE = ['name', 'role', 'purpose', 'installed', 'meaning', 'what', 'updates'];
+const body = {}, changed = { now: false };
+const make = (tag, set = {}, ...inside) => { const e = Object.assign(document.createElement(tag), set); e.append(...inside); return e; };
+
+function add(kind, values = {}) {
+  const row = make('div', { className: 'box row' }), grid = make('div', { className: 'grid' }), notes = make('div');
+  row.inputs = {};
+  for (const [key, label, asked] of FIELDS[kind]) {
+    const field = CHOICES[key] ? make('select', {}, ...CHOICES[key].map(c => new Option(c || 'choose', c))) : make('input', { type: 'text', placeholder: kind === 'work' && key === 'address' ? 'empty if not known' : HINTS[key] ?? '' });
+    if (values[key]) field.value = values[key];
+    field.oninput = () => { changed.now = true; show(); };
+    row.inputs[key] = field;
+    // On paper the whole text is shown, also where the field is too short for it.
+    field.paper = make('span', { className: 'print value' });
+    grid.append(make('label', { className: WIDE.includes(key) ? 'wide' : '' }, label + (asked ? ' *' : ''), field, field.paper));
+  }
+  const remove = make('button', { className: 'second', type: 'button', textContent: 'Remove' });
+  remove.onclick = () => { row.remove(); changed.now = true; show(); };
+  row.notes = notes;
+  row.append(grid, notes, remove);
+  body[kind].append(row);
+  for (const field of Object.values(row.inputs)) field.paper.textContent = field.value;
+  return row;
+}
+const values = row => Object.fromEntries(Object.entries(row.inputs).map(([key, field]) => [key, field.value]));
+const collect = () => Object.fromEntries(Object.keys(FIELDS).map(kind => [kind, [...body[kind].children].map(values)]));
+function show() {
+  const found = check(collect());
+  for (const kind of Object.keys(FIELDS)) {
+    // Empty rows are left out of the check, so count only the others.
+    let n = 0;
+    for (const row of body[kind].children) {
+      row.notes.replaceChildren();
+      for (const field of Object.values(row.inputs)) field.paper.textContent = field.value;
+      if (!tidy({ [kind]: [values(row)] })[kind].length) continue;
+      for (const [list, name] of [[found.errors, 'error'], [found.open, 'quiet screen']]) for (const x of list) if (x.kind === kind && x.row === n) row.notes.append(make('p', { className: name, textContent: x.message }));
+      n++;
+    }
+  }
+  return found;
+}
+function fill(data) {
+  for (const kind of Object.keys(FIELDS)) { body[kind].replaceChildren(); for (const r of data[kind]?.length ? data[kind] : [{}]) add(kind, r); }
+  changed.now = false;
+  show();
+}
+function say(text, bad = false) { $('message').textContent = text; $('message').className = bad ? 'box bad' : 'box'; $('message').hidden = !text; }
+function download(name, content, type) {
+  const url = URL.createObjectURL(new Blob([content], { type })), a = make('a', { href: url, download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+const sure = () => !changed.now || confirm('Your entries were not saved. Replace them?');
+const attempt = f => () => { try { say(''); f(); } catch (e) { show(); say(e.message, true); scrollTo(0, 0); } };
+
+for (const [kind, [title, help, button]] of Object.entries(TITLES)) {
+  body[kind] = make('div');
+  const more = make('button', { className: 'second', type: 'button', textContent: button });
+  more.onclick = () => add(kind, kind === 'work' ? { zone: [...body.work.children].at(-1)?.inputs.zone.value } : {}).inputs[FIELDS[kind][0][0]].focus();
+  $('lists').append(make('section', {}, make('h2', { textContent: title }), make('p', { className: 'quiet screen', textContent: help }), body[kind], make('div', { className: 'bar' }, more)));
+}
+$('save').onclick = attempt(() => {
+  download('ship-list.txt', writeList(collect()), 'text/plain;charset=utf-8');
+  changed.now = false;
+  const { open } = check(collect()), rows = new Set(open.map(x => x.kind + x.row)).size;
+  say(rows ? `Saved as ship-list.txt. ${rows} ${rows === 1 ? 'entry has' : 'entries have'} open points, shown below each entry.` : 'Saved as ship-list.txt.');
+});
+$('hardware').onclick = attempt(() => download('ship-equipment.csv', writeInventory(collect(), 'equipment'), 'text/csv;charset=utf-8'));
+$('software').onclick = attempt(() => download('ship-software.csv', writeInventory(collect(), 'software'), 'text/csv;charset=utf-8'));
+$('print').onclick = () => print();
+$('example').onclick = attempt(() => { if (sure()) { fill(EXAMPLE); say('An invented ship. Reload the page to begin your own list.'); } });
+$('file').onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file || !sure()) return;
+  try {
+    const { data, changed: other } = openList(await file.text());
+    fill(data);
+    say(other ? 'The lines of this file were changed outside the form. The form shows the entries as it saved them last. Compare them before you save again.' : `Opened ${file.name}.`, other);
+  } catch (error) { say(error.message, true); }
+};
+addEventListener('beforeunload', e => { if (changed.now) e.preventDefault(); });
+fill({});
+</script>
+</body>
+</html>
