@@ -1,4 +1,4 @@
-// Join a page, the tools and the core into one file. Usage: node web/build.mjs > docs/index.html     or     node web/build.mjs list > docs/ship-list.html
+// Join the page, the tools and the core into one file. Usage: node web/build.mjs > docs/index.html
 import { readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -27,17 +27,17 @@ function convert(path, add) {
   return `$modules[${JSON.stringify(id(path))}] = ($out, $get) => {\n${text}\nObject.assign($out, { ${names.join(', ')} });\n};\n`;
 }
 
-export function engine(entry = 'engine.mjs') {
+export function engine() {
   const seen = new Set(), queue = [], add = path => { if (!seen.has(path)) { seen.add(path); queue.push(path); } };
-  add(join(here, entry));
+  add(join(here, 'engine.mjs'));
   let text = "'use strict';\nconst process = { argv: [] }, $modules = {}, $done = {};\n"
     + 'const $load = name => { if (!$done[name]) { $done[name] = {}; $modules[name]($done[name], $load); } return $done[name]; };\n';
   while (queue.length) text += convert(queue.shift(), add);
-  return entry === 'engine.mjs' ? text + "$load('web/engine.mjs');\n" : text;
+  return text + "$load('web/engine.mjs');\n";
 }
-export function page(name) {
-  const code = name ? engine(name + '.mjs') : engine(), template = readFileSync(join(here, (name ?? 'page') + '.html'), 'utf8').replaceAll('\r\n', '\n');
+export function page() {
+  const code = engine(), template = readFileSync(join(here, 'page.html'), 'utf8').replaceAll('\r\n', '\n');
   if (/<\/script|<!--/i.test(code)) throw Error('The code would end its own script element.');
   return template.replace('/* ENGINE */', () => code).replace('/* NEEDED */', () => String(NEEDED));
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) process.stdout.write(page(process.argv[2]));
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) process.stdout.write(page());

@@ -32,8 +32,6 @@ SECURITE Forensics reads these recordings after the event: captures of the ship 
 
 No installation is needed. Open [docs/index.html](docs/index.html) on GitHub, choose *Download raw file* and open the saved file in a browser. Drop the recordings on it and enter the time of the event. The recordings stay on your computer. The page reads network captures, text logs, [exports of FURUNO voyage data recorders](docs/IMPORT.md#voyage-data-recorders) and [one text layout](docs/IMPORT.md#supported-lines) of another recorder. It also has two synthetic recordings to try.
 
-**Before anything happens,** fill in [the list of the ship](docs/SHIP_LIST.md). It records the computers, the control devices and the service work, and it lets the report tell a computer of the crew from a foreign one.
-
 Work on a copy. Keep the original recording, the control device and the computers as they are until a specialist has copied them.
 
 If you use an AI assistant that can run commands, let it read [AGENTS.md](AGENTS.md) first. It explains which command fits which recording and what the results do not show.
@@ -100,7 +98,7 @@ To use your own logger files or network captures, [prepare them](docs/IMPORT.md)
 | [examples/](examples/README.md) | Executable walkthroughs with assertions and expected results |
 | [docs/](docs/METHODS.md) | Scientific methods, interpretation limits and reproducibility |
 | [tools/](docs/IMPORT.md) | The report on [control commands](docs/NETWORK.md) with the list of the ship and the common time line, the [one-page report](docs/REPORT.md) of the bridge and the [search for repeated headings](docs/RELAY.md). Import of five ship logger formats, of network captures and of two layouts of FURUNO voyage data recorders, with an index back to the original bytes |
-| [web/](docs/REPORT.md#in-the-browser) | Source of the page in `docs/index.html`, which runs the core and the tools in a browser, and of the form in `docs/ship-list.html` |
+| [web/](docs/REPORT.md#in-the-browser) | Source of the page in `docs/index.html`, which runs the core and the tools in a browser |
 | [validation/](docs/FIELD_CHECKS.md) | Scripts and results for the checks on published ship recordings |
 | [core/src/](core/src/index.mjs) | ES module entry point for `analyzeSession` and `analyzeTiming` |
 | [core/contracts/](core/contracts/v2.json) | Machine-readable keys, units and wire formats |
