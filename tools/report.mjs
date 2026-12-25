@@ -24,13 +24,17 @@ export const RULES = {
 const singleReturns = bytes => { let n = 0; for (let i = bytes.indexOf(13); i >= 0; i = bytes.indexOf(13, i + 1)) if (bytes[i + 1] !== 10) n++; return n; };
 const REPEATS = { sustained: 'repeats', partial: 'partial', none: 'not-found', coincident: 'not-found', 'too-few-changes': 'too-few-changes' };
 
-// Interruptions of one sender. `data` are its usable messages and `times` all of its messages. `pauses` are too short for the limit, but long for the middle interval.
+// How many of the sorted times lie between two others. The ends count only where the recording begins or ends.
+const under = (times, t, equal) => { let a = 0, b = times.length; while (a < b) { const m = (a + b) >> 1; if (times[m] < t || (equal && times[m] === t)) a = m + 1; else b = m; } return a; };
+const between = (times, from, to, before, after) => under(times, to, after === null) - under(times, from, before !== null);
+
+// Interruptions of one sender. `unusable` counts its messages without a usable value meanwhile. `data` are its usable messages and `times` all of its messages. `pauses` are too short for the limit, but long for the middle interval.
 function quiet(data, times, start, end, middling = false) {
   const steps = times.slice(1).map((t, i) => Number(t - times[i])).sort((x, y) => x - y), middle = steps.length < 2 ? 0 : steps[(steps.length - 1) >> 1];
   const nine = steps[Math.floor(steps.length * 0.9)] ?? 0, limitFor = step => Math.max(RULES.silenceMs * 1e6, RULES.silenceSteps * step), limit = limitFor(middling || steps.length < RULES.silenceFew ? middle : nine);
   const silent = [], short = [], check = (from, to, before, after) => {
     const length = Number(to - from);
-    if (length > limit) silent.push({ from: String(from), to: String(to), before, after }); else if (length > limitFor(middle)) short.push(length / 1e9);
+    if (length > limit) silent.push({ from: String(from), to: String(to), before, after, unusable: between(times, from, to, before, after) }); else if (length > limitFor(middle)) short.push(length / 1e9);
   };
   check(start, data[0].t, null, data[0].ref);
   for (let i = 1; i < data.length; i++) check(data[i - 1].t, data[i].t, data[i - 1].ref, data[i].ref);
@@ -68,7 +72,7 @@ export async function inspect(files, { at = null } = {}) {
   }
 
   // A pause of the whole recording is listed once, not again for every sender.
-  const pauses = summary.gaps.map(g => ({ id: null, from: g.beforeNs, to: g.afterNs, before: null, after: null }));
+  const pauses = summary.gaps.map(g => ({ id: null, from: g.beforeNs, to: g.afterNs, before: null, after: null, unusable: null }));
   const length = x => Number(BigInt(x.to) - BigInt(x.from));
   const own = (x, limitMs) => !pauses.some(p => BigInt(x.from) <= BigInt(p.from) && BigInt(p.to) <= BigInt(x.to) && length(x) - length(p) <= limitMs * 1e6);
   const silences = [...pauses, ...series.flatMap(s => s.silent.filter(x => own(x, s.limitMs)).map(x => ({ id: s.id, ...x }))),

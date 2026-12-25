@@ -32,7 +32,18 @@ assert.ok(page.includes('a&#60;b&#62;.txt') && !page.includes('a<b>'));
 // A GPS that loses its fix again and again still sends every second. Every loss is listed.
 data = await inspect(log(every(1, 0, 3600, 'G', i => (i % 48 < 8 ? fix('00.000') : 'GPGGA,120000,,,,,0,00,,,M,,M,,'))));
 assert.deepEqual([data.series[0].limitMs, data.silences.length, data.silences[0].seconds, data.series[0].pauses], [10000, 75, 41, null]);
-assert.match(render(data), /There are 75 interruptions\. The longest is 41 s: GPS GPGGA/);
+assert.match(render(data), /There are 75 interruptions\. The longest is 41 s: GPS GPGGA.*? Meanwhile 40 messages came without a usable value\./);
+// The first message without a value belongs to the interruption that begins with the recording, and the last to the one that ends with it.
+data = await inspect(log([...every(1, 0, 60, 'G', i => (i >= 20 && i < 40 ? fix('00.000') : 'GPGGA,120000,,,,,0,00,,,M,,M,,')), ...every(1, 0, 60, 'H', heading)]));
+assert.deepEqual(data.silences.map(x => [x.seconds, x.unusable]), [[20, 20], [20, 20]]);
+assert.match(render(data), /40 × GPGGA \(GGA no fix, line 1\)/);
+// A compass that marks its heading as estimated keeps sending. That is not a silent device.
+data = await inspect(log([...every(1, 0, 100, 'C', i => `GPTHS,120.0,${i > 30 && i < 60 ? 'E' : 'A'}`), ...every(1, 0.2, 100, 'C', 'GPHDT,120.0,T')]));
+page = render(data);
+assert.deepEqual(data.silences.map(x => [x.seconds, x.unusable]), [[30, 29]]);
+assert.match(page, /Meanwhile 29 messages came without a usable value/);
+assert.match(page, /the device marks the heading as estimated/);
+assert.match(page, /Nothing could be compared\..*count as one sender/);
 // If it sends nothing meanwhile, a slow sender looks the same. The page says so and gives the number.
 data = await inspect(log([...every(1, 0, 3600, 'H', heading), ...every(1, 0, 3600, 'G', fix('00.000')).filter(([t]) => t % 48 < 8)]));
 let gappy = only(data, 'G');
@@ -92,7 +103,7 @@ data = await inspect([{ name: 'a.pcap', bytes: capture(...Array.from({ length: 3
 assert.deepEqual([data.series.length, data.series[0].count, data.clock], [2, 15, 'PCAP']);
 assert.match(render(data), /packet \d+, packet \d+/);
 data = await inspect(log(every(1, 0, 30, 'A', heading)));
-assert.match(render(data), /nothing could be compared/);
+assert.match(render(data), /Nothing could be compared/);
 data = await inspect(log(every(1, 0, 5, 'Z', 'GPZDA,120000,01,01,2026,00,00')));
 assert.match(render(data), /holds no position or heading/);
 

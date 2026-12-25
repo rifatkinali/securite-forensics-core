@@ -1,6 +1,6 @@
 # Checks on ship recordings
 
-The unmodified core was run on published recordings from five research vessels on six cruises and on AIS traffic received at a river station. A separate Python program repeated each calculation from the original files. The two agreed on every pair and every AIS position report. Of four later checks, two cover receivers during real jamming and spoofing tests on land and the clock offsets on the ships. A third adds known errors to the ship recordings and counts which ones the exported figures show. A fourth traces the headings and positions in a short log of a merchant ship.
+The unmodified core was run on published recordings from five research vessels on six cruises and on AIS traffic received at a river station. A separate Python program repeated each calculation from the original files. The two agreed on every pair and every AIS position report. Of five later checks, two cover receivers during real jamming and spoofing tests on land and the clock offsets on the ships. A third adds known errors to the ship recordings and counts which ones the exported figures show. A fourth traces the headings and positions in a short log of a merchant ship. A fifth reads a voyage data recorder and the recording of a collision.
 
 This shows that the core reads these recordings and computes what the [methods](METHODS.md) describe. It does not show which sensor was right. The ship recordings contain no known attack or fault label, so detection rates cannot be derived from them as they are.
 
@@ -168,6 +168,29 @@ The device names follow the talker codes HE, IN, EI and GP. The second question 
 
 Agreement between these displays is therefore not three separate confirmations. The wiring of the ship is not published, so the shared source is an inference from the values. The tracing rules came from a first look at this log. The comparison with older values and separate gyros was fixed before it was run. The sample is too short, and the course too steady, to measure error rates. The [result file](../validation/merchant-results.json) holds totals only.
 
+## A voyage data recorder and a collision
+
+Two published recordings come from ships in service. The names of the ships are left out, so the sources are not linked. The [result file](../validation/recorders-results.json) holds the digests, by which someone who has the files can recognise them. Neither states a licence. They were only read, and nothing of them is stored here.
+
+- **A container ship, 12 hours, 2014.** The text files that the software of her voyage data recorder wrote, published by a newsroom.
+- **A towing vessel, 1 hour, 2020.** The recording of her chart program, published in the file of an accident investigation. During this hour she collided with another vessel. It is **the first recording of a real accident** on which the report was used.
+
+A separate Python program read every line and record again. The number of messages of each sender, the interruptions of more than 10 s and the typical clock differences were equal. Every change of heading in the report was found in the lines at the stated time.
+
+| | Recorder | Chart program |
+|---|---|---|
+| Lines or records | 962,525 | 85,742 |
+| Heading and position messages used | 84,395 | 14,350 |
+| Interruptions | None | One, of 50 s |
+| Clock minus UTC, typical | −0.5 s on the first day, −1.1 s on the second | +1.3 to +1.5 s |
+| Changes of heading | 13 | 30, in two messages that follow each other |
+
+- **The recorder could not be read before.** Its lines name a channel after the time. The [import](IMPORT.md#supported-lines) now reads this layout. The logs were equal to those of the separate program byte for byte, and every line had the right place in the original file.
+- **The tools do not read the file of the chart program.** The check turns it into a text log. Its layout was worked out from this one file, which is too little to offer it as an import.
+- **The page showed the minutes around the collision:** the turns, the loss of speed after it and the line of each message. It does not name a cause, and the report was not compared with the findings of the investigation.
+- **Two sentences were misleading and were changed.** The compass marked its heading as estimated for 50 s, in one of its two messages only. The report called this an interruption, although the messages kept coming. It now gives the number of messages without a usable value. It also said that no two senders gave the same quantity, although two messages of one compass did. It now says that these count as one sender.
+- **Neither recording holds messages of the rudder or the engine.** For these the report is still checked with synthetic recordings only.
+
 ## What the recordings showed
 
 - **Logger clock.** On AR86-02 a few lines carry an hour field that is one hour behind, and some carry second 60. The core refuses a block when time runs backwards. It excludes lines with second 60 and counts them.
@@ -182,8 +205,8 @@ Agreement between these displays is therefore not three separate confirmations. 
 - Only the two compared sentence types were kept in each session.
 - The acceptance rules for the ship comparisons were fixed before the first run. The AIS script was adjusted twice after its first runs: once for the message that ends early and once for a file with a different time prefix.
 - The rules for the jamming and clock checks were also written down before those runs. The limit from the early blocks was added afterwards.
-- Wiring maps, TU1 steering and AIS comparison were not tested on real recordings. Packet captures were tested on the [networks of small craft](IMPORT.md#how-the-capture-import-was-checked) only. No recording from a voyage data recorder was available.
-- Five research vessels and 275 seconds from one merchant ship do not represent other ships, sensors or recorders. The figures are not error rates.
+- Wiring maps, TU1 steering and AIS comparison were not tested on real recordings. Packet captures were tested on the [networks of small craft](IMPORT.md#how-the-capture-import-was-checked) only. The two layouts of FURUNO recorders were tested on synthetic files only.
+- Five research vessels, 275 seconds from one merchant ship, 12 hours from a second and one hour from a towing vessel do not represent other ships, sensors or recorders. The figures are not error rates.
 
 ## Run it again
 
@@ -201,6 +224,7 @@ python3 -B faults.py ../../field-work
 python3 -B attack.py ../../field-work
 python3 -B merchant.py ../../field-work
 python3 -B relay.py ../../field-work
+python3 -B recorders.py FOLDER_OF_VDR_FILES RECORDING.cevdr
 ~~~
 
-`check.py` and `ais.py` write `results.json`. `clock.py`, `faults.py`, `attack.py`, `merchant.py` and `relay.py` write their own result files. `faults.py` runs `faults.mjs` on four pairs at a time and took about 5 minutes on four cores. `attack.py` downloads its table and does not need the ship recordings. `merchant.py` takes 0.3 MB out of the published sample and needs the TN420 gyro files. `relay.py` needs its log and took about 4 minutes on four cores. Every check stops at the first difference. The run used Node.js 22.24.0, Python 3.13.18 and numpy 2.5.3 on Linux. Continuous integration does not repeat it because of the download size.
+`check.py` and `ais.py` write `results.json`. `clock.py`, `faults.py`, `attack.py`, `merchant.py` and `relay.py` write their own result files. `faults.py` runs `faults.mjs` on four pairs at a time and took about 5 minutes on four cores. `attack.py` downloads its table and does not need the ship recordings. `merchant.py` takes 0.3 MB out of the published sample and needs the TN420 gyro files. `recorders.py` needs the two recordings above, which it does not download. `relay.py` needs its log and took about 4 minutes on four cores. Every check stops at the first difference. The run used Node.js 22.24.0, Python 3.13.18 and numpy 2.5.3 on Linux. Continuous integration does not repeat it because of the download size.

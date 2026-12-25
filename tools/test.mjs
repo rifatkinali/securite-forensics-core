@@ -65,6 +65,20 @@ try {
   r = importLogs({ output: fresh(), sources: [{ label: 'B', path: mixed }], zone: '+00:00' });
   assert.match(r.warnings[0], /joins 2 logger device names: GYRO, GYRO2/);
 
+  // The text of a recorder names a channel in each line. Every channel is a device of its own, also when one file holds them all.
+  const mix = Array.from({ length: 40 }, (_, s) => [`2023/07/18 00:00:${two(s)}.100,33,${heading(100 + s / 10)}`, `2023/07/18 00:00:${two(s)}.300,02,${heading(100.2 + s / 10)}`, `2023/07/18 00:00:${two(s)}.400,02,!AIVDM,1,1,,A,x,0*00`]).flat();
+  out = fresh();
+  const dd = put('dd/230718,000000,DD,0000000.txt', mix);
+  r = importLogs({ output: out, sources: [{ label: 'VDR', path: dd }], zone: '+00:00' });
+  assert.deepEqual([r.sources[0].files[0].kept, r.sources[0].files[0].otherSentences, r.sources[0].files[0].formats], [80, { AIVDM: 40 }, ['YYYY/MM/DD']]);
+  assert.match(r.warnings.join(), /each channel is a device of its own: VDR_02, VDR_33\./);
+  const told = readFileSync(join(out, r.blocks[0].name), 'latin1').split('\n');
+  assert.deepEqual(told.slice(0, 2), ['2023-07-18T00:00:00.100Z VDR_33: ' + heading(100), '2023-07-18T00:00:00.300Z VDR_02: ' + heading(100.2)]);
+  assert.deepEqual((await analyzeSession({ files: [{ name: 'log', bytes: readFileSync(join(out, r.blocks[0].name)) }] })).view.groups.map(g => g.data.length), [40, 40]);
+  assert.throws(() => importLogs({ output: fresh(), sources: [{ label: 'VDR', path: dd }] }), /time zone/);
+  assert.throws(() => importLogs({ output: fresh(), sources: [{ label: 'VDR', path: dd }, { label: 'VDR_33', path: c }], zone: '+00:00' }), /VDR_33, which is used by another source/);
+  assert.throws(() => importLogs({ output: fresh(), sources: [{ label: 'V'.repeat(63), path: dd }], zone: '+00:00' }), /too long/);
+
   // Nothing is dropped without a record.
   const odd = [...iso.slice(0, 10), iso[4], '2023-07-18T00:00:60.000Z ' + heading(1), '2023-02-30T00:00:00Z ' + heading(1), 'power\x01loss', ...iso.slice(10),
     '2023-07-18T00:01:00Z $HEHDT,12.3'];
@@ -118,7 +132,7 @@ try {
   assert.throws(() => importLogs({ output: fileURLToPath(new URL('../import-output', import.meta.url)), sources: [{ label: 'C', path: c }] }), /outside the repository/);
   assert.throws(() => importLogs({ output: fresh(), sources: [{ label: 'C', path: put('binary.dat', ['\x00\x01']) }] }), /No supported log line/);
   assert.throws(() => importLogs({ output: fresh(), sources: [{ label: 'COM1', path: c }] }), /Unsupported label/);
-  console.log('Log import: three logger formats, time zones, set-aside lines, carriage returns, division and refusals pass.');
+  console.log('Log import: four logger formats, time zones, set-aside lines, carriage returns, division and refusals pass.');
 } finally {
   rmSync(root, { recursive: true });
 }

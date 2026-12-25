@@ -32,6 +32,7 @@ node tools/test-report.mjs
 node tools/test-clock.mjs
 node tools/test-events.mjs
 node tools/test-network.mjs
+node tools/test-s7.mjs
 node tools/test-timeline.mjs
 node web/test.mjs
 ~~~
@@ -44,12 +45,13 @@ node web/test.mjs
 | Criteria | Copies stay at or above 0.95 and simulated independent sensors below 0.8 |
 | Generation | Five input names and matching SHA-256 values |
 | Examples | Assertions pass and the [worked results](../examples/README.md) appear |
-| Log import | Three logger formats, time zones, set-aside lines, division and refusals pass |
+| Log import | Four logger formats, time zones, set-aside lines, division and refusals pass |
 | Capture import | PCAPNG and classic PCAP, byte orders, clock units, sections, interfaces, device headers, set-aside packets and refusals pass |
 | Recorder import | Packed blocks, advice, names, places, date order, digests, missing blocks, set-aside lines and refusals pass on synthetic files |
 | Clock check | Offsets, midnight, drift, sudden changes, time zone and counter overflow pass on synthetic records |
 | Changes | Rudder, steering, engine, alarms, orders and answers, the minutes around a moment, waves and pauses pass on synthetic records |
 | Network commands | Requests, answers, divided and missing packets, new senders and values, silent devices, searches, link layers and refusals pass on synthetic captures |
+| Siemens S7 commands | Writes, stops, services, loading of blocks, clock and test functions, refusals, places, other protocols on the port and divided messages pass on synthetic captures |
 | Time line | The list of the ship, work records, time servers, clocks, orders and commands before a change, signs and refusals pass on synthetic recordings |
 | Browser page | The page and the tools agree on synthetic files, and `docs/index.html` is built from the present sources |
 | Relay search | Repeats across HDT and THS are found, separate instruments are not, and undecided cases are named |
