@@ -81,9 +81,9 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
 <details>
   <summary>Which files can it read?</summary>
   <ul>
-    <li>Network captures of the control network with Modbus TCP, the messages that switch engines, pumps and valves on some ships. They get <a href="https://github.com/rifatkinali/securite-forensics-core/blob/main/docs/NETWORK.md">their own report</a>. Choose the log of the bridge at the same time to see both on one time line</li>
+    <li>Network captures of the control network with Modbus TCP or Siemens S7, the messages that switch engines, pumps and valves on some ships. They get <a href="https://github.com/rifatkinali/securite-forensics-core/blob/main/docs/NETWORK.md">their own report</a>. Choose the log of the bridge at the same time to see both on one time line</li>
     <li>Network captures of the bridge network: PCAP and PCAPNG</li>
-    <li>Text logs with a time in every line: <code>2024-02-11T00:00:00.100Z $HEHDT,…</code>, <code>02/11/2024,00:00:00.100,$HEHDT,…</code> or <code>NAV 2024/02/11 00:00:00.100 GYRO $HEHDT,…</code></li>
+    <li>Text logs with a time in every line: <code>2024-02-11T00:00:00.100Z $HEHDT,…</code>, <code>02/11/2024,00:00:00.100,$HEHDT,…</code>, <code>NAV 2024/02/11 00:00:00.100 GYRO $HEHDT,…</code>, <code>2024-02-11 00:00:00.100, $HEHDT,…</code> or <code>2024/02/11 00:00:00.100,33,$HEHDT,…</code>. The last one is the text of some voyage data recorders, with the channel after the time</li>
     <li>The export of a FURUNO voyage data recorder (VDR) that has the file <code>Track.txt</code> and files named <code>serial.1.000000001</code> or <code>block.1.5000</code>. Choose the whole folder. Sound and pictures are not used. In packed blocks they are in the same file and are passed over. Both layouts were checked with synthetic files only</li>
     <li>Not other VDR files. The page names some of them and says <a href="https://github.com/rifatkinali/securite-forensics-core/blob/main/docs/IMPORT.md#other-recorders">what to ask for</a></li>
   </ul>
@@ -91,7 +91,7 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
 </details>
 <details>
   <summary>What should I keep in mind?</summary>
-  <p>Work on a copy and keep the original recording unchanged. Keep the control device and the computers as they are until a specialist has copied them. The report names no cause and assigns no fault. It is research software and supports an expert. It has not been used on the recording of a real accident.</p>
+  <p>Work on a copy and keep the original recording unchanged. Keep the control device and the computers as they are until a specialist has copied them. The report names no cause and assigns no fault. It is research software and supports an expert. It has been used on one recording of a real accident, which holds no rudder and no engine.</p>
 </details>
 <p class="quiet"><a href="https://github.com/rifatkinali/securite-forensics-core/blob/main/docs/REPORT.md">How to read the report</a> · <a href="https://github.com/rifatkinali/securite-forensics-core">Source code</a> · Apache License 2.0</p>
 </main>

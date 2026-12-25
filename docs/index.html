@@ -81,9 +81,9 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
 <details>
   <summary>Which files can it read?</summary>
   <ul>
-    <li>Network captures of the control network with Modbus TCP, the messages that switch engines, pumps and valves on some ships. They get <a href="https://github.com/rifatkinali/securite-forensics-core/blob/main/docs/NETWORK.md">their own report</a>. Choose the log of the bridge at the same time to see both on one time line</li>
+    <li>Network captures of the control network with Modbus TCP or Siemens S7, the messages that switch engines, pumps and valves on some ships. They get <a href="https://github.com/rifatkinali/securite-forensics-core/blob/main/docs/NETWORK.md">their own report</a>. Choose the log of the bridge at the same time to see both on one time line</li>
     <li>Network captures of the bridge network: PCAP and PCAPNG</li>
-    <li>Text logs with a time in every line: <code>2024-02-11T00:00:00.100Z $HEHDT,…</code>, <code>02/11/2024,00:00:00.100,$HEHDT,…</code> or <code>NAV 2024/02/11 00:00:00.100 GYRO $HEHDT,…</code></li>
+    <li>Text logs with a time in every line: <code>2024-02-11T00:00:00.100Z $HEHDT,…</code>, <code>02/11/2024,00:00:00.100,$HEHDT,…</code>, <code>NAV 2024/02/11 00:00:00.100 GYRO $HEHDT,…</code>, <code>2024-02-11 00:00:00.100, $HEHDT,…</code> or <code>2024/02/11 00:00:00.100,33,$HEHDT,…</code>. The last one is the text of some voyage data recorders, with the channel after the time</li>
     <li>The export of a FURUNO voyage data recorder (VDR) that has the file <code>Track.txt</code> and files named <code>serial.1.000000001</code> or <code>block.1.5000</code>. Choose the whole folder. Sound and pictures are not used. In packed blocks they are in the same file and are passed over. Both layouts were checked with synthetic files only</li>
     <li>Not other VDR files. The page names some of them and says <a href="https://github.com/rifatkinali/securite-forensics-core/blob/main/docs/IMPORT.md#other-recorders">what to ask for</a></li>
   </ul>
@@ -91,7 +91,7 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
 </details>
 <details>
   <summary>What should I keep in mind?</summary>
-  <p>Work on a copy and keep the original recording unchanged. Keep the control device and the computers as they are until a specialist has copied them. The report names no cause and assigns no fault. It is research software and supports an expert. It has not been used on the recording of a real accident.</p>
+  <p>Work on a copy and keep the original recording unchanged. Keep the control device and the computers as they are until a specialist has copied them. The report names no cause and assigns no fault. It is research software and supports an expert. It has been used on one recording of a real accident, which holds no rudder and no engine.</p>
 </details>
 <p class="quiet"><a href="https://github.com/rifatkinali/securite-forensics-core/blob/main/docs/REPORT.md">How to read the report</a> · <a href="https://github.com/rifatkinali/securite-forensics-core">Source code</a> · Apache License 2.0</p>
 </main>
@@ -683,7 +683,10 @@ const { DEFAULT_TYPES, add, atReturns, below, blockLength, blockWriter, command,
 const FORMATS = {
   'ISO Z': /^(?<y>\d{4})-(?<m>\d\d)-(?<d>\d\d)T(?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?Z (?<s>.*)$/s,
   'MM/DD/YYYY': /^(?<m>\d\d)\/(?<d>\d\d)\/(?<y>\d{4}),(?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?,(?<s>.*)$/s,
-  'NAV': /^NAV (?<y>\d{4})\/(?<m>\d\d)\/(?<d>\d\d) (?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})? (?<dev>\S+) (?<s>.*)$/s
+  'NAV': /^NAV (?<y>\d{4})\/(?<m>\d\d)\/(?<d>\d\d) (?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})? (?<dev>\S+) (?<s>.*)$/s,
+  'YYYY-MM-DD': /^(?<y>\d{4})-(?<m>\d\d)-(?<d>\d\d) (?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?, ?(?<s>[$!\\].*)$/s,
+  // Written by the software of a voyage data recorder. The number after the time is the channel, so one file holds several devices.
+  'YYYY/MM/DD': /^(?<y>\d{4})\/(?<m>\d\d)\/(?<d>\d\d) (?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?,(?<ch>\d{1,3}),(?<s>.*)$/s
 };
 const two = n => String(n).padStart(2, '0');
 const visible = s => s.replace(/[^ -~]|\\/g, c => '\\x' + c.charCodeAt(0).toString(16).padStart(2, '0'));
@@ -772,7 +775,7 @@ function* read(source, wanted, zone, note) {
       const order = leap ? last ?? { minute: x.minute, ns: 59e9 } : { minute: x.minute, ns: x.ns };
       if (!leap) last = order;
       const iso = new Date(x.minute * 60000).toISOString().slice(0, 17);
-      yield { ...order, file, line, byte, leap, text: `${iso}${x.g.S}${x.g.f ?? ''}Z ${source.label}: ${x.sentence}\n` };
+      yield { ...order, file, line, byte, leap, text: `${iso}${x.g.S}${x.g.f ?? ''}Z ${source.label}${x.g.ch ? '_' + x.g.ch : ''}: ${x.sentence}\n` };
     }
     note.done(file, hash.digest('hex'));
   }
@@ -806,10 +809,15 @@ function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null }) {
   });
 
   // First pass: count. No output is written if the input cannot be read.
-  const slots = new Map(), asides = [];
+  const slots = new Map(), asides = [], channels = new Set();
   const count = {
     format(file, { format, g }) {
       file.formats.add(format);
+      if (g.ch && !channels.has(`${file.label}_${g.ch}`)) {
+        const own = `${file.label}_${g.ch}`;
+        if (labels.has(own) || own.length > 64) throw Error(`The channel ${g.ch} of ${file.label} gets the label ${own}, which is ${labels.has(own) ? 'used by another source' : 'too long'}. Choose another label.`);
+        channels.add(own);
+      }
       if (g.dev) file.devices.add(g.dev);
       if (format === 'ISO Z') return;
       if (zoned === null) throw Error(`${basename(file.path)} does not state a time zone. Add --zone=+00:00 for UTC, or the offset of the logger clock.`);
@@ -877,6 +885,7 @@ function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null }) {
     const devices = new Set(s.files.flatMap(f => [...f.devices]));
     if (devices.size > 1) warnings.push(`${s.label} joins ${devices.size} logger device names: ${[...devices].sort().join(', ')}. Import each device under its own label.`);
   }
+  if (channels.size) warnings.push(`The lines name their channel, so each channel is a device of its own: ${[...channels].sort().join(', ')}.`);
   for (const f of all) {
     const name = `${f.label}: ${basename(f.path)}`, back = f.aside.get('Time runs backwards');
     if (back) warnings.push(`${name} has ${back} lines whose time runs backwards, by up to ${f.largestStepBack.toFixed(3)} s. They are in set-aside.tsv and not in the logs.`);
@@ -917,7 +926,7 @@ Object.assign($out, { split, importLogs });
 };
 $modules["tools/network.mjs"] = ($out, $get) => {
 const { Buffer } = $get("web/shim.mjs");
-// Read control commands (Modbus TCP), connections and silent devices from a network capture. See docs/NETWORK.md.
+// Read control commands (Modbus TCP and S7), connections and silent devices from a network capture. See docs/NETWORK.md.
 // Usage: node tools/network.mjs --out=REPORT.html [--at=2026-03-14T22:16:00Z] [--ship=LIST.txt] CAPTURE...   (--json prints the data)
 // Add --log=PREPARED.log to put the changes of rudder, engine and alarms on the same time line. Repeat it for each log and each part. --list prints a list of the ship to fill in.
 const { createHash } = $get("web/shim.mjs");
@@ -927,6 +936,7 @@ const { packets } = $get("tools/capture.mjs");
 const { readMoment } = $get("tools/events.mjs");
 const { renderNetwork } = $get("tools/network-page.mjs");
 const { inspect } = $get("tools/report.mjs");
+const { S7_PORT, content, frame, memoryOf, nameOf, readS7 } = $get("tools/s7.mjs");
 const { command, outside } = $get("tools/shared.mjs");
 const { compareShip, readShip, shipTemplate } = $get("tools/ship.mjs");
 const { combineAll, readClock } = $get("tools/timeline.mjs");
@@ -948,11 +958,11 @@ const NETWORK = {
 };
 const WRITES = new Set([5, 6, 15, 16, 21, 22, 23]), ASKS = new Set([1, 2, 3, 4, 7, 11, 12, 17, 20, 24, 43]);
 const REMOTE = { 20: 'FTP', 21: 'FTP', 22: 'SSH', 23: 'Telnet', 69: 'TFTP', 135: 'Windows RPC', 139: 'Windows shares', 445: 'Windows shares', 3389: 'Remote Desktop', 5800: 'VNC', 5900: 'VNC', 5938: 'TeamViewer', 5985: 'Windows remote management', 5986: 'Windows remote management' };
-const CONTROL = { 102: 'S7', 2222: 'EtherNet/IP', 802: 'Modbus with encryption', 2404: 'IEC 60870-5-104', 4840: 'OPC UA', 9600: 'FINS', 20000: 'DNP3', 34962: 'PROFINET', 34963: 'PROFINET', 34964: 'PROFINET', 44818: 'EtherNet/IP', 47808: 'BACnet' };
+const CONTROL = { 2222: 'EtherNet/IP', 802: 'Modbus with encryption', 2404: 'IEC 60870-5-104', 4840: 'OPC UA', 9600: 'FINS', 20000: 'DNP3', 34962: 'PROFINET', 34963: 'PROFINET', 34964: 'PROFINET', 44818: 'EtherNet/IP', 47808: 'BACnet' };
 // Packets that hold no Internet part or no connection. They are counted and cannot hide a Modbus TCP message.
 const PLAIN = { 0x8808: 'flow control', 0x8809: 'link control', 0x8892: 'PROFINET', 0x888e: 'network login', 0x88a4: 'EtherCAT', 0x88ab: 'POWERLINK', 0x88b8: 'GOOSE', 0x88ba: 'sampled values', 0x88cc: 'LLDP', 0x88e3: 'ring control', 0x88f7: 'time protocol', 0x88fb: 'ring control', 0x9000: 'line test' };
 const SILENT = new Set([1, 2, 58, 88, 89, 103, 112]), TUNNEL = { 4: 'IP inside IP', 41: 'IPv6 inside IP', 47: 'tunnel (GRE)', 50: 'encrypted (IPsec)', 51: 'IPsec' }, CARRIER = { 4789: 'tunnel (VXLAN)', 6081: 'tunnel (Geneve)', 8472: 'tunnel (VXLAN)', 37008: 'tunnel (TZSP)' };
-const MODBUS = 502, get = (map, key, make) => { let v = map.get(key); if (v === undefined) map.set(key, v = make()); return v; };
+const MODBUS = 502, READ = new Set([MODBUS, S7_PORT]), get = (map, key, make) => { let v = map.get(key); if (v === undefined) map.set(key, v = make()); return v; };
 
 // The Internet part of one packet. `closed` says why a packet could not be opened, `plain` names one that holds no Internet part.
 function dissect(b, link) {
@@ -962,6 +972,7 @@ function dissect(b, link) {
   else if (link === 276) { type = b.length >= 20 ? b.readUInt16BE(0) : -1; i = 20; }
   else if (link === 101 || link === 12 || link === 228 || link === 229) { type = b[0] >> 4 === 6 ? 0x86dd : 0x800; i = 0; }
   else return { closed: `link type ${link}` };
+  if (type >= 0 && type < 0x600 && b.length >= i + 8 && b.readUInt32BE(i) === 0xaaaa0300 && !b.readUInt16BE(i + 4)) { type = b.readUInt16BE(i + 6); i += 8; }                  // the old form of Ethernet (SNAP), which some controllers use for address messages
   for (let size; (size = type === 0x892f ? 6 : [0x8100, 0x88a8, 0x9100].includes(type) ? 4 : 0) && b.length >= i + size; i += size) { if (size === 4 && b.readUInt16BE(i) & 4095) vlan += `${vlan && ' in '}${b.readUInt16BE(i) & 4095}`; type = b.readUInt16BE(i + size - 2); }   // VLAN tags and the tag of a ring network (HSR)
   if (type === 0x806) return b.length >= i + 28 && b.readUInt16BE(i + 2) === 0x800
     ? { arp: true, mac: Array.from(b.subarray(i + 8, i + 14), x => x.toString(16).padStart(2, '0')).join(':'), src: Array.from(b.subarray(i + 14, i + 18)).join('.') } : { plain: 'address messages' };
@@ -984,7 +995,7 @@ function dissect(b, link) {
       protocol = b[next]; next += size;
     }
   } else if (type < 0) return short;
-  else if (type < 0x600) return b.length >= i + 6 && b.readUInt32BE(i) === 0xaaaa0300 && !b.readUInt16BE(i + 4) ? { closed: 'old Ethernet form (SNAP)' } : { plain: 'spanning tree and similar' };
+  else if (type < 0x600) return { plain: 'spanning tree and similar' };
   else return PLAIN[type] ? { plain: PLAIN[type] } : { closed: `Ethernet type 0x${type.toString(16).padStart(4, '0')}` };
   const x = { src, dst, vlan };
   if (protocol === 17 && b.length >= next + 8) {
@@ -998,24 +1009,28 @@ function dissect(b, link) {
     size: Math.max(0, end - start), data: b.subarray(Math.min(start, b.length), Math.min(end, b.length)) };
 }
 
-// Put the bytes of one direction in order. `emit(bytes, place)` receives whole Modbus messages, `miss(kind, t, since)` everything that could not be read. A loss lies somewhere between `since` and `t`.
-function stream(emit, miss) {
+// Length of the next Modbus message, 0 when more bytes are needed, -1 when it is none.
+function modbusFrame(b) {
+  if (b.length < 8) return 0;
+  const length = b.readUInt16BE(4);
+  return b.readUInt16BE(2) !== 0 || length < 2 || length > 254 ? -1 : b.length < 6 + length ? 0 : 6 + length;
+}
+// Put the bytes of one direction in order. `emit(bytes, place)` receives whole messages, which `sizeOf` measures, `miss(kind, t, since)` everything that could not be read. A loss lies somewhere between `since` and `t`.
+function stream(emit, miss, sizeOf = modbusFrame) {
   let next = null, held = [], bytes = null, last = null, read = null;               // `read` is the time of the last segment in order
   const accept = (data, place, size) => {
     next = (next + size) >>> 0; read = place.t;
     let rest = Boolean(bytes?.length), b = rest ? Buffer.concat([bytes, data]) : data;
     if (data.length < size) { miss('cut', place.t); b = b.subarray(b.length); }          // the capture kept only the start of the packet
-    while (b.length >= 8) {
-      const length = b.readUInt16BE(4);
-      if (b.readUInt16BE(2) !== 0 || length < 2 || length > 254) {
+    for (let size2; b.length && (size2 = sizeOf(b));) {
+      if (size2 < 0) {
         miss('unread', place.t);
         b = rest ? data : b.subarray(b.length);                                        // what was left over did not fit, so try again at the start of this packet
         rest = false;
         continue;
       }
-      if (b.length < 6 + length) break;
-      emit(b.subarray(0, 6 + length), place);
-      b = b.subarray(6 + length);
+      emit(b.subarray(0, size2), place);
+      b = b.subarray(size2);
       rest = false;
     }
     bytes = Buffer.from(b);
@@ -1135,11 +1150,28 @@ function silencesOf(times, end) {
 
 function inspectNetwork(paths, { at = null, ship = null } = {}) {
   const files = paths.map(path => ({ path, name: basename(path), bytes: statSync(path).size, hash: createHash('sha256'), packets: 0, unread: 0 }));
-  const note = { untimed: 0, pieces: 0, cut: 0, lost: 0, unread: 0, half: 0, alone: 0, odd: 0 }, dark = new Set(), spans = [];     // `dark` holds the seconds with something that could not be read, `spans` the times in which a packet was missed
+  const note = { untimed: 0, pieces: 0, cut: 0, lost: 0, unread: 0, half: 0, alone: 0, odd: 0, sent: 0 }, dark = new Set(), spans = [];     // `dark` holds the seconds with something that could not be read, `spans` the times in which a packet was missed
   const miss = (kind, t, since = t) => { note[kind]++; if (t - since > 1) spans.push([since, t]); else dark.add(Math.floor(since)).add(Math.floor(t)); };
   const hosts = new Map(), links = new Map(), streams = new Map(), groups = new Map(), values = new Map(), devices = new Map(), macs = new Map(), alive = [], cuts = [], timers = new Map(), closed = new Map(), plain = new Map(), elsewhere = new Map(), waiting = new Set();
   let start = null, end = null, count = 0, messages = 0;
   const tick = (list, t) => { if (!list.length || t - list.at(-1) >= 1) list.push(t); };
+
+  // Keep one command. `known` holds what the place held before, `raw` the content that cannot be read as values and `shown` how the page prints it.
+  function record(client, server, unit, code, r, place, known, raw, shown) {
+    const g = get(groups, [client, server, unit, code, r.file, r.name ?? r.address, r.count, r.part].join(' '), () => ({ client, server, unit, code, table: r.table, address: r.address, count: r.count, mask: Boolean(r.mask),
+      ...(r.file != null && { file: r.file }), ...(r.s7 && { name: r.name, s7: r.s7 }), ...(r.part != null && { part: r.part }), times: [], which: [], nth: [], held: [], state: [], places: [], runs: [] }));
+    const text = r.value ? r.value.join(' ') : raw, now = known?.some(Boolean) ? known.map(x => x?.v ?? null) : null;
+    let run = g.runs.at(-1);
+    // Equal commands are one run as long as the place keeps the value.
+    if (!run || run.text !== text || run.done && now?.some((v, k) => v !== null && v !== r.value[k]))
+      g.runs.push(run = { text, value: r.value, ...(raw !== null && { bytes: shown }), was: now, first: place, last: place, accepted: null, sent: 0, done: 0, refused: 0 });
+    g.held.push(known?.every((x, k) => x && x.v === r.value[k] && x.read !== null && (!run.sent || x.read > run.last.t)) ? 1 : 0);
+    g.times.push(place.t); g.places.push(place); g.which.push(g.runs.length - 1); g.nth.push(run.sent); g.state.push(0);
+    run.sent++; run.last = place;
+    return { run, g, i: g.times.length - 1 };
+  }
+  // The answer to a command: 1 accepted, 2 refused.
+  const settleCommand = (x, state) => { x.run[state === 1 ? 'done' : 'refused']++; x.g.state[x.i] = state; if (state === 1) x.run.accepted ??= x.place; };
 
   function modbus(link, request, b, place) {
     const code = b[7], unit = b[6], id = b.readUInt16BE(0), pdu = b.subarray(7), device = get(devices, link.server, () => ({ answers: [], asked: [], units: new Set(), clients: new Map() }));
@@ -1150,18 +1182,8 @@ function inspectNetwork(paths, { at = null, ship = null } = {}) {
       const r = readRequest(pdu), asked = { ...r, code, place };
       device.units.add(unit); tick(device.asked, place.t);
       if (isCommand(code, r)) {
-        const g = get(groups, [link.client, link.server, unit, code, r.file, r.address, r.count, r.part].join(' '), () => ({ client: link.client, server: link.server, unit, code, table: r.table, address: r.address, count: r.count, mask: Boolean(r.mask),
-          ...(r.file != null && { file: r.file }), ...(r.part != null && { part: r.part }), times: [], which: [], nth: [], held: [], state: [], places: [], runs: [] }));
         const known = r.value && !r.mask && memory[r.table] ? r.value.map((_, k) => recall(memory[r.table], r.address + k, place.t)) : null, raw = r.value ? null : hex(code === 90 ? pdu.subarray(2) : pdu.subarray(1));
-        const text = r.value ? r.value.join(' ') : raw, now = known?.some(Boolean) ? known.map(x => x?.v ?? null) : null;
-        let run = g.runs.at(-1);
-        // Equal commands are one run as long as the place keeps the value.
-        if (!run || run.text !== text || run.done && now?.some((v, k) => v !== null && v !== r.value[k]))
-          g.runs.push(run = { text, value: r.value, ...(raw !== null && { bytes: hex(pdu.subarray(0, 24)) + (pdu.length > 24 ? ' …' : '') }), was: now, first: place, last: place, accepted: null, sent: 0, done: 0, refused: 0 });
-        g.held.push(known?.every((x, k) => x && x.v === r.value[k] && x.read !== null && (!run.sent || x.read > run.last.t)) ? 1 : 0);
-        g.times.push(place.t); g.places.push(place); g.which.push(g.runs.length - 1); g.nth.push(run.sent); g.state.push(0);
-        run.sent++; run.last = place;
-        Object.assign(asked, { run, g, i: g.times.length - 1 });
+        Object.assign(asked, record(link.client, link.server, unit, code, r, place, known, raw, hex(pdu.subarray(0, 24)) + (pdu.length > 24 ? ' …' : '')));
       }
       if (link.open.size > 256) link.open.delete(link.open.keys().next().value);
       link.open.set(`${id} ${unit}`, asked);
@@ -1171,7 +1193,7 @@ function inspectNetwork(paths, { at = null, ship = null } = {}) {
     tick(device.answers, place.t);
     if (!asked) { const c = code & 127; if (WRITES.has(c) || c && c !== 8 && !ASKS.has(c)) miss('alone', place.t); return; }
     link.open.delete(`${id} ${unit}`);
-    const judge = state => { if (asked.run) { asked.run[state === 1 ? 'done' : 'refused']++; asked.g.state[asked.i] = state; if (state === 1) asked.run.accepted ??= asked.place; } };
+    const judge = state => { if (asked.run) settleCommand(asked, state); };
     if (code & 128) { judge(2); return; }
     if (asked.code !== code) { note.odd++; return; }
     judge(1);
@@ -1182,13 +1204,49 @@ function inspectNetwork(paths, { at = null, ship = null } = {}) {
     else if (code === 3 && pdu.length === 2 + 2 * asked.count) for (let k = 0; k < asked.count; k++) keep(k, pdu.readUInt16BE(2 + 2 * k), true);
     else if (code === 1 && pdu.length === 2 + Math.ceil(asked.count / 8)) for (let k = 0; k < asked.count; k++) keep(k, pdu[2 + (k >> 3)] >> (k & 7) & 1, true);
   }
+  // S7 on a connection to port 102. Either side may ask, because controllers also write to each other over a connection that the other one opened.
+  function s7(link, request, b, place) {
+    const part = content(b), side = request ? 'out' : 'in';
+    if (!part) return;
+    const whole = link.half[side] ? Buffer.concat([link.half[side], part.data]) : part.data;
+    link.half[side] = part.last || whole.length > 65536 ? null : Buffer.from(whole);
+    if (!part.last || !whole.length) return;
+    if (whole[0] !== 0x32) { link.foreign = whole[0] === 0x72 ? 'the newer S7 of Siemens (S7comm-plus)' : whole[0] >= 0x14 && whole[0] <= 0x17 && whole[1] === 3 ? 'encrypted S7' : 'other messages on port 102, such as IEC 61850'; return; }
+    const m = readS7(whole), [from, to] = request ? [link.client, link.server] : [link.server, link.client];
+    messages++; link.messages++;
+    if (!m) return;
+    if (m.damaged) { miss('unread', place.t); return; }
+    if (m.transfer) return;                                                               // the controller fetches the parts of a block that was announced before
+    const device = a => get(devices, a, () => ({ answers: [], asked: [], units: new Set(), clients: new Map() })), memory = a => (device(a).s7 ??= memoryOf(remember, recall));
+    if (m.ask) {
+      if (m.sent) note.sent++;
+      get(device(to).clients, from, () => ({ first: place, messages: 0 })).messages++;
+      tick(device(to).asked, place.t);
+      const list = m.commands.map(r => ({ r, place, ...record(from, to, 0, r.code, r, place, r.value ? memory(to).known(r.s7, place.t) : null, r.text, r.text) }));
+      if (link.open.size > 256) link.open.delete(link.open.keys().next().value);
+      link.open.set(`${side} ${m.key}`, { ...m, list });
+      return;
+    }
+    const key = `${request ? 'in' : 'out'} ${m.key}`, asked = link.open.get(key);
+    if (asked || !request) tick(device(from).answers, place.t);                           // a computer that hands over the parts of a block is no control device
+    if (!asked) { if (m.command) miss('alone', place.t); return; }
+    link.open.delete(key);
+    if (m.fn !== undefined && m.fn !== asked.fn && !m.refused) { note.odd++; return; }
+    const got = m.refused || !m.parts ? null : m.parts();
+    asked.list.forEach((x, i) => {
+      const ok = !m.refused && (asked.fn !== 5 || got?.[asked.places ? i : 0]?.code === 0xff);
+      settleCommand(x, ok ? 1 : 2);
+      if (ok && x.r.value) memory(from).keep(x.r.s7, x.r.bytes, place.t, false);
+    });
+    if (asked.fn === 4 && asked.places && got) asked.places.forEach((x, i) => { if (got[i].code === 0xff && got[i].data.length === Math.max(1, x.width * x.count)) memory(from).keep(x, got[i].data, place.t, true); });
+  }
   // While one direction waits for a missing packet, the other one waits too. Otherwise an answer would come before its question.
   function settle(link, force) {
     if (!link.pending.length || !force && link.ways.some(w => w.waiting())) return;
     const list = link.pending;
     link.pending = []; waiting.delete(link);
     if (list.length > 1) list.sort((a, b) => a.place.t - b.place.t || a.place.file - b.place.file || a.place.packet - b.place.packet);
-    for (const m of list) modbus(link, m.request, m.b, m.place);
+    for (const m of list) (link.port === S7_PORT ? s7 : modbus)(link, m.request, m.b, m.place);
   }
 
   for (const p of inOrder(files, note)) {
@@ -1205,25 +1263,25 @@ function inspectNetwork(paths, { at = null, ship = null } = {}) {
     if (!x.tcp && !x.udp) continue;
     if (x.udp && x.sp === 123) { const off = ntpDifference(x.data, p.ns); if (off !== null) get(timers, x.src, () => ({ first: place, all: [] })).all.push(off); }
     const syn = x.tcp && (x.flags & 0x12) === 2, reply = x.tcp && (x.flags & 0x12) === 0x12;
-    const known = port => port === MODBUS || port in REMOTE || port in CONTROL;
+    const known = port => port === MODBUS || port === S7_PORT || port in REMOTE || port in CONTROL;
     const forward = `${x.src} ${x.sp} ${x.dst} ${x.dp}`, back = `${x.dst} ${x.dp} ${x.src} ${x.sp}`;
     let link = links.get(forward), toServer = true;
     if (!link && (link = links.get(back))) toServer = false;
     if (!link) {
-      toServer = syn || !reply && ((x.dp === MODBUS) !== (x.sp === MODBUS) ? x.dp === MODBUS : known(x.dp) || !known(x.sp) && x.dp <= x.sp);
+      toServer = syn || !reply && (READ.has(x.dp) !== READ.has(x.sp) ? READ.has(x.dp) : known(x.dp) || !known(x.sp) && x.dp <= x.sp);
       const [client, server, port] = toServer ? [x.src, x.dst, x.dp] : [x.dst, x.src, x.sp];
-      links.set(toServer ? forward : back, link = { client, server, port, udp: Boolean(x.udp), first: place, tried: false, used: false, messages: 0, open: new Map(), pending: [], ways: [], vlans: new Set() });
+      links.set(toServer ? forward : back, link = { client, server, port, udp: Boolean(x.udp), first: place, tried: false, used: false, messages: 0, open: new Map(), pending: [], ways: [], half: {}, vlans: new Set() });
     }
     link.last = place;
     if (syn) link.tried = true;
     if (x.udp || x.size) link.used = true;
-    if (link.port !== MODBUS || !x.tcp) {
+    if (!READ.has(link.port) || !x.tcp) {
       if (looksLikeModbus(x.data)) { const e = get(elsewhere, `${link.client} ${link.server} ${link.port} ${link.udp}`, () => ({ client: link.client, server: link.server, port: link.port, udp: link.udp, messages: 0, first: place })); e.messages++; e.last = place; dark.add(Math.floor(t)); }
       continue;
     }
     if (x.flags & 4 && (link.messages || link.pending.length) && !link.cut) { link.cut = true; cuts.push({ client: link.client, server: link.server, by: x.src, ...place }); }
     if (x.flags & 2) link.cut = false;
-    const way = get(streams, forward, () => { const w = stream((b, at) => link.pending.push({ request: toServer, b, place: at }), miss); link.ways.push(w); return w; });
+    const way = get(streams, forward, () => { const w = stream((b, at) => link.pending.push({ request: toServer, b, place: at }), (...x) => { link.half = {}; miss(...x); }, link.port === S7_PORT ? frame : modbusFrame); link.ways.push(w); return w; });
     if (x.vlan) link.vlans.add(x.vlan);
     if (x.flags & 2) way.open(x.seq, t);
     else way.add({ seq: x.seq, size: x.size, data: x.data, place, t });
@@ -1251,7 +1309,7 @@ function inspectNetwork(paths, { at = null, ship = null } = {}) {
 
   // What was given up to a moment, for every single register and output, and for whole messages where no value can be read. `ok` holds the values that were not refused.
   const whole = g => `${g.server} ${g.unit} ${g.code} ${g.part ?? ''} ${g.address}`, family = g => `${g.server} ${g.unit} ${g.code}`;
-  const maker = g => g.table === 'device' && g.code !== 8, cellOf = (g, k) => `${g.server} ${g.unit} ${g.mask ? 'bits' : g.table} ${g.file ?? ''} ${g.address + k}`, valued = (g, r) => r.value !== null && !g.mask;
+  const maker = g => g.table === 'device' && g.code !== 8, cellOf = (g, k) => (g.s7 ? `${g.server} s7 ${nameOf(g.s7, k)}` : `${g.server} ${g.unit} ${g.mask ? 'bits' : g.table} ${g.file ?? ''} ${g.address + k}`), valued = (g, r) => r.value !== null && !g.mask;
   const past = when => {
     const cells = new Map(), kinds = new Map(), sets = new Map();
     for (const g of all) {
@@ -1281,11 +1339,11 @@ function inspectNetwork(paths, { at = null, ship = null } = {}) {
       const wide = Math.max(1, e.high - e.low);
       if (!loose && !(v >= e.low - wide && v <= e.high + wide)) signs.push(['range', k]);
     };
-    if (valued(g, r)) r.value.forEach((v, k) => { const e = cells.get(cellOf(g, k)); if (e) look(e, v, k, g.table === 'coil', false); else signs.push(['target', k]); });
+    if (valued(g, r)) r.value.forEach((v, k) => { const e = cells.get(cellOf(g, k)); if (e) look(e, v, k, g.table === 'coil' || g.table === 'bit', false); else signs.push(['target', k]); });
     else {
       const e = cells.get(whole(g)), before = kinds.get(family(g));
       if (e) look(e, r.text, 0, false, maker(g) || e.ok.size > NETWORK.few);
-      else if (maker(g) && g.code !== 90 && before?.size > NETWORK.few) rough = true;      // the first byte always changes, so it does not name a kind
+      else if (maker(g) && typeof g.code === 'number' && g.code !== 90 && before?.size > NETWORK.few) rough = true;      // the first byte always changes, so it does not name a kind
       else signs.push(['kind', 0]);
     }
     return { signs, rough, mixed };
@@ -1309,14 +1367,14 @@ function inspectNetwork(paths, { at = null, ship = null } = {}) {
           rough ||= found.rough; mixed ||= found.mixed;
           const real = found.signs.filter(([s]) => !(s === 'place' && signs.has('sender')));
           r.marks = new Set([...r.marks ?? [], ...found.signs.map(x => x[1])]);
-          for (const [sign, k] of real) { signs.add(sign); if (sign !== 'place' || !real.some(x => x[1] === k && x[0] !== 'place')) marks.push({ sign, address: g.address === null ? null : g.address + k, value: r.value?.[k] ?? null, was: r.was?.[k] ?? null, ...g.places[sign === 'accepted' ? done : own[0]], ...(sign !== 'accepted' && g.state[own[0]] === 2 && done !== undefined && { accepted: g.places[done] }) }); }
+          for (const [sign, k] of real) { signs.add(sign); if (sign !== 'place' || !real.some(x => x[1] === k && x[0] !== 'place')) marks.push({ sign, address: g.s7 ? nameOf(g.s7, k) : g.address === null ? null : g.address + k, value: r.value?.[k] ?? null, was: r.was?.[k] ?? null, ...g.places[sign === 'accepted' ? done : own[0]], ...(sign !== 'accepted' && g.state[own[0]] === 2 && done !== undefined && { accepted: g.places[done] }) }); }
         }
         if (old && rows.length >= NETWORK.many && rows.length / (base === sure ? clock - from : to - clock) > NETWORK.faster * old / (since - start.t)) signs.add('rate');
       }
       const kinds = runs.filter((r, i) => r.text !== runs[i - 1]?.text), kept = new Set([kinds.length - 1, ...kinds.flatMap((r, i) => (r.marks?.size ? [i] : [])).slice(0, 24), ...kinds.keys()].slice(0, 50)), states = [0, 0, 0];
       for (const i of rows) states[g.state[i]]++;
       const numbers = g.count === 1 && !g.mask ? runs.filter(r => r.value).map(r => r.value[0]) : [], edge = f => (numbers.length ? numbers.reduce((a, b) => f(a, b)) : null);
-      commands.push({ client: g.client, server: g.server, unit: g.unit, code: g.code, table: g.table, ...(g.file !== undefined && { file: g.file }), address: g.address, count: g.count, mask: g.mask, ...(g.part !== undefined && { part: g.part }), signs: ORDER.filter(s => signs.has(s)), rough, mixed,
+      commands.push({ client: g.client, server: g.server, unit: g.unit, code: g.code, table: g.table, ...(g.file !== undefined && { file: g.file }), ...(g.s7 && { name: g.name, s7: g.s7 }), address: g.address, count: g.count, mask: g.mask, ...(g.part !== undefined && { part: g.part }), signs: ORDER.filter(s => signs.has(s)), rough, mixed,
         marks: [...marks.filter(m => COUNTS(m.sign)), ...marks.filter(m => !COUNTS(m.sign))].slice(0, 20), marked: marks.length, times: rows.length, start: g.times[rows[0]], stop: g.times[rows.at(-1)], first: g.places[rows[0]], low: edge(Math.min), high: edge(Math.max),
         runs: kinds.filter((r, i) => kept.has(i)).map(({ text, marks, ...r }) => (r.first.t < g.times[rows[0]] ? { ...r, was: null } : r)), kinds: kinds.length, done: states[1], refused: states[2], sent: rows.length });
     }
@@ -1338,7 +1396,7 @@ function inspectNetwork(paths, { at = null, ship = null } = {}) {
     const n = g.which[i], r = g.runs[n], old = g.prev[i], gap = old < 0 ? Infinity : g.times[i] - g.times[old], elements = valued(g, r) ? r.value.map((_, k) => k) : [0];
     const marks = [...r.marks ?? []].filter(k => !steady(slots(g)[k]) || !g.runs[n - 1]?.marks?.has(k)), fresh = old >= 0 ? elements : elements.filter(k => !valued(g, r) || moved(g, n, k)), calm = fresh.filter(k => !steady(slots(g)[k] ?? slots(g)[0]));
     const kind = marks.length && old < 0 ? 'switch' : g.held[i] || gap <= (g.nth[i] >= 3 ? NETWORK.cycle : NETWORK.again) ? 'repeat' : calm.length ? 'switch' : 'setting', keys = marks.length ? marks : calm.length ? calm : fresh.length ? fresh : elements;
-    return { client: g.client, server: g.server, unit: g.unit, code: g.code, table: g.table, ...(g.file !== undefined && { file: g.file }), address: g.address, count: g.count, mask: g.mask, ...(g.part !== undefined && { part: g.part }), ...g.places[i], kind, keys, was: old < 0 ? r.was : null, value: r.value, ...(r.bytes && { bytes: r.bytes }), again: old >= 0, state: ['none', 'done', 'refused'][g.state[i]] };
+    return { client: g.client, server: g.server, unit: g.unit, code: g.code, table: g.table, ...(g.file !== undefined && { file: g.file }), ...(g.s7 && { name: g.name, s7: g.s7 }), address: g.address, count: g.count, mask: g.mask, ...(g.part !== undefined && { part: g.part }), ...g.places[i], kind, keys, was: old < 0 ? r.was : null, value: r.value, ...(r.bytes !== undefined && { bytes: r.bytes }), again: old >= 0, state: ['none', 'done', 'refused'][g.state[i]] };
   };
   const between = (a, b, wanted) => {
     const found = [];
@@ -1347,8 +1405,8 @@ function inspectNetwork(paths, { at = null, ship = null } = {}) {
   };
   // Every switch that was changed around the event. Repeats, values that always change and pulses are left out, unless they are new here.
   const switches = between(from, to, 'switch');
-  const places = [...new Map(all.filter(g => g.address !== null && g.table !== 'device' && g.table !== 'file').flatMap(g => Array.from({ length: Math.min(g.count ?? 1, 64) }, (_, k) => [`${g.server} ${g.unit} ${g.table} ${g.address + k}`, { server: g.server, unit: g.unit, table: g.table, address: g.address + k }]))).values()]
-    .sort((a, b) => (a.server < b.server ? -1 : a.server > b.server ? 1 : a.unit !== b.unit ? a.unit - b.unit : a.table < b.table ? -1 : a.table > b.table ? 1 : a.address - b.address));
+  const places = [...new Map(all.filter(g => g.address !== null && g.table !== 'device' && g.table !== 'file').flatMap(g => Array.from({ length: Math.min(g.count ?? 1, 64) }, (_, k) => g.s7 ? [`${g.server} s7 ${nameOf(g.s7, k)}`, { server: g.server, unit: 0, table: g.table, address: nameOf(g.s7, k) }] : [`${g.server} ${g.unit} ${g.table} ${g.address + k}`, { server: g.server, unit: g.unit, table: g.table, address: g.address + k }]))).values()]
+    .sort((a, b) => (a.server < b.server ? -1 : a.server > b.server ? 1 : a.unit !== b.unit ? a.unit - b.unit : a.table < b.table ? -1 : a.table > b.table ? 1 : typeof a.address === 'number' ? a.address - b.address : a.address.localeCompare(b.address, 'en', { numeric: true })));
   const clocks = [...timers].map(([address, x]) => { const s = [...x.all].sort((a, b) => a - b); return { address, count: s.length, offset: s[s.length >> 1], low: s[0], high: s.at(-1), first: x.first }; }).sort((a, b) => b.count - a.count);
   const sent = new Map(senders.map(s => [s.address, all.filter(g => g.client === s.address).flatMap(g => g.times).sort((a, b) => a - b)]));
   const present = new Set([...hosts.keys(), ...macs.keys(), ...[...links.values()].flatMap(l => [l.client, l.server])]);
@@ -1381,6 +1439,7 @@ function inspectNetwork(paths, { at = null, ship = null } = {}) {
   const counted = map => [...map].map(([what, count]) => ({ what, count })).sort((a, b) => b.count - a.count);
   const doubles = [...macs].filter(([, m]) => m.size > 1).map(([address, m]) => ({ address, macs: [...m].map(([mac, first]) => ({ mac, first })) }));
   const others = {}; for (const l of list) if (l.used && l.port in CONTROL) others[CONTROL[l.port]] = (others[CONTROL[l.port]] ?? 0) + 1;
+  for (const l of list) if (l.used && l.port === S7_PORT && !l.udp && (l.foreign || !l.messages)) { const name = l.foreign ?? 'S7'; others[name] = (others[name] ?? 0) + 1; }
 
   // Computers that spoke to a control device for the first time, floods of new addresses, and connections that were cut.
   const contacts = [...devices].flatMap(([server, d]) => [...d.clients].map(([client, c]) => ({ client, server, ...c, fresh: judged ? c.first.t >= from && c.first.t <= to : null }))).sort((a, b) => a.first.t - b.first.t);
@@ -1439,7 +1498,7 @@ const KINDS = [
   [/\.vee$/i, 'This looks like a download of a Danelec recorder.', 'It cannot be read here. In the Danelec program VDR Explorer, “Tools” and “Export Data” write the serial data as text. Do not choose “Export raw data”, because it leaves out the times. No sample of the text was available, so it may be refused as well.'],
   [/(^|\/)\d{12}\/L_\d{6}\.log$/i, 'This looks like the folder of a JRC JCY-1900 recorder.', 'It cannot be read here yet. ' + MAKER + ' The messages are in the converted file with DD in its name.'],
   [/(^|\/)\d{12}\/L0\d{6}\.log$/i, 'This looks like the folder of a JRC JCY-1800 or JCY-1850 recorder.', 'It cannot be read here yet. ' + MAKER],
-  [/(^|\/)\d{6},\d{6},DD,[\d?]+\.\w+$/i, 'This looks like an export with the common file names of voyage data recorders.', 'The files with DD in the name hold the messages, but each maker writes their lines differently, and these cannot be read here yet. The last number in the name can be the IMO number of the ship, so do not publish it.'],
+  [/(^|\/)\d{6},\d{6},DD,[\d?]+\.\w+$/i, 'This looks like an export with the common file names of voyage data recorders.', 'The files with DD in the name hold the messages, but each maker writes their lines differently. One layout can be read, with lines such as 2026/01/01 00:00:00.100,01,$GPGGA,… and this file has another one. The last number in the name can be the IMO number of the ship, so do not publish it.'],
   [/(^|\/)\d{6},\d{6},\d{7,8}\.zip$/i, 'This looks like a recording of a Consilium recorder, with one ZIP file for each minute.', 'It cannot be read here yet. The file with DD in its name inside each ZIP holds the messages. The last number in the name can be the IMO number of the ship, so do not publish it.'],
   [/(^|\/)X-VDR\.xml$|(^|\/)Archive\/\d{8}\/\d\d00\//i, 'This looks like the data of an AMI X-VDR.', 'It cannot be read here yet. Each minute is a ZIP file under “Archive” that holds a text file with the messages.'],
   [/(^|\/)(NMEADir\.vdr$|MainNMEA(\/|$))/i, 'This looks like a download of a Rutter recorder.', 'It cannot be read here, and no way to export its messages as text is known. Ask the manufacturer for one with the time in every line.'],
@@ -1471,6 +1530,7 @@ Object.assign($out, { adviceFor, timeless });
 $modules["tools/network-page.mjs"] = ($out, $get) => {
 // Turn the data of network.mjs into one page. It says what the network carried, not whether someone attacked.
 const { STYLE, escape } = $get("tools/report-page.mjs");
+const { grave, nameOf, wordsOf } = $get("tools/s7.mjs");
 const { meaningOf } = $get("tools/ship.mjs");
 const { signsOf } = $get("tools/timeline.mjs");
 
@@ -1479,8 +1539,8 @@ const SIGNS = { sender: 'sender gave no command before', target: 'first command 
 const TITLE = 'Commands on the ship network';
 const LIMITS = ['It does not say whether the cause was an attack or a fault. A technician at work looks like an intruder, and an intruder on the usual computer looks like the crew.',
   'It shows only what passed the place where the network was recorded. A command by a local panel, a cable, a USB stick or a program already inside the device does not appear here.',
-  'Of control messages only Modbus TCP on its usual port 502 is read. Encrypted traffic is counted as a connection and not opened.',
-  'What a register does is known to the yard and the maker of the device. The numbers here are the addresses inside the message, which start at 0. Many lists start at 1.',
+  'Of control messages only Modbus TCP on its usual port 502 and the older S7 of Siemens on port 102 are read. Encrypted traffic and the newer S7 are counted as connections and not opened.',
+  'What a register does is known to the yard and the maker of the device. The numbers of Modbus registers here are the addresses inside the message, which start at 0. Many lists start at 1. Places in a Siemens controller have the names of its own program, such as DB1.DBX0.3.',
   'An address names a place in the network. It does not prove which computer or person sent the message.'];
 const FITS = ['Someone on the network', 'A fault or loss of power', 'The crew or work on board'];
 // Only a device that was asked before can stop answering. Of any other computer it is only known that it sent nothing.
@@ -1514,35 +1574,37 @@ function renderNetwork(d) {
 
   const names = new Map([...(d.ship?.devices ?? []), ...(d.ship?.computers ?? [])].map(x => [x.address, x.name])), called = a => (names.has(a) ? `${escape(names.get(a))} (${escape(a)})` : escape(a)), meanings = new Map((d.ship?.places ?? []).map(p => [p.key, p.name]));
   const units = new Map(d.devices.map(x => [x.address, x.units])), upTo = c => Array.from({ length: Math.min(c.count ?? 1, 64) }, (_, k) => k);
-  const meaning = (c, keys = upTo(c)) => (c.table === 'coil' || c.table === 'register') && c.address !== null ? keys.map(k => meaningOf(meanings, units.get(c.server) ?? [], c.server, c.unit, c.table, c.address + k)).filter(Boolean).slice(0, 3).map(escape).join(', ') : '';
+  const meaning = (c, keys = upTo(c)) => c.s7 ? keys.map(k => meanings.get(`${c.server} s7 ${nameOf(c.s7, k)}`)).filter(Boolean).slice(0, 3).map(escape).join(', ') : (c.table === 'coil' || c.table === 'register') && c.address !== null ? keys.map(k => meaningOf(meanings, units.get(c.server) ?? [], c.server, c.unit, c.table, c.address + k)).filter(Boolean).slice(0, 3).map(escape).join(', ') : '';
 
-  const state = (x, table) => (x === null ? '?' : table === 'coil' ? (x ? 'on' : 'off') : x), states = (v, table) => v.map(x => state(x, table)).slice(0, 8).join(' ') + (v.length > 8 ? ' …' : '');
+  const state = (x, table) => (x === null ? '?' : table === 'coil' || table === 'bit' ? (x ? 'on' : 'off') : x), states = (v, table) => v.map(x => state(x, table)).slice(0, 8).join(' ') + (v.length > 8 ? ' …' : '');
   const element = c => (c.table === 'coil' ? 'output' : c.table === 'file' ? `file ${c.file}, record ${c.address}, value` : 'register'), first = c => (c.table === 'file' ? 1 : c.address);
-  const where = c => `${c.unit > 0 && c.unit < 255 ? `unit ${c.unit}, ` : ''}${c.table === 'device' ? 'the device itself' : c.table === 'file' ? `file ${c.file}, record ${c.address}` : `${element(c)} ${c.address}${c.count > 1 ? ` to ${c.address + c.count - 1}` : ''}`}`;
+  const spot = (c, x) => (c.s7 ? x.address : `${element(c)} ${x.address - c.address + first(c)}`);                 // one value of a command, by its mark
+  const where = c => (c.s7 ? `${c.name}${c.count > 1 ? ` to ${nameOf(c.s7, c.count - 1)}` : ''}` : '') || `${c.unit > 0 && c.unit < 255 ? `unit ${c.unit}, ` : ''}${c.table === 'device' ? 'the device itself' : c.table === 'file' ? `file ${c.file}, record ${c.address}` : `${element(c)} ${c.address}${c.count > 1 ? ` to ${c.address + c.count - 1}` : ''}`}`;
   const byte = n => n.toString(16).padStart(2, '0');
-  const what = c => (c.code === 8 ? (c.address === 1 ? 'restart the connection of the device' : 'make the device listen only') : `${CODES[c.code] ?? `maker-specific command ${c.code}`}${c.part !== undefined ? `, ${c.code === 90 ? 'function' : c.code === 43 ? 'option' : 'first byte'} ${byte(c.part)}` : ''}`);
+  const what = c => (typeof c.code === 'string' ? escape(wordsOf(c)) : c.code === 8 ? (c.address === 1 ? 'restart the connection of the device' : 'make the device listen only') : `${CODES[c.code] ?? `maker-specific command ${c.code}`}${c.part !== undefined ? `, ${c.code === 90 ? 'function' : c.code === 43 ? 'option' : 'first byte'} ${byte(c.part)}` : ''}`);
   const change = (was, v, table) => `${was === null || was === undefined || was === v ? '' : `${state(was, table)} → `}${state(v, table)}`;
   // The commands that carry a mark, with their own time and place.
   const marks = c => {
     const list = c.marks.filter(x => x.sign !== 'place' && (c.times > 1 || c.count > 1));
-    return list.slice(0, 4).map(x => `<br><span class="small">${x.value === null ? 'new' : `${c.count > 1 ? `${element(c)} ${x.address - c.address + first(c)}: ` : ''}${change(x.was, x.value, c.table)}`} at ${time(x.t, true)}, ${place(x)}${x.accepted ? `, accepted at ${time(x.accepted.t, true)}, ${place(x.accepted)}` : ''}</span>`).join('') + (list.length > 4 ? `<br><span class="small">${number(c.marked - 4)} more in the data (--json)</span>` : '');
+    return list.slice(0, 4).map(x => `<br><span class="small">${x.value === null ? 'new' : `${c.count > 1 ? `${spot(c, x)}: ` : ''}${change(x.was, x.value, c.table)}`} at ${time(x.t, true)}, ${place(x)}${x.accepted ? `, accepted at ${time(x.accepted.t, true)}, ${place(x.accepted)}` : ''}</span>`).join('') + (list.length > 4 ? `<br><span class="small">${number(c.marked - 4)} more in the data (--json)</span>` : '');
   };
   const value = c => {
     const last = c.runs.at(-1);
+    if (c.table === 'device' && typeof c.code === 'string') return `${c.kinds > 1 ? `${number(c.kinds)} different ones, the last ` : ''}${last.bytes ? `<span class="hash">${escape(last.bytes)}</span>` : ''}${c.rough || c.code === 'S7 download' ? '<br><span class="small">content not compared</span>' : ''}`;
     if (last.bytes && !c.runs.some(r => r.value)) return `${c.kinds > 1 ? `${number(c.kinds)} different messages, the last ` : ''}<span class="hash">${last.bytes}</span>${c.rough ? '<br><span class="small">content not compared</span>' : ''}`;
     if (c.mask) return `AND ${last.value ? `${last.value[0]}, OR ${last.value[1]}` : 'unreadable'}${c.kinds > 1 ? `, the last of ${number(c.kinds)}` : ''}`;
-    if (c.kinds > 4 && c.low !== null && c.table === 'register') return `${c.low} … ${c.high}, last ${last.value ? last.value[0] : 'unreadable'}<br><span class="small">${number(c.kinds)} settings</span>`;
+    if (c.kinds > 4 && c.low !== null && (c.table === 'register' || c.table === 'value')) return `${c.low} … ${c.high}, last ${last.value ? last.value[0] : 'unreadable'}<br><span class="small">${number(c.kinds)} settings</span>`;
     const shown = c.runs.slice(0, 4).map(r => (r.value ? states(r.value, c.table) : 'unreadable')), was = c.runs[0].was, before = was && was.join() !== c.runs[0].value?.join() ? `${states(was, c.table)} → ` : '';
     return before + shown.join(' → ') + (c.kinds > 4 ? ` … ${last.value ? states(last.value, c.table) : 'unreadable'}<br><span class="small">${number(c.kinds)} values in a row</span>` : '');
   };
-  const answered = c => [c.done && (c.done === c.sent ? 'accepted' : `${number(c.done)} accepted`), c.refused && `${number(c.refused)} refused`, c.done + c.refused < c.sent && (c.done + c.refused ? `${number(c.sent - c.done - c.refused)} without an answer` : 'no answer seen')].filter(Boolean).join(', ');
+  const answered = c => [c.done && (c.done === c.sent ? 'accepted' : `${number(c.done)} accepted`), c.refused && (c.refused === c.sent ? 'refused' : `${number(c.refused)} refused`), c.done + c.refused < c.sent && (c.done + c.refused ? `${number(c.sent - c.done - c.refused)} without an answer` : 'no answer seen')].filter(Boolean).join(', ');
   const row = c => [time(c.start, true) + (c.times > 1 ? `<br><span class="small">until ${time(c.stop)}, ${number(c.times)} times</span>` : ''), `${called(c.client)} →<br>${called(c.server)}`, `${what(c)}<br><span class="small">${where(c)}</span>${meaning(c) ? `<br>${meaning(c)}` : ''}`, value(c) + marks(c), answered(c), c.signs.map(s => SIGNS[s]).join(', '), place(c.first)];
   const widths = [13, 16, 19, 18, 9, 16, 9], heads = ['Time', 'From → to', 'Command', 'Value', 'Answer', 'New here', 'Place'];
 
   const before = m ? d.commands.filter(c => c.start <= m.t) : [], after = m ? d.commands.filter(c => c.start > m.t) : [], isNew = c => c.signs.some(s => s !== 'range'), odd = before.filter(isNew), plain = before.filter(c => !isNew(c)), away = plain.filter(c => c.signs.length);
   const span = m && `the ${long(m.t - m.from)} before ${time(m.t)}`, glance = [`The recording covers ${long(d.end.t - d.start.t)}, from ${day(d.start.t)} ${time(d.start.t).slice(-8)} to ${day(d.end.t)} ${time(d.end.t).slice(-8)} (UTC).`];
   const n = d.notes, gaps = [...d.unopened.map(x => `${plural(x.count, 'packet')} that could not be opened: ${escape(x.what)}`), ...d.elsewhere.map(x => `${plural(x.messages, 'message')} between ${escape(x.client)} and ${escape(x.server)} on ${x.udp ? 'UDP ' : ''}port ${x.port} that ${x.messages === 1 ? 'looks' : 'look'} like Modbus, where this tool does not read them`),
-    ...d.files.filter(f => f.unread).map(f => `the last ${number(f.unread)} B of ${escape(f.name)}, which is damaged or incomplete`), n.lost && `${plural(n.lost, 'gap')} in connections, where the capture missed packets`, n.cut && `${plural(n.cut, 'packet')} recorded only in part`, n.unread && `${plural(n.unread, 'piece')} on the Modbus port that could not be read as Modbus`, n.half && `${plural(n.half, 'message')} of which the capture holds only the beginning`, n.alone && `${plural(n.alone, 'answer')} to ${n.alone === 1 ? 'a command' : 'commands'} for which no question was found`, n.pieces && `${plural(n.pieces, 'divided packet')} not read`, n.untimed && `${plural(n.untimed, 'packet')} without a time`].filter(Boolean);
+    ...d.files.filter(f => f.unread).map(f => `the last ${number(f.unread)} B of ${escape(f.name)}, which is damaged or incomplete`), n.lost && `${plural(n.lost, 'gap')} in connections, where the capture missed packets`, n.cut && `${plural(n.cut, 'packet')} recorded only in part`, n.unread && `${plural(n.unread, 'piece')} on the Modbus or S7 port that could not be read`, n.half && `${plural(n.half, 'message')} of which the capture holds only the beginning`, n.sent && `${plural(n.sent, 'block')} of data that Siemens controllers sent to each other (BSEND)`, n.alone && `${plural(n.alone, 'answer')} to ${n.alone === 1 ? 'a command' : 'commands'} for which no question was found`, n.pieces && `${plural(n.pieces, 'divided packet')} not read`, n.untimed && `${plural(n.untimed, 'packet')} without a time`].filter(Boolean);
   const otherNames = Object.keys(d.others);
   if (d.reading === 'no-control') glance.push('<b>This recording holds no control messages that this tool can read. It cannot say whether a command came over the network.</b>' + (otherNames.length ? ` It holds connections of another kind: ${escape(otherNames.join(', '))}.` : ''));
   if (d.reading === 'no-moment') glance.push(`${d.senders.length ? `${plural(d.senders.length, 'computer')} gave commands to ${plural(new Set(d.senders.flatMap(s => s.devices)).size, 'device')}.` : 'No command was seen.'} Give the time of the event to see what came before it.`);
@@ -1556,11 +1618,17 @@ function renderNetwork(d) {
     glance.push(`<b>In ${span} commands were seen that had not been given earlier in the recording:</b> ${plural(odd.length, 'kind')}, to ${list(odd.map(c => c.server))}. The last began ${long(m.t - Math.max(...odd.map(c => Math.max(c.start, ...c.marks.filter(x => x.sign !== 'range').map(x => x.t)))))} before the event.`);
     glance.push(fresh.length ? `${list(fresh.map(s => s.address))} gave ${fresh.length === 1 ? 'its' : 'their'} first command in this time.${fresh.some(s => s.arrived) ? ` ${list(fresh.filter(s => s.arrived).map(s => s.address))} had not appeared in the recording before.` : ''}` : 'They came from a computer that had also given commands before.');
   }
+  // Commands that stop, start or reprogram a controller. They count without a time of the event as well.
+  const heavy = d.commands.filter(grave), kinds2 = [...new Map(heavy.map(c => [wordsOf(c), heavy.filter(x => wordsOf(x) === wordsOf(c))]))];
+  for (const [words, all] of kinds2.slice(0, 5)) {
+    const by = [...new Set(all.map(c => c.client))], to = [...new Set(all.map(c => c.server))], sent = all.reduce((n, c) => n + c.sent, 0), refused = all.reduce((n, c) => n + c.refused, 0), silent = sent - refused - all.reduce((n, c) => n + c.done, 0), begin = all.reduce((a, b) => (b.start < a.start ? b : a));
+    glance.push(`<b>Command to ${escape(words)}</b>, sent ${sent === 1 ? 'once' : `${number(sent)} times`} by ${by.slice(0, 3).map(called).join(', ')}${by.length > 3 ? ` and ${by.length - 3} more` : ''} to ${to.slice(0, 6).map(called).join(', ')}${to.length > 6 ? ` and ${to.length - 6} more` : ''}. The first at ${time(begin.start)}, ${place(begin.first)}${sent > 1 ? `, the last at ${time(Math.max(...all.map(c => c.stop)))}` : ''}.${refused ? ` ${number(refused)} of them ${refused === 1 ? 'was' : 'were'} refused.` : ''}${silent ? ` For ${number(silent)} no answer was seen.` : ''}${m && begin.start > m.t ? ` This was after ${time(m.t)}.` : ''}`);
+  }
   if (gaps.length) glance.push(`Not everything in this recording could be read: ${gaps.slice(0, 6).join(', ')}${gaps.length > 6 ? ` and ${number(gaps.length - 6)} more kinds, see “Not read” below` : ''}. A command can be hidden there.${m?.unread ? ' Some of it lies in the time around the event.' : m?.missed ? ' Some of it may lie in the time around the event.' : ''}`);
   if (d.messages && otherNames.length) glance.push(`The recording also holds connections of other control protocols, which this tool does not read: ${escape(otherNames.join(', '))}. A command there does not appear on this page.`);
   for (const x of d.shared.slice(0, 3)) glance.push(`Messages between ${called(x.client)} and ${called(x.server)} passed through more than one virtual network (VLAN ${escape(x.networks.slice(0, 5).join(', '))}). They were read as one. If the ship uses these addresses twice, two devices are mixed up here.`);
   const news = after.filter(isNew);
-  for (const c of news.filter(c => !c.signs.includes('sender')).slice(0, 3)) { const x = c.marks.find(k => k.sign !== 'range') ?? { ...c.first, value: null }; glance.push(`After ${time(m.t)} ${called(c.client)} gave a command that was new (${c.signs.filter(s => s !== 'range').map(s => SIGNS[s]).join(', ')}): ${what(c)}, ${where(c)}${x.value === null ? '' : `, ${c.count > 1 ? `${element(c)} ${x.address - c.address + first(c)}: ` : ''}${change(x.was, x.value, c.table)}`}, at ${time(x.t)}.`); }
+  for (const c of news.filter(c => !c.signs.includes('sender')).slice(0, 3)) { const x = c.marks.find(k => k.sign !== 'range') ?? { ...c.first, value: null }; glance.push(`After ${time(m.t)} ${called(c.client)} gave a command that was new (${c.signs.filter(s => s !== 'range').map(s => SIGNS[s]).join(', ')}): ${what(c)}, ${where(c)}${x.value === null ? '' : `, ${c.count > 1 ? `${spot(c, x)}: ` : ''}${change(x.was, x.value, c.table)}`}, at ${time(x.t)}.`); }
   // The list of the ship. It counts also when the recording is too short for a comparison.
   if (d.ship) {
     const when = m ? `from ${time(m.from)} to ${time(m.to)}` : 'in the recording', open = d.ship.senders.filter(s => ['unlisted', 'reads-only'].includes(s.status));
@@ -1572,9 +1640,11 @@ function renderNetwork(d) {
     for (const x of vague.slice(0, 3)) glance.push(`The list of the ship names registers or outputs of ${called(x.address)} without a unit, but this address serves the units ${x.units.slice(0, 8).join(', ')}. These entries were not used, because the unit is not clear.`);
   }
   const line = d.timeline, some2 = list => list.slice(0, 3).join(' and '), since = x => (x.seconds < 1 ? 'less than 1 s before' : `${number(Math.round(x.seconds))} s before`), unclear = 'at about the same time, which came first is not known';
-  const place2 = s => meaning(s, s.keys) || (s.value && s.count > 1 ? `${s.unit > 0 && s.unit < 255 ? `unit ${s.unit}, ` : ''}${element(s)} ${some2(s.keys.map(k => first(s) + k))}` : s.table === 'device' ? `the device itself (${what(s)})` : where(s)) + ` of ${called(s.server)}`;
+  const place2 = s => meaning(s, s.keys) || (s.value && s.count > 1 ? `${s.unit > 0 && s.unit < 255 ? `unit ${s.unit}, ` : ''}${s.s7 ? '' : element(s) + ' '}${some2(s.keys.map(k => (s.s7 ? nameOf(s.s7, k) : first(s) + k)))}` : s.table === 'device' ? `the device itself (${what(s)})` : where(s)) + ` of ${called(s.server)}`;
   const value2 = s => (s.mask ? `AND ${s.value?.[0]}, OR ${s.value?.[1]}` : s.value ? some2(s.keys.map(k => change(s.was?.[k], s.value[k], s.table))) : `message ${s.bytes}`) + (s.again ? ', sent again' : '');
-  const named = x => `command to ${place2(x.switch)}, ${value2(x.switch)}, by ${called(x.switch.client)}`;
+  // A command to a Siemens controller as a whole has a name of its own.
+  const own2 = s => typeof s.code === 'string' && s.table === 'device', said = (s, mark) => (own2(s) ? `${escape(wordsOf(s))} ${called(s.server)}${s.bytes ? ` (${escape(s.bytes)})` : ''}${s.again ? ', sent again' : ''}` : `${place2(s)}${mark} ${value2(s)}`);
+  const named = x => `command to ${said(x.switch, ',')}, by ${called(x.switch.client)}`;
   const commandText = c => {
     if (c.why === 'clock') return 'commands not compared, the clocks differ by an unknown time';
     const partly = c.partly === 'capture' ? '. The capture does not cover all of this time' : c.partly === 'unread' ? '. Some packets of this time could not be read' : c.partly === 'lost' ? '. The capture missed packets, perhaps in this time' : '', others = c.others ? `. ${plural(c.others, 'other command').replace(/^o/, 'O')} in this time` : '';
@@ -1600,7 +1670,7 @@ function renderNetwork(d) {
   const unknown = fresh2.filter(c => !d.senders.some(s => s.address === c.client && s.devices.includes(c.server))), later = m ? d.senders.filter(s => s.fresh && s.first.t > m.t && s.first.t <= m.to) : [];
   if (unknown.length) glance.push(`${list(unknown.map(c => c.client))} spoke to ${list(unknown.map(c => c.server))} for the first time in the recording, from ${time(unknown[0].first.t)}. No command was seen between them.`);
   if (later.length) glance.push(`${list(later.map(s => s.address))} gave ${later.length === 1 ? 'its' : 'their'} first command after ${time(m.t)}, at ${time(Math.min(...later.map(s => s.first.t)))}.`);
-  if (away.length) glance.push(`${plural(away.length, 'changing value')} left ${away.length === 1 ? 'its' : 'their'} earlier range. The process itself can do that. ${away.slice(0, 3).map(c => { const x = c.marks.find(k => k.sign === 'range'); return `${called(c.server)}, ${element(c)} ${x.address - c.address + first(c)}: ${change(x.was, x.value, c.table)} at ${time(x.t)}.`; }).join(' ')}`);
+  if (away.length) glance.push(`${plural(away.length, 'changing value')} left ${away.length === 1 ? 'its' : 'their'} earlier range. The process itself can do that. ${away.slice(0, 3).map(c => { const x = c.marks.find(k => k.sign === 'range'); return `${called(c.server)}, ${spot(c, x)}: ${change(x.was, x.value, c.table)} at ${time(x.t)}.`; }).join(' ')}`);
   const near = m ? d.silences.filter(s => s.from >= m.from && s.from <= m.to) : d.silences, big = [...near].sort((a, b) => b.devices.length - a.devices.length)[0];
   if (big) glance.push(big.devices.length > 1 ? `${number(big.devices.length)} devices ${halt(asker(big))} within ${d.rules.together} s of each other, at ${time(big.from)}. A loss of power or of the network${floods.length ? ', or the flood of new addresses,' : ''} can do that.` : `${escape(big.devices[0].address)} ${halt(asker(big))} at ${time(big.from)}.`);
   else if (d.messages) glance.push(`No device stopped answering${m ? ' around the event' : ''}.`);
@@ -1616,7 +1686,7 @@ function renderNetwork(d) {
 
   const parts = [];
   if (line?.covered) {
-    const net = [...d.switches.map(s => ({ t: s.t, where: 'Network', what: `Command to ${place2(s)}: ${value2(s)}${s.state === 'refused' ? ', refused' : s.state === 'done' ? '' : ', no answer seen'}<br><span class="small">by ${called(s.client)}</span>`, before: '', place: place(s) })),
+    const net = [...d.switches.map(s => ({ t: s.t, where: 'Network', what: `Command to ${said(s, ':')}${s.state === 'refused' ? ', refused' : s.state === 'done' ? '' : ', no answer seen'}<br><span class="small">by ${called(s.client)}</span>`, before: '', place: place(s) })),
       ...near.map(s => ({ t: s.from, where: 'Network', what: `${list(s.devices.map(x => x.address))} ${halt(asker(s))}`, before: '', place: '' })), ...floods.map(f => ({ t: f.first.t, where: 'Network', what: `${number(f.count)} new addresses`, before: '', place: place(f.first) })),
       ...cuts.map(c => ({ t: c.t, where: 'Network', what: `Connection from ${called(c.client)} to ${called(c.server)} cut`, before: '', place: place(c) }))];
     const ship = r => ({ t: r.t, where: 'Ship', what: `${escape(r.what)}: ${escape(r.text)}`, before: r.command ? beforeIt(r).join('<br>') : '', place: `${line.logs.length > 1 ? '' : 'log '}${escape(r.place)}` }), some60 = list => (m ? [...list].sort((a, b) => Math.abs(a.t - m.t) - Math.abs(b.t - m.t)) : list).slice(0, 60).sort((a, b) => a.t - b.t);
@@ -1659,7 +1729,7 @@ function renderNetwork(d) {
   }
   if (m) parts.push('<h2>What to do next</h2>', `<ul class="limits">${(NEXT[d.reading] ?? NEXT.other).map(x => `<li>${x}</li>`).join('')}</ul>`);
   if (gaps.length || n.odd || d.plain.length) parts.push('<h2>Not read</h2>', gaps.length ? `<p>${gaps.join('. ')}. Commands may be missing there.</p>` : '', n.odd ? `<p>${plural(n.odd, 'answer')} that ${n.odd === 1 ? 'does' : 'do'} not fit the question.</p>` : '',
-    d.plain.length ? `<p class="small">Packets of other kinds, which cannot hold Modbus TCP: ${d.plain.map(x => `${escape(x.what)} ${number(x.count)}`).join(', ')}.</p>` : '');
+    d.plain.length ? `<p class="small">Packets of other kinds, which cannot hold Modbus TCP or S7: ${d.plain.map(x => `${escape(x.what)} ${number(x.count)}`).join(', ')}.</p>` : '');
 
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${TITLE}</title><style>${STYLE}</style></head><body>
@@ -2270,6 +2340,9 @@ const plain = a => a.toLowerCase().replace(/(^|[.:])0+(?=[0-9a-f])/g, '$1');
 // The meaning of one register or output. Behind one address there may be several units. Then only an entry that names the unit counts.
 const meaningOf = (places, units, server, unit, table, address) => places.get(`${server} unit ${unit} ${table} ${address}`) ?? (units.length > 1 ? undefined : places.get(`${server} ${table} ${address}`));
 
+// The name of a place in a Siemens controller, such as DB1.DBX0.3, M10.4 or QW4. German lists write E for an input and A for an output.
+const siemens = s => { const n = s.toUpperCase().replace(/\s+/g, '').replace(/^E(?=[BWD]?\d)/, 'I').replace(/^A(?=[BWD]?\d)/, 'Q'); return /^(D[BI]\d{1,5}\.D[BI](X\d{1,5}\.[0-7]|[BWD]\d{1,5})|P?[IQM]?(\d{1,5}\.[0-7]|[BWD]\d{1,5}))$/.test(n) ? n : null; };
+
 // Fields of one line. A field in quotes may hold the separator, as spreadsheets write it.
 const divide = (line, mark) => {
   const out = [];
@@ -2304,7 +2377,9 @@ function readShip(text) {
       if (to < from) fail('the work ends before it begins.');
       ship.works.push({ from, to, address: /^any$/i.test(f[2]) ? null : address(f[2]), what: name });
     } else {
-      if (!/^\d{1,5}$/.test(f[1]) || +f[1] > 65535) fail('the number of a register is 0 to 65535.');
+      const own = siemens(f[1]);
+      if (own) { once(ship.places, `${address(f[0].replace(/\s+unit\s+\d+$/i, ''))} s7 ${own}`, name); continue; }
+      if (!/^\d{1,5}$/.test(f[1]) || +f[1] > 65535) fail('the number of a register is 0 to 65535, or a place in a Siemens controller such as DB1.DBX0.3.');
       const [, device, unit] = /^(.*?)(?:\s+unit\s+(\d{1,3}))?$/i.exec(f[0]);
       if (+unit > 255) fail('the unit of a device is 0 to 255.');
       once(ship.places, `${address(device)}${unit === undefined ? '' : ` unit ${+unit}`} ${kind === 'output' ? 'coil' : 'register'} ${+f[1]}`, name);
@@ -2327,7 +2402,7 @@ function compareShip(ship, sent, from, to) {
 function shipTemplate(d) {
   const givers = new Set(d.senders.map(s => s.address)), devices = d.devices.map(x => x.address), computers = [...new Set([...givers, ...d.contacts.map(c => c.client)])];
   const named = p => { const units = d.devices.find(x => x.address === p.server)?.units ?? []; return units.length > 1 || ![0, 1, 255].includes(p.unit); };
-  const places = [...new Set(d.places.map(p => `${p.table === 'coil' ? 'output' : 'register'}, ${p.server}${named(p) ? ` unit ${p.unit}` : ''}, ${p.address}`))];
+  const places = [...new Set(d.places.map(p => `${p.table === 'coil' || p.table === 'bit' ? 'output' : 'register'}, ${p.server}${named(p) ? ` unit ${p.unit}` : ''}, ${p.address}`))];
   return `# List of the ship. Fill it in from the drawings and records of the ship, not from the capture.
 # The addresses below were found in the capture. That does not mean that they belong there. Remove a computer that nobody knows.
 # Replace every “?”. Lines that start with # are not read.
@@ -2338,7 +2413,7 @@ ${computers.map(a => `# computer, ${a}, ?, ?`).join('\n')}
 # Control devices
 ${devices.map(a => `# device, ${a}, ?`).join('\n')}
 
-# What the registers and outputs do. The list of the yard or the maker tells it. The numbers start at 0, many lists start at 1.
+# What the registers and outputs do. The list of the yard or the maker tells it. The numbers start at 0, many lists start at 1. Places in a Siemens controller have the names of its program.
 # Several devices can share one address and differ by their unit. Then the unit stands after the address, such as 10.10.0.11 unit 7.
 ${places.slice(0, 200).map(p => `# ${p}, ?`).join('\n')}
 
@@ -2588,13 +2663,17 @@ const RULES = {
 const singleReturns = bytes => { let n = 0; for (let i = bytes.indexOf(13); i >= 0; i = bytes.indexOf(13, i + 1)) if (bytes[i + 1] !== 10) n++; return n; };
 const REPEATS = { sustained: 'repeats', partial: 'partial', none: 'not-found', coincident: 'not-found', 'too-few-changes': 'too-few-changes' };
 
-// Interruptions of one sender. `data` are its usable messages and `times` all of its messages. `pauses` are too short for the limit, but long for the middle interval.
+// How many of the sorted times lie between two others. The ends count only where the recording begins or ends.
+const under = (times, t, equal) => { let a = 0, b = times.length; while (a < b) { const m = (a + b) >> 1; if (times[m] < t || (equal && times[m] === t)) a = m + 1; else b = m; } return a; };
+const between = (times, from, to, before, after) => under(times, to, after === null) - under(times, from, before !== null);
+
+// Interruptions of one sender. `unusable` counts its messages without a usable value meanwhile. `data` are its usable messages and `times` all of its messages. `pauses` are too short for the limit, but long for the middle interval.
 function quiet(data, times, start, end, middling = false) {
   const steps = times.slice(1).map((t, i) => Number(t - times[i])).sort((x, y) => x - y), middle = steps.length < 2 ? 0 : steps[(steps.length - 1) >> 1];
   const nine = steps[Math.floor(steps.length * 0.9)] ?? 0, limitFor = step => Math.max(RULES.silenceMs * 1e6, RULES.silenceSteps * step), limit = limitFor(middling || steps.length < RULES.silenceFew ? middle : nine);
   const silent = [], short = [], check = (from, to, before, after) => {
     const length = Number(to - from);
-    if (length > limit) silent.push({ from: String(from), to: String(to), before, after }); else if (length > limitFor(middle)) short.push(length / 1e9);
+    if (length > limit) silent.push({ from: String(from), to: String(to), before, after, unusable: between(times, from, to, before, after) }); else if (length > limitFor(middle)) short.push(length / 1e9);
   };
   check(start, data[0].t, null, data[0].ref);
   for (let i = 1; i < data.length; i++) check(data[i - 1].t, data[i].t, data[i - 1].ref, data[i].ref);
@@ -2632,7 +2711,7 @@ async function inspect(files, { at = null } = {}) {
   }
 
   // A pause of the whole recording is listed once, not again for every sender.
-  const pauses = summary.gaps.map(g => ({ id: null, from: g.beforeNs, to: g.afterNs, before: null, after: null }));
+  const pauses = summary.gaps.map(g => ({ id: null, from: g.beforeNs, to: g.afterNs, before: null, after: null, unusable: null }));
   const length = x => Number(BigInt(x.to) - BigInt(x.from));
   const own = (x, limitMs) => !pauses.some(p => BigInt(x.from) <= BigInt(p.from) && BigInt(p.to) <= BigInt(x.to) && length(x) - length(p) <= limitMs * 1e6);
   const silences = [...pauses, ...series.flatMap(s => s.silent.filter(x => own(x, s.limitMs)).map(x => ({ id: s.id, ...x }))),
@@ -2723,7 +2802,7 @@ const t = {
   silences: 'Interruptions', silencesNote: n => `No usable position or heading for more than ${n} seconds, and no valid value of the rudder, steering, engine or thrusters if their messages come regularly. Slow senders are allowed five of their usual intervals.`,
   limitOf: (d, who) => `Limit ${d}: ${who}.`, unjudged: who => `Not judged, because the messages come too rarely or irregularly: ${who}.`,
   pauses: (who, n, longest, sum) => `${who} also has ${n === 1 ? `a shorter pause of ${longest}` : `${n} shorter pauses of up to ${longest}, together ${sum}`}. The page cannot tell whether ${n === 1 ? 'it is' : 'they are'} the usual rhythm of a slow sender or a loss, so ${n === 1 ? 'it is' : 'they are'} not listed.`,
-  all: 'Whole recording', from: 'From', to: 'To', length: 'Length', place: 'Last and next message', place2: 'Place', none: 'None.', more: n => `${n} more in the data (--json).`,
+  all: 'Whole recording', from: 'From', to: 'To', length: 'Length', unusable: 'Messages without a usable value meanwhile', place: 'Last and next message', place2: 'Place', none: 'None.', more: n => `${n} more in the data (--json).`,
   pairs: 'Where the senders differ', pairsNote: ms => `Messages that arrived within ${ms} ms of each other are compared. A moving ship travels a few metres in that time, and a receiver that sends late appears behind. In a turn a late repeat also differs.`,
   compared: 'Compared', median: 'Typical', largest: 'Largest', over: 'Difference over time', at: 'Largest at', repeat: 'Repeat of the other?',
   readings: { repeats: 'Yes', partial: 'In part', 'not-found': 'Not found', 'too-few-changes': 'Too few changes to tell', 'too-steady': 'Course too steady to tell', 'not-tested': 'Not tested' },
@@ -2753,7 +2832,7 @@ const t = {
     gap: (a, b, then) => `It has no message ${a ? `between ${a} and ${b}` : `in the first ${b}`} after the order. The next one ${then ? 'shows' : 'does not show'} it` },
   noAnswer: { 'rudder-order': 'The recording holds no valid angle of this rudder', any: 'The recording holds no valid rudder angle', 'telegraph-order': 'The recording holds no valid answer for this engine' },
   turned: x => (x === null ? 'side of the turn not known' : `${x[0]} to ${t.side[x[1]]}`), across: d => `No usable message during all of these minutes, ${d}`, longer: 'Began before these minutes and ended after them', notRead: n => `${n} messages of these types had no valid value.`,
-  aside: 'Set aside and not analysed', notes: 'Remarks on the files', rejected: 'Not usable', unread: n => `${n} lines without a valid message, for example with a wrong checksum`, others: 'Other message types, only counted',
+  aside: 'Set aside and not analysed', notes: 'Remarks on the files', rejected: 'Not usable', reasons: { 'THS mode unsupported': 'the device marks the heading as estimated or set by hand, or gives no mark', 'RMC mode unsupported': 'the receiver marks the position as estimated or set by hand, or gives no mark', 'GGA fix missing or unsupported': 'the receiver marks the position as estimated or set by hand, or gives no mark' }, unread: n => `${n} lines without a valid message, for example with a wrong checksum`, others: 'Other message types, only counted',
   limits: 'What this page does not say', limitList: ['It does not name a cause and does not assign fault.', 'It does not show which device was right.',
     '“Not found” does not show that two devices measured separately.', 'It covers positions, headings, rudder, steering, engine, thrusters and alarms, as far as they were recorded in standard messages. Sound, radar pictures and AIS are not read.', 'A rudder sensor is not always exact. Its value is shown as recorded.'],
   times: checked => (checked ? 'Times are those of the recorder. They were not corrected.' : 'Times are those of the recorder. Its clock was not checked.'),
@@ -2764,8 +2843,9 @@ const t = {
   said: {
     span: (d, a, b, part) => `${part ? 'This part of the recording' : 'The recording'} covers ${d}, from ${a} to ${b} (UTC).`,
     nothing: 'It holds no position or heading that can be compared.',
-    alone: 'No two senders gave the same quantity at about the same time, so nothing could be compared.',
+    alone: 'Nothing could be compared. That needs the same quantity from two senders at about the same time. Messages with the same sender code and the same source count as one sender.',
     noSilence: 'No interruption of the positions and headings longer than the limit was found.', silence: (n, d, who, t) => `${n === 1 ? 'There is one interruption, ' : `There are ${n} interruptions. The longest is `}${d}: ${who}, from ${t}.`,
+    unusable: n => ` Meanwhile ${n === '1' ? 'one message' : `${n} messages`} came without a usable value.`,
     stopped: (n, d, who, t) => `${n === 1 ? 'There is one interruption of the rudder, steering, engine or thrusters, ' : `There are ${n} interruptions of the rudder, steering, engine or thrusters. The longest is `}${d}: ${who}, from ${t}.`,
     difference: (kind, x, a, b, t) => `The largest ${kind} difference is ${x}, between ${a} and ${b} at ${t}.`,
     agrees: x => `The clock of the recorder agrees with the time in the position messages, typically within ${x}.`,
@@ -2904,10 +2984,11 @@ function render(data) {
   };
 
   const said = [t.said.span(duration(data.seconds), full(data.start), full(data.end), data.part)];
+  const meanwhile = g => (g.unusable ? t.said.unusable(number(g.unusable)) : '');
   // Both kinds are kept apart, so that thrusters that are switched off at sea do not hide a lost position.
   const lost = data.silences.filter(g => !g.quantities), stopped = data.silences.filter(g => g.quantities), g = lost[0], pauses = data.series.filter(s => s.pauses).map(s => t.pauses(name(s.id), s.pauses.count, duration(s.pauses.longest), duration(s.pauses.seconds)));
   if (!data.series.length) said.push(t.said.nothing);
-  if (g) said.push(t.said.silence(lost.length, duration(g.seconds), whom(g), clock(g.from)));
+  if (g) said.push(t.said.silence(lost.length, duration(g.seconds), whom(g), clock(g.from)) + meanwhile(g));
   if (data.series.length) {
     if (!g) said.push(t.said.noSilence);
     said.push(...pauses.slice(0, 2));
@@ -2931,7 +3012,7 @@ function render(data) {
     }
   }
 
-  if (stopped.length) said.push(t.said.stopped(stopped.length, duration(stopped[0].seconds), whom(stopped[0]), clock(stopped[0].from)));
+  if (stopped.length) said.push(t.said.stopped(stopped.length, duration(stopped[0].seconds), whom(stopped[0]), clock(stopped[0].from)) + meanwhile(stopped[0]));
   if (m) {
     const last = [['speed', ''], ['heading', ''], ['rudder', ''], ['rudder', 'port']].map(([what, part]) => m.state.filter(s => quantities.get(s.id).what === what && quantities.get(s.id).part === part && s.age <= data.changes.rules.gap).sort((a, b) => quantities.get(b.id).count - quantities.get(a.id).count)[0]).filter(Boolean);
     if (last.length) said.push(t.said.moment(clock(m.at), last.map(s => t.said.last[quantities.get(s.id).what](value(quantities.get(s.id), s), sided(quantities.get(s.id)))).join(', ')));
@@ -2951,8 +3032,8 @@ ${table([['#'], [t.unknown], [t.path], [t.count, 1], [t.rate, 1], [t.when]], dat
     `<td class="path">${escape(s.origin)}</td>`, cell(number(s.count), 1), cell(`${number(s.averageMs / 1000, 1)} s`, 1), cell(presence(s))])))}
 <h2>${t.silences}</h2><p class="note">${t.silencesNote(data.rules.silenceMs / 1000)}</p>
 ${[...new Set(data.series.map(s => s.limitMs))].filter(ms => ms > data.rules.silenceMs).map(ms => `<p class="small">${t.limitOf(duration(ms / 1000), data.series.filter(s => s.limitMs === ms).map(s => name(s.id)).join(', '))}</p>`).join('')}
-${data.silences.length ? table([[t.unknown], [t.from], [t.to], [t.length], [t.place]], listed.map(g => row([cell(escape(whom(g))), cell(clock(g.from)), cell(clock(g.to)),
-    cell(duration(g.seconds)), cell(g.id || g.quantities ? `${g.before ? ref(g.before) : t.start} → ${g.after ? ref(g.after) : t.end}` : '')]))) + (data.silences.length > listed.length ? `<p class="small">${t.more(data.silences.length - listed.length)}</p>` : '') : `<p>${t.none}</p>`}
+${data.silences.length ? table([[t.unknown], [t.from], [t.to], [t.length], [t.unusable, 1], [t.place]], listed.map(g => row([cell(escape(whom(g))), cell(clock(g.from)), cell(clock(g.to)),
+    cell(duration(g.seconds)), cell(g.unusable === null ? '' : number(g.unusable), 1), cell(g.id || g.quantities ? `${g.before ? ref(g.before) : t.start} → ${g.after ? ref(g.after) : t.end}` : '')]))) + (data.silences.length > listed.length ? `<p class="small">${t.more(data.silences.length - listed.length)}</p>` : '') : `<p>${t.none}</p>`}
 ${pauses.map(p => `<p class="small">${p}</p>`).join('')}${data.unjudged.length ? `<p class="small">${t.unjudged(data.unjudged.map(id => escape(thing(quantities.get(id)))).join(', '))}</p>` : ''}
 <h2>${t.pairs}</h2><p class="note">${t.pairsNote(data.rules.windowMs)}</p>
 ${data.pairs.length ? table([[t.unknown], [t.compared, 1], [t.median, 1], [t.largest, 1], [t.over], [t.at], [t.repeat]], data.pairs.slice(0, SHOWN).map(p => row([
@@ -2970,7 +3051,7 @@ ${data.time.jumps.length ? table([[t.changes], [t.moment], [t.seen], [t.place]],
   })) + more(data.time.jumps) : ''}
 ${data.time.senders.some(s => s.weeks) ? `<p>${t.overflow(data.time.senders.filter(s => s.weeks).map(s => name(s.id)).join(', '))}</p>` : ''}
 ${data.rejected.length || data.unread || data.returns || data.others.length ? `<h2>${t.aside}</h2>` : ''}
-${data.rejected.length ? `<p>${t.rejected}: ${data.rejected.map(r => `${number(r.count)} × ${escape(r.header)} (${escape(r.reason)}, ${ref(r.first)})`).join(', ')}.</p>` : ''}
+${data.rejected.length ? `<p>${t.rejected}: ${data.rejected.map(r => `${number(r.count)} × ${escape(r.header)} (${escape(t.reasons[r.reason] ?? r.reason)}, ${ref(r.first)})`).join(', ')}.</p>` : ''}
 ${data.unread ? `<p>${t.unread(number(data.unread))}.</p>` : ''}
 ${data.returns ? `<p>${t.returns(number(data.returns))}</p>` : ''}
 ${data.others.length ? `<p>${t.others}: ${data.others.slice(0, 12).map(([h, n]) => `${escape(h)} ${number(n)}`).join(', ')}${data.others.length > 12 ? ' …' : '.'}</p>` : ''}
@@ -3586,6 +3667,146 @@ function command(url, valued, main) {
 }
 
 Object.assign($out, { COMPARED, EVENT_TYPES, DEFAULT_TYPES, below, add, compared, typePattern, atReturns, outside, outputFolder, blockLength, blockName, blockWriter, writeReport, command });
+};
+$modules["tools/s7.mjs"] = ($out, $get) => {
+const { Buffer } = $get("web/shim.mjs");
+// Read S7 messages, the older protocol of Siemens controllers on port 102. See docs/NETWORK.md#siemens-s7.
+// The layout follows RFC 1006, RFC 905 and the open S7 reader of Wireshark. No code was copied.
+const S7_PORT = 102;
+const AREA = { 0x80: 'P', 0x81: 'I', 0x82: 'Q', 0x83: 'M', 0x84: 'DB', 0x85: 'DI', 0x86: 'L' };
+const WIDTH = { 1: 0, 2: 1, 3: 1, 4: 2, 5: 2, 6: 4, 7: 4, 8: 4 };                    // bytes of one value: bit, byte, character, word, whole number, double word, long number, real number
+const BLOCKS = { '08': 'OB', '0A': 'DB', '0B': 'SDB', '0C': 'FC', '0D': 'SFC', '0E': 'FB', '0F': 'SFB' };
+// Functions that ask for something or belong to a transfer that another command began. Everything else is a command.
+const ASKS = new Set([0x04, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f, 0xf0]);
+const TESTS = { 7: 'choose values to force', 8: 'change values from the test tool', 9: 'force values', 10: 'set a breakpoint', 11: 'leave the hold state', 12: 'erase the memory', 14: 'enable a test job', 18: 'replace a test job' };
+const text = b => Array.from(b, c => (c > 31 && c < 127 ? String.fromCharCode(c) : '?')).join('');
+const hex = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join(' ');
+
+// The name of one value as Siemens writes it, such as DB1.DBX0.3, MW10 or Q4.0.
+function nameOf({ area, db, byte, bit, width }, k = 0) {
+  const at = byte + k * width, letter = { 0: 'X', 1: 'B', 2: 'W', 4: 'D' }[width], data = area === 'DB' || area === 'DI';
+  return `${data ? `${area}${db}.${area}` : area}${data || width ? letter : ''}${at}${width ? '' : `.${bit}`}`;
+}
+
+// Length of the next frame, 0 when more bytes are needed, -1 when it is no frame of this kind.
+function frame(b) {
+  if (b.length < 7) return b.length && (b[0] !== 3 || b.length > 1 && b[1] !== 0) ? -1 : 0;
+  const n = b.readUInt16BE(2);
+  return b[0] !== 3 || b[1] !== 0 || n < 7 || b[4] < 2 || b[4] + 5 > n ? -1 : b.length < n ? 0 : n;
+}
+// The content of one frame, and whether the message ends in it. Null for frames that open or close a connection.
+const content = b => (b[5] === 0xf0 && b[4] === 2 ? { data: b.subarray(7), last: Boolean(b[6] & 0x80) } : null);
+
+// One place in the memory of the controller. Null when it is written in another way, such as by its symbol.
+function placeOf(b) {
+  if (b.length < 12 || b[0] !== 0x12 || b[1] !== 10 || b[2] !== 0x10 || !(b[3] in WIDTH) || !(b[8] in AREA)) return null;
+  const width = WIDTH[b[3]], count = b.readUInt16BE(4), start = b[9] << 16 | b[10] << 8 | b[11];
+  if (!count || !width && count > 1 || width && start & 7) return null;
+  return { area: AREA[b[8]], db: b.readUInt16BE(6), byte: start >> 3, bit: start & 7, width, kind: b[3], count };
+}
+const places = (p, n) => { const list = Array.from({ length: n }, (_, i) => placeOf(p.subarray(2 + 12 * i, 14 + 12 * i))); return p.length === 2 + 12 * n && list.every(Boolean) ? list : null; };
+// The data parts of a message, each with its return code. Null when the lengths do not fit.
+function parts(b, n) {
+  const out = [];
+  let i = 0;
+  for (let k = 0; k < n; k++) {
+    if (b.length < i + 4) return null;
+    const raw = b.readUInt16BE(i + 2), size = [3, 4, 5].includes(b[i + 1]) ? Math.ceil(raw / 8) : raw, end = i + 4 + size;
+    if (b.length < end) return null;
+    out.push({ code: b[i], data: b.subarray(i + 4, end) });
+    i = end + (size & 1);
+  }
+  return out;
+}
+// The values as numbers. Whole numbers with a sign and real numbers are read by the type that the message names.
+function numbers(data, { width, kind, count }) {
+  if (!width) return data.length === 1 ? [data[0] & 1] : null;
+  if (data.length !== width * count) return null;
+  return Array.from({ length: count }, (_, k) => {
+    const i = k * width, u = width === 1 ? data[i] : width === 2 ? data.readUInt16BE(i) : data.readUInt32BE(i);
+    if (kind === 5) return u << 16 >> 16;
+    if (kind === 7) return u | 0;
+    if (kind !== 8) return u;
+    const view = new DataView(new ArrayBuffer(4)); view.setUint32(0, u);
+    const v = Number(view.getFloat32(0).toPrecision(7));
+    return Number.isFinite(v) ? v : `not a number (${u.toString(16)})`;
+  });
+}
+const block = s => { const m = /^_?(0[8A-F])(\d{5})[ABP]?$/.exec(s); return m ? `${BLOCKS[m[1]]} ${Number(m[2])}` : s; };
+
+// Read one message. `ask` is a request with its commands, `reply` an answer. Null for messages without either.
+function readS7(b) {
+  if (b.length < 10 || b[0] !== 0x32) return null;
+  const kind = b[1], ref = b.readUInt16BE(4), size = b.readUInt16BE(6), head = kind === 2 || kind === 3 ? 12 : 10;
+  if (![1, 2, 3, 7].includes(kind) || b.length < head + size + b.readUInt16BE(8)) return { damaged: true };
+  const p = b.subarray(head, head + size), data = b.subarray(head + size, head + size + b.readUInt16BE(8)), fn = p[0];
+  const one = (code, more = {}) => ({ code, table: 'device', address: null, count: null, value: null, part: more.part ?? '', text: more.text ?? '' });
+  if (kind === 7) {
+    if (p.length < 8) return { damaged: true };
+    const way = p[5] >> 6, group = p[5] & 63, sub = p[6], key = `u ${ref} ${group} ${sub}`;
+    if (way === 2) return { reply: true, key, refused: p.length >= 12 && p.readUInt16BE(10) !== 0, group, sub, command: false };
+    if (way !== 1) return null;
+    if (group === 7 && (sub === 2 || sub === 4)) return { ask: true, key, commands: [one('S7 clock', { text: hex(data.subarray(4, 24)) })] };
+    if (group === 1 && sub in TESTS) return { ask: true, key, commands: [one('S7 test', { part: TESTS[sub], text: hex(data.subarray(4, 24)) })] };
+    if (group === 6) return { ask: true, key, commands: [], sent: true };              // a program sends a block of data to another one
+    return { ask: true, key, commands: [] };
+  }
+  const key = `j ${ref}`;
+  if (kind !== 1) return { reply: true, key, fn, refused: b[10] !== 0 || b[11] !== 0, command: p.length > 0 && !ASKS.has(fn), parts: () => (fn === 5 ? Array.from(data.subarray(0, p[1]), code => ({ code })) : fn === 4 ? parts(data, p[1]) : null) };
+  if (!p.length) return { damaged: true };
+  if (fn === 4) return { ask: true, key, fn, commands: [], places: places(p, p[1]) };
+  if (ASKS.has(fn)) return { ask: true, key, fn, commands: [], transfer: fn === 0x1b || fn === 0x1c };
+  if (fn === 5) {
+    const list = places(p, p[1]), found = parts(data, p[1]);
+    if (!list || !found) return { ask: true, key, fn, commands: [one('S7 write', { text: hex(b.subarray(head, head + 24)) + (b.length > head + 24 ? ' …' : '') })] };
+    return { ask: true, key, fn, places: list, commands: list.map((x, i) => {
+      const value = numbers(found[i].data, x);
+      return { code: 'S7 write', table: x.width ? 'value' : 'bit', address: x.byte, count: x.count, value, s7: x, name: nameOf(x), text: value ? null : hex(found[i].data.subarray(0, 24)), bytes: found[i].data };
+    }) };
+  }
+  if (fn === 0x29) return { ask: true, key, fn, commands: [one('S7 stop')] };
+  if (fn === 0x1a) return { ask: true, key, fn, commands: [one('S7 download', { text: block(text(p.subarray(9, 9 + (p[8] ?? 0)))) })] };
+  if (fn === 0x28 && p.length >= 10) {
+    const size2 = p.readUInt16BE(8), list = p.subarray(10, 10 + size2), rest = p.subarray(10 + size2), name = text(rest.subarray(1, 1 + (rest[0] ?? 0)));
+    // The names of blocks follow a number and a zero, eight letters each.
+    const blocks = ['_INSE', '_DELE', '_IN2'].includes(name) && size2 >= 2 && size2 === 2 + 8 * list[0] ? Array.from({ length: list[0] }, (_, i) => block(text(list.subarray(2 + 8 * i, 10 + 8 * i)))).join(', ') : text(list).trim();
+    return { ask: true, key, fn, commands: [one('S7 service', { part: name || '?', text: blocks })] };
+  }
+  return { ask: true, key, fn, commands: [one('S7 function', { part: fn.toString(16).padStart(2, '0'), text: hex(p.subarray(1, 24)) })] };
+}
+
+// What a command does, in words.
+const SERVICES = { P_PROGRAM: 'start the controller', _INSE: 'activate program blocks', _IN2: 'activate program blocks', _DELE: 'delete program blocks', _MODU: 'save the memory to the memory card', _GARB: 'compress the memory' };
+const wordsOf = c => ({ 'S7 write': 'write a value', 'S7 stop': 'stop the controller', 'S7 download': 'load a program block into the controller', 'S7 clock': 'set the clock of the controller', 'S7 test': c.part, 'S7 service': SERVICES[c.part] ?? `service ${c.part}`, 'S7 function': `function ${c.part}` })[c.code];
+// Commands that change how a controller works as a whole. The page names them at the top.
+const grave = c => c.code === 'S7 stop' || c.code === 'S7 download' || c.code === 'S7 service' && c.part !== '_MODU' && c.part !== '_GARB' || c.code === 'S7 test';
+
+// The values that a capture showed, byte by byte, so that a bit and the word around it agree. `note` is remember() and `last` recall() of network.mjs.
+function memoryOf(note, last) {
+  const bytes = new Map(), bits = new Map(), key = (x, at) => `${x.area}${x.db} ${at}`;
+  return {
+    keep(x, data, t, read) {
+      if (x.width) { for (let i = 0; i < data.length; i++) note(bytes, key(x, x.byte + i), t, data[i], read); return; }
+      const v = data[0] & 1, whole = last(bytes, key(x, x.byte), t);
+      note(bits, `${key(x, x.byte)}.${x.bit}`, t, v, read);
+      if (whole) note(bytes, key(x, x.byte), t, whole.v & ~(1 << x.bit) | v << x.bit, false);
+    },
+    known(x, t) {
+      if (!x.width) {
+        const own = last(bits, `${key(x, x.byte)}.${x.bit}`, t), whole = last(bytes, key(x, x.byte), t), time = e => (e ? Math.max(e.t, e.read ?? 0) : -1);
+        return [whole && time(whole) >= time(own) ? { t: whole.t, v: whole.v >> x.bit & 1, read: whole.read } : own];
+      }
+      return Array.from({ length: x.count }, (_, k) => {
+        const all = Array.from({ length: x.width }, (_, i) => last(bytes, key(x, x.byte + k * x.width + i), t));
+        if (!all.every(Boolean)) return null;
+        const data = Buffer.from(all.map(e => e.v));
+        return { t: Math.max(...all.map(e => e.t)), v: numbers(data, { ...x, count: 1 })[0], read: all.some(e => e.read === null) ? null : Math.min(...all.map(e => e.read)) };
+      });
+    }
+  };
+}
+
+Object.assign($out, { S7_PORT, nameOf, frame, content, numbers, readS7, wordsOf, grave, memoryOf });
 };
 $modules["core/src/index.mjs"] = ($out, $get) => {
 const { compareSession } = $get("core/src/mc1/session.mjs");

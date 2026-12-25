@@ -108,6 +108,21 @@ The last table lists the signs around the event and three explanations: someone 
 
 The question “malfunction or attack?” and the checks for recent maintenance, for a known normal state and for one time line follow [NIST IR 8428](https://doi.org/10.6028/NIST.IR.8428). Showing the signs of a failure beside those of an attack follows the [work on floodgates](https://doi.org/10.1186/s42400-021-00086-6) by Chockalingam and others. Their model gives probabilities from interviews with experts. This report does not, because no such numbers exist for ships.
 
+## Siemens S7
+
+Controllers of the types S7-300 and S7-400 use S7 messages on port 102. Newer ones can use them too. The report reads them like Modbus and names a place as Siemens does.
+
+| Command | Shown as |
+|---|---|
+| Write a value | The place, such as `DB1.DBX0.3`, `MW10` or `Q4.0`, with the value before and after |
+| Stop or start the controller | The command. A stop is also named in *At a glance*, because everything that the controller drives can then stop |
+| Load, delete or activate a part of the program | The name of the block. The content of the program is not compared |
+| Set the clock, force a value, erase the memory | The command |
+
+- **Not read.** S7-1200 and S7-1500 use a newer protocol (S7comm-plus) with their own engineering software. Its messages, encrypted messages and IEC 61850 on the same port are counted and named, not opened. If the page names them, a command may be hidden there.
+- **One address can hold several controllers** in one rack. The report does not tell them apart.
+- In the list of the ship, write the place as in the report: `register, 10.10.0.11, DB1.DBW20, Speed setting`. The German letters E and A are read as I and Q.
+
 ## The rules
 
 [network.mjs](../tools/network.mjs) holds them.
@@ -132,7 +147,7 @@ The question “malfunction or attack?” and the checks for recent maintenance,
 - **An intruder on the usual computer looks like the crew.** If someone takes over the computer that always gives the commands, and sends a usual value, nothing is marked.
 - **A technician looks like an intruder.** Service work, remote support and a replaced device all bring new addresses and new commands. The work records in the list of the ship help here, as far as they are complete.
 - **It sees one place.** A command from a local panel, a wire, a USB stick or a program inside the device does not pass the network. In a network with switches a computer sees only part of the traffic unless the switch copies it.
-- **Only Modbus TCP on its usual port 502 is read.** Some gateways use another port. Messages there that look like Modbus are counted and named, but not read. Connections of S7, EtherNet/IP, OPC UA, PROFINET and some others are counted by their port and not opened. Messages on a serial cable are not in a network capture.
+- **Only Modbus TCP on port 502 and S7 on port 102 are read.** Some gateways use another port. Messages there that look like Modbus are counted and named, but not read. Connections of EtherNet/IP, OPC UA, PROFINET and some others are counted by their port and not opened. Messages on a serial cable are not in a network capture.
 - **An address is not a person.** It can be copied. If the ship uses the same addresses in two virtual networks (VLANs), the report reads them as one and says so. The report compares the time and the place, not the identity.
 - **Most ships may have no such capture.** A voyage data recorder does not hold this traffic. Someone must have recorded the network before the event.
 
@@ -146,6 +161,14 @@ The question “malfunction or attack?” and the checks for recent maintenance,
 | [Zero-SWARM](https://doi.org/10.5281/zenodo.15082260), CC BY 4.0 | One controller. Two normal recordings, one of them 7.6 hours long, and two that are described as flooding and as a port search | 4 | 3,178,757 | 526,783 |
 
 **Reading.** The number of commands for every sender, device and code was equal to Wireshark 4.2.2 in all 100 files.
+
+**S7.** The reading was compared with Wireshark 4.2.2 as well.
+
+- A synthetic capture holds 3,000 questions with their answers and 6,096 commands of many kinds. Every command, answer and written value was equal.
+- A capture made for an exercise in digital forensics, [“Panic on board”](https://fic.srs.epita.fr/2021/) published by EPITA, holds 1,963,085 packets and 29,018 S7 questions. The ship in it is invented. One computer sends a stop to six controllers, twice. Three accept it and three refuse. All 12 commands were equal, and the report names this computer as a new sender. Before S7 was read, the report said that the capture held no control messages.
+- **No real capture with a written value, a loaded program or a changed clock was available.** These were checked with synthetic messages only. The exercise was known before the program was written, so it is not an independent test.
+
+The totals are in the [result file](../validation/s7-results.json), and [s7.py](../validation/s7.py) repeats the check. The synthetic cases are in [test-s7.mjs](../tools/test-s7.mjs).
 
 **The rules changed once.** The first rules were fixed before either set was read. They looked at commands only. In Cyber4OT the attacker sends no command. The attacker floods the network with 47,489 false addresses, cuts the connections and then only reads values. The first rules therefore showed only that two devices fell silent. They also needed 20 minutes before the event, more than any of these files has. With a shorter time they called normal, slowly changing process values new. The rules for first contacts, new addresses, cut connections and changing values were written after this, and the time needed before the event was shortened to 10 minutes. The report now shows the attack in the one file that is long enough, but this is **not an independent test**, because the rules were made with this file in view.
 

@@ -78,6 +78,8 @@ jobs:
         run: node tools/test-events.mjs
       - name: Network commands
         run: node tools/test-network.mjs
+      - name: Siemens S7 commands
+        run: node tools/test-s7.mjs
       - name: Time line
         run: node tools/test-timeline.mjs
       - name: Browser page

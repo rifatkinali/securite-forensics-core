@@ -1,0 +1,22 @@
+{
+ "logSha256": "2d30d56a3c9489965a32ad19d2e0d93a4add611ae4ef21ab9e3d2af99d0dedf3",
+ "linesImported": 3982,
+ "fixTimes": 275,
+ "withTwoPositions": 274,
+ "expected": {
+  "across": 8.7,
+  "along": 2.8
+ },
+ "acrossMetres": {
+  "lowest": 8.08,
+  "median": 8.55,
+  "highest": 9.16
+ },
+ "alongMetres": {
+  "lowest": 2.95,
+  "median": 3.33,
+  "highest": 3.85
+ },
+ "starboardFirst": 190,
+ "orderChanges": 129
+}

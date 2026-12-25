@@ -9,7 +9,10 @@ import { DEFAULT_TYPES, add, atReturns, below, blockLength, blockWriter, command
 const FORMATS = {
   'ISO Z': /^(?<y>\d{4})-(?<m>\d\d)-(?<d>\d\d)T(?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?Z (?<s>.*)$/s,
   'MM/DD/YYYY': /^(?<m>\d\d)\/(?<d>\d\d)\/(?<y>\d{4}),(?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?,(?<s>.*)$/s,
-  'NAV': /^NAV (?<y>\d{4})\/(?<m>\d\d)\/(?<d>\d\d) (?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})? (?<dev>\S+) (?<s>.*)$/s
+  'NAV': /^NAV (?<y>\d{4})\/(?<m>\d\d)\/(?<d>\d\d) (?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})? (?<dev>\S+) (?<s>.*)$/s,
+  'YYYY-MM-DD': /^(?<y>\d{4})-(?<m>\d\d)-(?<d>\d\d) (?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?, ?(?<s>[$!\\].*)$/s,
+  // Written by the software of a voyage data recorder. The number after the time is the channel, so one file holds several devices.
+  'YYYY/MM/DD': /^(?<y>\d{4})\/(?<m>\d\d)\/(?<d>\d\d) (?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?,(?<ch>\d{1,3}),(?<s>.*)$/s
 };
 const two = n => String(n).padStart(2, '0');
 const visible = s => s.replace(/[^ -~]|\\/g, c => '\\x' + c.charCodeAt(0).toString(16).padStart(2, '0'));
@@ -98,7 +101,7 @@ function* read(source, wanted, zone, note) {
       const order = leap ? last ?? { minute: x.minute, ns: 59e9 } : { minute: x.minute, ns: x.ns };
       if (!leap) last = order;
       const iso = new Date(x.minute * 60000).toISOString().slice(0, 17);
-      yield { ...order, file, line, byte, leap, text: `${iso}${x.g.S}${x.g.f ?? ''}Z ${source.label}: ${x.sentence}\n` };
+      yield { ...order, file, line, byte, leap, text: `${iso}${x.g.S}${x.g.f ?? ''}Z ${source.label}${x.g.ch ? '_' + x.g.ch : ''}: ${x.sentence}\n` };
     }
     note.done(file, hash.digest('hex'));
   }
@@ -132,10 +135,15 @@ export function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null
   });
 
   // First pass: count. No output is written if the input cannot be read.
-  const slots = new Map(), asides = [];
+  const slots = new Map(), asides = [], channels = new Set();
   const count = {
     format(file, { format, g }) {
       file.formats.add(format);
+      if (g.ch && !channels.has(`${file.label}_${g.ch}`)) {
+        const own = `${file.label}_${g.ch}`;
+        if (labels.has(own) || own.length > 64) throw Error(`The channel ${g.ch} of ${file.label} gets the label ${own}, which is ${labels.has(own) ? 'used by another source' : 'too long'}. Choose another label.`);
+        channels.add(own);
+      }
       if (g.dev) file.devices.add(g.dev);
       if (format === 'ISO Z') return;
       if (zoned === null) throw Error(`${basename(file.path)} does not state a time zone. Add --zone=+00:00 for UTC, or the offset of the logger clock.`);
@@ -203,6 +211,7 @@ export function importLogs({ output, sources, types = DEFAULT_TYPES, zone = null
     const devices = new Set(s.files.flatMap(f => [...f.devices]));
     if (devices.size > 1) warnings.push(`${s.label} joins ${devices.size} logger device names: ${[...devices].sort().join(', ')}. Import each device under its own label.`);
   }
+  if (channels.size) warnings.push(`The lines name their channel, so each channel is a device of its own: ${[...channels].sort().join(', ')}.`);
   for (const f of all) {
     const name = `${f.label}: ${basename(f.path)}`, back = f.aside.get('Time runs backwards');
     if (back) warnings.push(`${name} has ${back} lines whose time runs backwards, by up to ${f.largestStepBack.toFixed(3)} s. They are in set-aside.tsv and not in the logs.`);

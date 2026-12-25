@@ -24,6 +24,10 @@ node tools/import.mjs ../case-01 --types=GGA --zone=+00:00 GPS1=../logs/gps1 GPS
 | ISO Z | `2024-02-11T00:00:00.010612Z $GPGGA,...` |
 | MM/DD/YYYY | `07/17/2023,20:41:25.953,$GPGGA,...` |
 | NAV | `NAV 2025/01/09 14:25:20.432 DPS112 $GPGGA,...` |
+| YYYY-MM-DD | `2026-01-01 00:00:00.000, $GPGGA,...` |
+| YYYY/MM/DD with a channel | `2026/01/01 00:00:00.100,33,$HEHDT,...` |
+
+The last format comes from the software of a voyage data recorder. The number after the time is the channel, so one file holds several devices. Each channel gets a label of its own, such as `VDR_33` when the source is called `VDR`. Give all files of the recording as one folder.
 
 Dates with the day first are refused when a number above 12 reveals them. If no such number occurs, the report says that the order is assumed.
 
@@ -61,9 +65,11 @@ The report of the core refers to lines of the prepared log. Use the index file t
 
 ### How it was checked
 
-The tool was run on the published recordings of all six cruises in the [field checks](FIELD_CHECKS.md), which use these three formats. For 15 of the 17 comparisons the result was compared with the logs that an earlier Python converter had made for those checks. All 380 logs were identical byte for byte. The index was followed back to the original file for all 28,958,897 lines, and every sentence was found at the stated place. The other two comparisons select a different sentence type for each source, which one import cannot do.
+The tool was run on the published recordings of all six cruises in the [field checks](FIELD_CHECKS.md), which use the first three formats. For 15 of the 17 comparisons the result was compared with the logs that an earlier Python converter had made for those checks. All 380 logs were identical byte for byte. The index was followed back to the original file for all 28,958,897 lines, and every sentence was found at the stated place. The other two comparisons select a different sentence type for each source, which one import cannot do.
 
-This run was made before carriage returns inside a line were handled. [A synthetic test](../tools/test.mjs) covers time zones, damaged lines, carriage returns, clock steps, division and refusals.
+The format with a channel was checked on [12 hours of a real recorder](FIELD_CHECKS.md#a-voyage-data-recorder-and-a-collision). A separate Python program read all 962,525 lines and gave the same logs byte for byte and the same places.
+
+The run on the cruises was made before carriage returns inside a line were handled. [A synthetic test](../tools/test.mjs) covers time zones, damaged lines, carriage returns, clock steps, division and refusals.
 
 Other logger formats were not tested. An unknown format stops the import with a message.
 
@@ -128,7 +134,7 @@ It writes the same files as the other tools: logs within the core limits, an ind
 
 ### How the recorder import was checked
 
-**No recording of a real recorder was available.** The layout was worked out from the synthetic sample of [vdr-review](https://github.com/newqqo/vdr-review) (MIT License) and from its published format notes. Those notes come from real exports. No code was copied and the sample is not included here.
+**No export of a real FURUNO recorder was available.** The layout was worked out from the synthetic sample of [vdr-review](https://github.com/newqqo/vdr-review) (MIT License) and from its published format notes. Those notes come from real exports. No code was copied and the sample is not included here.
 
 All 990 lines of the sample were read. A separate Python reading gave the same counts and times, and all 56 digests in its list agreed. [A synthetic test](../tools/test-vdr.mjs) writes the event of `examples/event.mjs` in this layout and gets the same log back. It also covers date order, changed files, missing blocks, damaged lines and refusals. A made-up recording of 12 hours was read in a few seconds.
 
@@ -145,13 +151,13 @@ Many recorders come with a program that converts a recording to open formats. Th
 | Danelec DM100 to DM500 | `.vee` | In VDR Explorer, *Tools* and *Export Data*, with the serial data as text. **Not *Export raw data*. It leaves out the times** |
 | JRC JCY-1900 | `202601010000/L_000012.log` | The conversion with the JRC software. The file with `DD` in its name holds the messages |
 | JRC JCY-1800 and JCY-1850 | `202601010000/L0000012.log` | The conversion with the JRC software |
-| Several makers | `260101,000000,DD,1234567.txt` | Files with `DD` hold the messages, but every maker writes the lines differently |
+| Several makers | `260101,000000,DD,1234567.txt` | Files with `DD` hold the messages, but every maker writes the lines differently. One layout [can be read](#supported-lines) as logger files, with the channel after the time |
 | Consilium F2 | `260101,000000,1234567.zip` | The file with `DD` in each ZIP |
 | AMI X-VDR | `X-VDR.xml`, `Archive/20260101/0000` | The text file in each ZIP below `Archive` |
 | Netwave NW6000 | Not recognised | In the player, the page *options* and *Export Converted Dataset* |
 | Rutter 100G2 | `NMEADir.vdr`, `MainNMEA` | No text export is known. Ask the maker |
 | Highlander HLD-B | `2026010100/20260101000000.dat` | Ask the maker for a text with the full time in every line |
 
-**No real sample of any of these texts was available.** They may be refused as well. Keep the original recording in any case. The number at the end of some file names can be the IMO number of the ship. Do not publish it.
+**One real sample of these texts was available**, from the row *Several makers*, and its maker is not named in it. The others may be refused. Keep the original recording in any case. The number at the end of some file names can be the IMO number of the ship. Do not publish it.
 
 The names come from manuals of [Danelec](https://cdn.prod.website-files.com/660d3cdafac9c4d8c27957a8/68f9f79035bee44de8b4d3c2_User%20Manual%20-%20VDR%20Explorer.pdf), [JRC](https://www.manualslib.com/manual/3515132/Jrc-Jcy-1900.html?page=101), [Consilium](https://www.manualslib.com/manual/2953894/Consilium-Vdr-F2.html?page=44), [AMI](https://www.amimarine.com/wp-content/uploads/2020/12/08012-VDR-Replay-User-Manual-Iss01-Rev06.pdf), [Netwave](https://www.marinsat.com/marinsat/dosyalar/dosya/nw6000.pdf) and Rutter, and from the notes of vdr-review for the raw JRC files and Highlander.

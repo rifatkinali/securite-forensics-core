@@ -167,6 +167,11 @@ try {
     assert.match(result.page, /1 lines set aside: No supported time prefix/);
     assert.match(result.page, /Recording 2: <b>2023-07-18 bridge\.txt/);
 
+    // The text of a recorder with several channels in each file. The number of the ship in the name does not become a label.
+    const channels = [0, 60].map(from => ({ name: `230718,00${two(from / 60)}00,DD,0000000.txt`, bytes: text(numbers.slice(from, from + 60).flatMap(s => ['33', '02'].map((ch, i) => `2023/07/18 00:${two(Math.floor(s / 60))}:${two(s % 60)}.${i + 1}00,${ch},${msg(`HEHDT,${(value(s) + i / 5).toFixed(1)},T`)}`))) }));
+    same(await call({ step: 'start', files: channels }), { ask: channels.map(f => ({ name: f.name, label: 'DD' })), zone: true });
+    assert.match(await logger(channels, ['DD', 'DD'], '+00:00'), /^1 reports equal/);
+
     // A file above 4 MiB is read in several steps.
     const filler = msg('GPTXT,' + 'x'.repeat(50000));
     const large = { name: 'large.Raw', bytes: text(numbers.flatMap(s => [row(s, 100, value(s)), `07/18/2023,00:${two(Math.floor(s / 60))}:${two(s % 60)}.200,${filler}`])) };

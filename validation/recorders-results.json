@@ -1,0 +1,62 @@
+{
+ "voyageDataRecorder": {
+  "files": 25,
+  "sha256OfFileDigests": "087e87399c85e8f4a008ae7200dac5335b5bad70d132e448491f3151dff5e7c3",
+  "lines": 962525,
+  "sentenceTypes": 9,
+  "kept": 84725,
+  "timeRunsBackwards": 0,
+  "channels": 3,
+  "logs": [
+   {
+    "minutes": 90,
+    "messages": {
+     "VRHDT": 5400,
+     "GPGGA": 4982
+    },
+    "pauses": 0,
+    "clockSeconds": {
+     "GPGGA": -0.47
+    },
+    "headingChanges": 4,
+    "otherChanges": {}
+   },
+   {
+    "minutes": 642,
+    "messages": {
+     "VRHDT": 38521,
+     "GPGGA": 35492
+    },
+    "pauses": 0,
+    "clockSeconds": {
+     "GPGGA": -1.14
+    },
+    "headingChanges": 9,
+    "otherChanges": {}
+   }
+  ]
+ },
+ "chartProgram": {
+  "sha256": "a752093f88289af1031899f1d7753a9129801dbd370411f50acd0981ec2fcab8",
+  "records": 85742,
+  "validChecksums": 85742,
+  "minutes": 60,
+  "messages": {
+   "GPHDT": 3600,
+   "GPTHS": 3550,
+   "GPGGA": 3600,
+   "GPRMC": 3600
+  },
+  "pauses": 1,
+  "clockSeconds": {
+   "GPGGA": 1.349,
+   "GPRMC": 1.484
+  },
+  "headingChanges": 30,
+  "otherChanges": {
+   "speed": 3
+  },
+  "groupsOfHeadings": 0,
+  "momentFound": true
+ }
+}
