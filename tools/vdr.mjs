@@ -1,11 +1,12 @@
 // Prepare the export of a voyage data recorder for a session comparison. See docs/IMPORT.md.
-// Usage: node tools/vdr.mjs OUTPUT [--types=GGA,HDT,...] FOLDER
+// Usage: node tools/vdr.mjs OUTPUT [--types=GGA,HDT,...] FOLDER     (or one .vee file)
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { closeSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs';
+import { dirname, join, resolve, sep } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { adviceFor } from './recorders.mjs';
 import { DEFAULT_TYPES, add, atReturns, below, blockLength, blockWriter, command, compared, outputFolder, printable, typePattern, visible, writeReport } from './shared.mjs';
+import { RAW, importRaw, layoutOf } from './vdr-raw.mjs';
 
 // The files that are read. Sound, pictures and all other files of the recorder stay closed.
 export const NEEDED = /^(?:Track(?:Info)?\.txt|VdrCheck(?:List|File)\.dat|viewerConfig\.dat|(?:serial|configure)\.\d+\.\d+|block\.\d+\.\d+(?:\.gz)?)$/;
@@ -146,15 +147,24 @@ function* read(open, blocks, wanted, dayFirst, names, packed, note) {
   }
 }
 
+// The files of another recorder in a folder, or a single .vee file. Its own name belongs to the paths, because it can be a date.
+function otherLayout(place) {
+  const full = resolve(place), above = dirname(full).length;
+  const paths = (statSync(full).isDirectory() ? below(full, Infinity) : [full]).map(path => ({ full: path, path: path.slice(above).split(sep).join('/').replace(/^\//, '') }));
+  return layoutOf(paths.filter(f => RAW.test(f.path)).map(f => ({ ...f, head: () => { const b = Buffer.alloc(4096), fd = openSync(f.full, 'r'); try { return b.subarray(0, readSync(fd, b, 0, 4096, 0)); } finally { closeSync(fd); } } })));
+}
+
 export function importVdr({ output, folder, types = DEFAULT_TYPES, hold = HELD }) {
   const wanted = typePattern(types);
   output = outputFolder(output);
-  if (!statSync(folder).isDirectory()) throw Error([adviceFor([resolve(folder)]), 'Name the folder of the export and not a file.'].filter(Boolean).join(' '));
+  const alone = !statSync(folder).isDirectory(), known = (alone ? /\.vee$/i.test(folder) : !readdirSync(folder).includes('Track.txt')) ? otherLayout(folder) : null;
+  if (known) return importRaw({ output, found: known, types, wanted });
+  if (alone) throw Error([adviceFor([resolve(folder)]), 'Name the folder of the export and not a file.'].filter(Boolean).join(' '));
   const names = readdirSync(folder, { withFileTypes: true }).filter(e => e.isFile() && NEEDED.test(e.name)).map(e => e.name).sort();
   const single = names.filter(n => n.startsWith('serial.')), blocked = names.filter(n => n.startsWith('block.')), packed = !single.length, serial = packed ? blocked : single, warnings = [];
   if (!names.includes('Track.txt') || !serial.length) {
     const advice = adviceFor(below(resolve(folder)));
-    throw Error((advice ? advice + ' ' : 'This is not a supported export of a voyage data recorder. ') + 'Only two FURUNO layouts can be read. Their folder holds Track.txt and files named serial.1.000000001 or block.1.5000.');
+    throw Error((advice ? advice + ' ' : 'This is not a supported export of a voyage data recorder. ') + 'These can be read: two FURUNO layouts, with Track.txt and files named serial.1.000000001 or block.1.5000, and some files of JRC and Danelec. See docs/IMPORT.md.');
   }
   if (single.length && blocked.length) throw Error('The folder holds two exports, one with files named serial and one with files named block. Import each from its own folder.');
 

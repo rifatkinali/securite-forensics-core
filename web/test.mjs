@@ -5,7 +5,7 @@ import { createHash, webcrypto } from 'node:crypto';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { gunzipSync } from 'node:zlib';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import vm from 'node:vm';
 import { capture, msg } from '../core/tests/support.mjs';
 import { importCaptures } from '../tools/capture.mjs';
@@ -20,7 +20,7 @@ import { NEEDED, importVdr } from '../tools/vdr.mjs';
 import { ACCIDENT, syntheticAccident } from '../examples/accident.mjs';
 import { SHIP, STOP, network, syntheticBridge, syntheticNetwork } from '../examples/control.mjs';
 import { syntheticEvent } from '../examples/event.mjs';
-import { syntheticBlocks, syntheticVdr } from '../examples/vdr.mjs';
+import { syntheticBlocks, syntheticClocked, syntheticJrc, syntheticVdr, syntheticVee } from '../examples/vdr.mjs';
 import { engine, page } from './build.mjs';
 import { recognise } from './engine.mjs';
 import { createHash as shimHash } from './shim.mjs';
@@ -88,6 +88,7 @@ const messages = f => {
   const tar = gunzipSync(f.bytes), at = tar.indexOf('serial.' + f.name.split('.')[2] + '\0');
   return tar.subarray(at + 512);
 };
+const fileOf = (f, name) => f.name === name || (f.path ?? '').endsWith('/' + name);
 // Every report of the page against the tools. Places must lead to the lines and packets of the chosen files.
 async function compare(files, options, prepare) {
   const output = join(root, 'out' + ++folders), { parts } = await call({ step: 'start', files, options });
@@ -107,7 +108,7 @@ async function compare(files, options, prepare) {
     const lines = readFileSync(join(output, name), 'latin1').split('\n');
     const check = (place, ref) => {
       if (!ref) return assert.equal(place, null);
-      const sentence = lines[ref.line - 1].slice(lines[ref.line - 1].indexOf(': ') + 2), original = files.find(f => f.name === data.files[place.file - 1].name);
+      const sentence = lines[ref.line - 1].slice(lines[ref.line - 1].indexOf(': ') + 2), original = files.find(f => fileOf(f, data.files[place.file - 1].name));
       assert.ok(messages(original).toString('latin1', place.byte, place.byte + sentence.length + 120).includes(sentence));
       places++;
     };
@@ -117,7 +118,7 @@ async function compare(files, options, prepare) {
     for (const [i, c] of data.changes.list.entries()) for (const side of ['from', 'to', 'answer']) if (c[side]?.ref) check(c[side].ref, direct.changes.list[i][side].ref);
     for (const [i, q] of data.changes.quantities.entries()) for (const side of ['first', 'last']) check(q[side].ref, direct.changes.quantities[i][side].ref);
     for (const [i, s] of (data.moment?.state ?? []).entries()) check(s.ref, direct.moment.state[i].ref);
-    for (const f of data.files) assert.equal(f.sha256, createHash('sha256').update(files.find(x => x.name === f.name).bytes).digest('hex'));
+    for (const f of data.files) assert.equal(f.sha256, createHash('sha256').update(files.find(x => fileOf(x, f.name)).bytes).digest('hex'));
     assert.equal(shown, render(data));
   }
   return `${parts.length} reports equal, ${places} places found in the original files`;
@@ -127,6 +128,8 @@ const store = (folder, files) => files.map(f => {
   writeFileSync(join(root, folder, f.name), f.bytes);
   return join(root, folder, f.name);
 });
+// The files of a recorder keep their folders, because these can hold the date.
+const inFolders = (folder, files) => { for (const f of files) { const path = join(root, folder, f.path ?? f.name); mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, f.bytes); } return join(root, folder); };
 const logger = (files, labels, zone) => compare(files, { labels, zone }, output => importLogs({
   output, zone, sources: [...new Set(labels)].map((label, i) => {
     store(`in${folders}-${i}`, files.filter((_, k) => labels[k] === label));
@@ -134,7 +137,7 @@ const logger = (files, labels, zone) => compare(files, { labels, zone }, output 
   })
 }));
 const captures = (files, joined) => compare(files, { join: joined }, output => importCaptures({ output, files: store('in' + folders, files), text: true, join: joined }));
-const recorder = files => compare(files, {}, output => { store('in' + folders, files); return importVdr({ output, folder: join(root, 'in' + folders) }); });
+const recorder = files => compare(files, {}, output => importVdr({ output, folder: inFolders('in' + folders, files) }));
 
 try {
   if (process.argv[2] === '--compare') {
@@ -295,17 +298,36 @@ try {
     assert.match(result.page, /All 80 files with messages that are in the list of digests agree with it/);
     assert.equal(JSON.parse(result.data).files[0].sha256, createHash('sha256').update(blocks[0].bytes).digest('hex'));
 
+    // The files of JRC and Danelec, with the folders above them and other files beside them. Without its folder a file of a JCY-1800 has no date.
+    const listed = (files, above = 'usb/') => [...files].map(([path, bytes]) => ({ name: path.split('/').at(-1), path: above + path, bytes: new Uint8Array(bytes) }));
+    for (const files of [syntheticJrc(), syntheticJrc({ stamped: true }), syntheticClocked(), syntheticClocked({ seconds: true }), [['x.vee', syntheticVee({ cut: false })]], [['x.VEE', syntheticVee({ cut: false, directory: true })]]]) {
+      const all = listed(files), read = all.filter(f => !f.path.includes('Audio'));
+      assert.match(await recorder(read.reverse()), /^1 reports equal, [1-9]\d* places/);
+      result = await call({ step: 'report', index: 0 });
+      assert.match(result.page, /No real export was available for a check/);
+      assert.equal(JSON.parse(result.data).pairs.length, plain.pairs.length);
+      await call({ step: 'start', files: all });
+      const left = /One other file was chosen with the export and not read/, shown = (await call({ step: 'report', index: 0 })).page;
+      if (all.length > read.length) assert.match(shown, left); else assert.doesNotMatch(shown, left);
+    }
+    const jrc = listed(syntheticJrc()).filter(f => f.path.includes('Log'));
+    result = await call({ step: 'start', files: [plant, ...jrc] });
+    assert.deepEqual([result.parts.length, result.open], [2, 1]);
+
     // Files that cannot be used say why.
+    await assert.rejects(call({ step: 'start', files: jrc.map(({ path, ...f }) => f) }), /JCY-1800.*Choose the whole folder “Log”/);
+    await assert.rejects(call({ step: 'start', files: [...jrc, ...jrc.map(f => ({ ...f, path: 'other/' + f.path }))] }), /more than one recording: usb\/Log and other\/usb\/Log/);
+    await assert.rejects(call({ step: 'start', files: [...jrc, event] }), /is a log and was chosen together/);
     const fails = (files, expected, options) => assert.rejects(call({ step: 'start', files, options }), expected);
-    await fails([{ name: 'a.vdr', bytes: text(['VDR']) }], /a\.vdr was not recognised.*only the FURUNO export/);
+    await fails([{ name: 'a.vdr', bytes: text(['VDR']) }], /a\.vdr was not recognised.*the exports of FURUNO and some files of JRC and Danelec/);
     const empty = { name: 'a.txt', bytes: new Uint8Array() }, vee = { name: '1.VEE', bytes: text(['x']) };
-    await fails([empty, vee], /^Error: 1\.VEE was not recognised\. This looks like a download of a Danelec recorder.*Do not choose “Export raw data”.*as they are\.$/);
+    await fails([empty, vee], /^Error: 1\.VEE holds no period of a known layout\..*Do not choose “Export raw data”/);
     for (const path of ['202601010000/L_000012.log', '2026010100/20260101000000.dat', 'x/MainNMEA/a.vdr']) await fails([{ name: path.split('/').at(-1), path, bytes: text(['x']) }], /This looks like .*(JCY-1900|Highlander|Rutter)/);
     await fails([{ name: 'raw.txt', bytes: text(['$HEHDT,1.0,T*00', '$HEHDT,1.1,T*00']) }], /raw\.txt was not recognised\. Its lines begin with the message.*No other time/);
     await fails(blocks.filter(f => f.name !== 'Track.txt'), /Track\.txt is missing/);
     await fails(blocks.map(f => ({ ...f, name: f.name.replace('Track', 'track'), path: 'usb/' + f.name.replace('Track', 'track') })), /The file with the times is usb\/track\.txt/);
     // What can be read is said, and the file that stands in the way is named.
-    await fails([plant, vee], /^Error: 1\.VEE was not recognised.*Leave it out to read the files that were recognised, such as /);
+    await fails([plant, vee], /^Error: 1\.VEE holds no period/);
     await fails([event, empty, { name: 'notes.pdf', bytes: text(['x']) }], /^Error: a\.txt is empty\. Leave it out to read/);
     await fails([event, { name: 'notes.pdf', bytes: text(['x']) }], /^Error: notes\.pdf was not recognised.*Leave it out to read/);
     await fails([{ ...event, name: '260101,000000,DD,1.txt' }, { ...empty, name: '260101,000100,DD,1.txt' }], /^Error: 260101,000100,DD,1\.txt is empty/);
@@ -496,7 +518,7 @@ try {
     // Too many bytes. A recorder that cannot be read is named before anything is loaded.
     const huge = name => ({ name, bytes: text(['x']), size: 600 * 1024 * 1024 });
     await w.choose([huge('1.vee')]);
-    assert.match($('error').textContent, /^Choose up to 512 MB at once\. This looks like a download of a Danelec recorder/);
+    assert.match($('error').textContent, /^Choose up to 512 MB at once\. For a larger recording use tools\/vdr\.mjs on the command line\.$/);
     await w.choose([{ ...huge('20260101000000.dat'), path: '2026010100/20260101000000.dat' }]);
     assert.match($('error').textContent, /Highlander/);
     await w.choose([huge('a.pcap')]);
@@ -508,6 +530,10 @@ try {
     assert.match($('error').textContent, /is a log and was chosen together/);
     await w.choose([...folder, { name: 'network.bin', bytes: plant.bytes }]);
     assert.equal($('part').options.length, 2);
+    // The files of another recorder. Of sound and pictures beside them only the start is loaded.
+    const huger = { name: 'A1000000.dat', path: 'usb/Audio/202601010200/A1000000.dat', size: 600 * 1024 * 1024, bytes: new Uint8Array(40000) };
+    await w.choose([huger, ...jrc]);
+    assert.match($('view').srcdoc, /One other file was chosen with the export and not read/);
     // A log beside the export whose messages begin after the first 32 KB is still found.
     await w.choose([...export1, { ...started(...Array(1500).fill(stamp(0, 'Waiting for the device'))), name: 'late.txt' }]);
     assert.ok(!$('error').hidden && $('error').textContent.startsWith('late.txt is a log and was chosen together'));

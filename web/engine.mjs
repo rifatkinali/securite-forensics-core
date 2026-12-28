@@ -5,6 +5,7 @@ import { inspectNetwork } from '../tools/network.mjs';
 import { adviceFor, timeless } from '../tools/recorders.mjs';
 import { renderNetwork } from '../tools/network-page.mjs';
 import { NEEDED, importVdr } from '../tools/vdr.mjs';
+import { RAW, layoutOf } from '../tools/vdr-raw.mjs';
 import { CHANGES, readMoment } from '../tools/events.mjs';
 import { readShip, shipTemplate } from '../tools/ship.mjs';
 import { combineAll, readClock } from '../tools/timeline.mjs';
@@ -93,6 +94,11 @@ function undecided(logs) {
   return logs.filter(k => k.dated && !order(k.file)).map(k => k.dated)[0] ?? null;
 }
 
+// Which of these files belong to the recording of a JRC or Danelec recorder? The first 4 KB of each are enough.
+function exported(files) {
+  const own = files.map(f => ({ f, path: f.path ?? f.name, head: () => f.bytes.subarray(0, 4096) })).filter(x => RAW.test(x.path)), found = layoutOf(own);
+  return files.map(f => Boolean(found?.files.some(x => x.f === f)));
+}
 let parts = [];
 const plainNote = s => s.replace('. They are in set-aside.tsv and not in the logs.', ' and left out.').replace(' were written separately. Use --join to compare them in one session.', ' are reported separately.')
   .replace(' Import each device under its own label.', ' Give each device its own name.');
@@ -108,21 +114,21 @@ export function start(files, options = {}) {
   parts = [];
   files = files.filter(f => !OURS.test(f.name));
   if (!files.length) throw Error('No recording was chosen.');
-  const recorder = files.some(f => f.name === 'Track.txt');
+  const track = files.some(f => f.name === 'Track.txt'), raw = track ? null : exported(files), recorder = track || raw.some(Boolean), own = files.filter((f, i) => (track ? NEEDED.test(f.name) : raw[i])), chosen = new Set(own);
   let left = options.left ?? 0;
   const names = files.map(f => f.path ?? f.name);
   if (recorder) {
-    const others = files.filter(f => !NEEDED.test(f.name)), kinds = look(others), found = others.filter((f, i) => kinds[i] === 'capture');
+    const others = files.filter(f => !chosen.has(f)), kinds = look(others), found = others.filter((f, i) => kinds[i] === 'capture');
     left += others.length - found.length;
-    files = [...files.filter(f => NEEDED.test(f.name)), ...apart(found)];
+    files = [...own, ...apart(found)];
   } else files = apart(files);
-  const known = files.map(f => ({ ...(recorder && NEEDED.test(f.name) ? { kind: 'recorder' } : f.bytes.length ? { ...recognise(f), ...(f.label && { label: f.label }) } : { kind: 'empty' }), name: f.path ?? f.name, file: f }));
+  const known = files.map(f => ({ ...(chosen.has(f) ? { kind: 'recorder' } : f.bytes.length ? { ...recognise(f), ...(f.label && { label: f.label }) } : { kind: 'empty' }), name: f.path ?? f.name, file: f }));
   const unknown = known.filter(k => k.kind === 'unknown'), hint = k => adviceFor([k.name], names), wrong = unknown.find(hint) ?? known.find(k => k.kind === 'empty') ?? unknown[0];
   if (wrong) {
     // Name the file, what to ask for, and what can be read without it.
     const good = known.find(k => !['unknown', 'empty'].includes(k.kind));
     throw Error([wrong.kind === 'empty' ? `${wrong.name} is empty.` : `${wrong.name} was not recognised.`, hint(wrong) ?? (wrong.kind === 'empty' ? '' : timeless(wrong.file.bytes)
-      ?? 'It must be a network capture or a text log with a time in every line. Of voyage data recorders only the FURUNO export can be read, as a whole folder with the file Track.txt. Export others as text with the software of the manufacturer.'),
+      ?? 'It must be a network capture or a text log with a time in every line. Of voyage data recorders the exports of FURUNO and some files of JRC and Danelec can be read. Choose the whole folder. Export others as text with the software of the manufacturer.'),
       good ? `Leave it out to read the files that were recognised, such as ${good.name}.` : wrong.kind === 'empty' && 'Leave it out.'].filter(Boolean).join(' '));
   }
   const behind = known.find(k => k.between !== undefined);
@@ -131,8 +137,8 @@ export function start(files, options = {}) {
   if (kinds.size > 1) throw Error('Choose prepared logs or logger files, not both at once.');
   if (kinds.has('logger') && !options.labels) return { ask: distinct(logs).map(({ name, label }) => ({ name, label })), zone: logs.some(k => k.zone), dates: undecided(logs) };
 
-  const own = readLogs([...kinds][0], logs.map(k => k.file), { ...options, left }), { found, network, join } = readCaptures(captures, options, logs.length > 0);
-  parts = [...own, ...found, ...network];
+  const reports = readLogs([...kinds][0], logs.map(k => k.file), { ...options, left }), { found, network, join } = readCaptures(captures, options, logs.length > 0);
+  parts = [...reports, ...found, ...network];
   const titles = parts.map(p => plain(p.name));
   if (!captures.length) return { parts: titles };
   return { parts: titles, join, ...(logs.length && network.length ? { open: parts.length - 1 } : {}) };
@@ -144,8 +150,9 @@ function readLogs(kind, files, options) {
   if (kind === 'prepared') return files.map(f => ({ name: f.name, files: [f] })).sort((a, b) => (a.name < b.name ? -1 : 1));
   let source;
   if (kind === 'recorder') {
-    if (new Set(files.map(f => f.name)).size < files.length) throw Error('Choose the folder of one recording only.');
-    const paths = files.map(f => store('/in/logs/' + f.name, f));
+    const track = files.some(f => f.name === 'Track.txt'), place = f => (track ? f.name : f.path ?? f.name);
+    if (new Set(files.map(place)).size < files.length) throw Error('Choose the folder of one recording only.');
+    const paths = files.map(f => store('/in/logs/' + place(f), f));
     source = importVdr({ output: '/out/logs', folder: '/in/logs' });
     if (options.left) source.warnings.push(`${options.left === 1 ? 'One other file was' : `${options.left} other files were`} chosen with the export and not read. ${options.left === 1 ? 'It was' : 'They were'} not recognised as a log or a network capture.`);
     paths.forEach(remove);
@@ -249,6 +256,7 @@ function beside(part, moment) {
 export async function answer({ step, names, files, options, index, moment, keep, ship, clock }) {
   if (step === 'advice') return adviceFor(names);
   if (step === 'look') return look(files);
+  if (step === 'exported') return exported(files);
   if (step === 'sample') return options?.network ? { ...start([{ name: 'synthetic-network.pcap', bytes: syntheticNetwork('stranger') }, syntheticBridge('stranger')]), ship: SHIP } : start([syntheticAccident()]);
   if (step === 'start') return start(files, options);
   const found = locate(index, moment, keep), part = parts[found.index], data = part.network ? await networkReport(part, { moment: found.moment, ship: listText(ship), clock }) : await report(found.index, found.moment);

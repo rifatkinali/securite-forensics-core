@@ -54,8 +54,9 @@ export const realpathSync = clean;
 export function mkdirSync(path) { for (let p = clean(path); p !== '/'; p = dirname(p)) folders.add(p); }
 export const statSync = path => ({ isDirectory: () => folders.has(clean(path)), size: folders.has(clean(path)) ? 0 : found(path).length });
 export function readdirSync(path, options) {
-  const inside = clean(path) + '/', names = [...files.keys()].filter(k => k.startsWith(inside) && !k.slice(inside.length).includes('/')).map(k => k.slice(inside.length));
-  return options?.withFileTypes ? names.map(name => ({ name, isFile: () => true, isDirectory: () => false })) : names;
+  const inside = clean(path) + '/', own = list => [...list].filter(k => k.startsWith(inside) && k !== inside && !k.slice(inside.length).includes('/')).map(k => k.slice(inside.length));
+  const names = own(files.keys()), below = own(folders);
+  return options?.withFileTypes ? [...names.map(name => ({ name, isFile: () => true, isDirectory: () => false })), ...below.map(name => ({ name, isFile: () => false, isDirectory: () => true }))] : [...names, ...below];
 }
 export const readFileSync = found;
 export function writeFileSync(path, data, options) {
