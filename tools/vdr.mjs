@@ -149,22 +149,45 @@ function* read(open, blocks, wanted, dayFirst, names, packed, note) {
 
 // The files of another recorder in a folder, or a single .vee file. Its own name belongs to the paths, because it can be a date.
 function otherLayout(place) {
-  const full = resolve(place), above = dirname(full).length;
-  const paths = (statSync(full).isDirectory() ? below(full, Infinity) : [full]).map(path => ({ full: path, path: path.slice(above).split(sep).join('/').replace(/^\//, '') }));
-  return layoutOf(paths.filter(f => RAW.test(f.path)).map(f => ({ ...f, head: () => { const b = Buffer.alloc(4096), fd = openSync(f.full, 'r'); try { return b.subarray(0, readSync(fd, b, 0, 4096, 0)); } finally { closeSync(fd); } } })));
+  const full = resolve(place), above = dirname(full).length, shut = [], paths = [], add = path => paths.push({ full: path, path: short(path) }), open = [];
+  const short = path => path.slice(above).split(sep).join('/').replace(/^\//, '');
+  if (statSync(full).isDirectory()) open.push(full); else add(full);
+  // Folders that cannot be opened and links to folders are named, so that a missing hour is seen. macOS writes files that begin with ._ beside others.
+  while (open.length) {
+    const own = open.shift();
+    let list;
+    try { list = readdirSync(own, { withFileTypes: true }); } catch { shut.push({ name: short(own), reason: 'is a folder that cannot be opened' }); continue; }
+    for (const e of list) {
+      const path = join(own, e.name);
+      if (e.name.startsWith('._')) continue;
+      if (e.isDirectory()) { open.push(path); continue; }
+      if (e.isSymbolicLink?.()) {
+        let folder = null;
+        try { folder = statSync(path).isDirectory(); } catch { /* leads nowhere */ }
+        if (folder === null) { if (RAW.test(short(path)) || !e.name.includes('.')) shut.push({ name: short(path), reason: 'is a link that leads nowhere' }); continue; }
+        if (folder) { shut.push({ name: short(path), reason: 'is a link to a folder' }); continue; }
+      }
+      add(path);
+    }
+  }
+  const found = layoutOf(paths.filter(f => RAW.test(f.path)).map(f => ({ ...f, head: () => { const b = Buffer.alloc(4096), fd = openSync(f.full, 'r'); try { return b.subarray(0, readSync(fd, b, 0, 4096, 0)); } finally { closeSync(fd); } } })));
+  // A log of one minute whose folder has another name. Its hour is not known.
+  const own = new Set(found?.files.map(f => f.full));
+  if (found?.kind.hour) for (const f of paths) if (/(?:^|\/)L\d{7}\.log$/i.test(f.path) && !own.has(f.full)) shut.push({ name: f.path, reason: 'is not in a folder with the date and the hour' });
+  return { found: found && { ...found, shut }, shut };
 }
 
 export function importVdr({ output, folder, types = DEFAULT_TYPES, hold = HELD }) {
   const wanted = typePattern(types);
   output = outputFolder(output);
   const alone = !statSync(folder).isDirectory(), known = (alone ? /\.vee$/i.test(folder) : !readdirSync(folder).includes('Track.txt')) ? otherLayout(folder) : null;
-  if (known) return importRaw({ output, found: known, types, wanted });
+  if (known?.found) return importRaw({ output, found: known.found, types, wanted });
   if (alone) throw Error([adviceFor([resolve(folder)]), 'Name the folder of the export and not a file.'].filter(Boolean).join(' '));
   const names = readdirSync(folder, { withFileTypes: true }).filter(e => e.isFile() && NEEDED.test(e.name)).map(e => e.name).sort();
   const single = names.filter(n => n.startsWith('serial.')), blocked = names.filter(n => n.startsWith('block.')), packed = !single.length, serial = packed ? blocked : single, warnings = [];
   if (!names.includes('Track.txt') || !serial.length) {
     const advice = adviceFor(below(resolve(folder)));
-    throw Error((advice ? advice + ' ' : 'This is not a supported export of a voyage data recorder. ') + 'These can be read: two FURUNO layouts, with Track.txt and files named serial.1.000000001 or block.1.5000, and some files of JRC and Danelec. See docs/IMPORT.md.');
+    throw Error((advice ? advice + ' ' : 'This is not a supported export of a voyage data recorder. ') + 'These can be read: two FURUNO layouts, with Track.txt and files named serial.1.000000001 or block.1.5000, and some files of JRC and Danelec. See docs/IMPORT.md.' + (known?.shut.length ? ` These were not opened: ${known.shut.slice(0, 3).map(f => f.name).join(', ')}.` : ''));
   }
   if (single.length && blocked.length) throw Error('The folder holds two exports, one with files named serial and one with files named block. Import each from its own folder.');
 

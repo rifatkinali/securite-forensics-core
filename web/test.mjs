@@ -314,6 +314,12 @@ try {
     result = await call({ step: 'start', files: [plant, ...jrc] });
     assert.deepEqual([result.parts.length, result.open], [2, 1]);
 
+    // A whole minute that is missing is said at the top, and not at the end only.
+    await call({ step: 'start', files: jrc });
+    assert.doesNotMatch((await call({ step: 'report', index: 0 })).page, /whole files were left out/);
+    await call({ step: 'start', files: jrc.map((f, i) => (i === 4 ? { ...f, bytes: new Uint8Array() } : f)) });
+    assert.match((await call({ step: 'report', index: 0 })).page, /whole files were left out before this report.*1 files could not be read/s);
+
     // Files that cannot be used say why.
     await assert.rejects(call({ step: 'start', files: jrc.map(({ path, ...f }) => f) }), /JCY-1800.*Choose the whole folder “Log”/);
     await assert.rejects(call({ step: 'start', files: [...jrc, ...jrc.map(f => ({ ...f, path: 'other/' + f.path }))] }), /more than one recording: usb\/Log and other\/usb\/Log/);

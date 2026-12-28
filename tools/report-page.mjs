@@ -60,7 +60,7 @@ const t = {
     mute: list => `These sent messages, but never a usable value, so they are missing in the comparisons and interruptions: ${list}.`,
     untimed: 'No line has a time that can be read, so the page cannot say anything about this file. Every line must begin with a date and time in UTC, or be brought into that form with the import.',
     ties: 'Nothing could be compared, although several senders were recorded. Their messages often have the same time, for example because the recorder notes whole seconds only.',
-    leftOut: 'Lines or packets were left out before this report. They can hide an interruption or a change. See the remarks at the end.',
+    leftOut: 'Lines, packets or whole files were left out before this report. They can hide an interruption or a change. See the remarks at the end.',
     noSilenceOf: 'The senders with usable positions and headings had no interruption longer than the limit.',
     noSilence: 'No interruption of the positions and headings longer than the limit was found.', silence: (n, d, who, t) => `${n === 1 ? 'There is one interruption, ' : `There are ${n} interruptions. The longest is `}${d}: ${who}, from ${t}.`,
     unusable: n => ` Meanwhile ${n === '1' ? 'one message' : `${n} messages`} came without a usable value.`,
@@ -208,7 +208,7 @@ export function render(data) {
   const meanwhile = g => (g.unusable ? t.said.unusable(number(g.unusable)) : '');
   // Both kinds are kept apart, so that thrusters that are switched off at sea do not hide a lost position.
   const lost = data.silences.filter(g => !g.quantities), stopped = data.silences.filter(g => g.quantities), g = lost[0], pauses = data.series.filter(s => s.pauses).map(s => t.pauses(name(s.id), s.pauses.count, duration(s.pauses.longest), duration(s.pauses.seconds)));
-  if (data.notes?.some(n => /backwards|set aside|left out|jumps ahead|cannot be read/.test(n))) said.push(t.said.leftOut);
+  if (data.notes?.some(n => /backwards|set aside|left out|jumps ahead|cannot be read|could not be read|were not read:|and were not read|have no file with messages|with messages are empty|may be missing|gave no messages/.test(n))) said.push(t.said.leftOut);
   if (mute.length) said.push(t.said.mute(mute.slice(0, 5).join('. ') + (mute.length > 5 ? ` … (${mute.length})` : '')));
   if (!data.series.length && data.timed) said.push(t.said.nothing);
   if (g) said.push(t.said.silence(lost.length, duration(g.seconds), whom(g), clock(g.from)) + meanwhile(g));
