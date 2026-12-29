@@ -275,8 +275,10 @@ try {
   const linked = join(root, 'linked');
   mkdirSync(join(linked, '202601010200'), { recursive: true });
   writeFileSync(join(linked, good[0]), good[1]);
-  symlinkSync(join(root, 'in1'), join(linked, '202601010300'));
-  symlinkSync(join(root, 'nowhere'), join(linked, '202601010400'));
+  // A directory junction exercises the same link checks on Windows without symlink privileges.
+  const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+  symlinkSync(join(root, 'in1'), join(linked, '202601010300'), linkType);
+  symlinkSync(join(root, 'nowhere'), join(linked, '202601010400'), linkType);
   assert.deepEqual(importVdr({ output: join(root, 'linked-out'), folder: linked }).closed.map(x => [x.name, x.reason]), [['linked/202601010300', 'is a link to a folder'], ['linked/202601010400', 'is a link that leads nowhere']]);
 
   // Random damage never stops the run without a message, and no line gets a message that is not in the file.

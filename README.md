@@ -10,7 +10,7 @@ SECURITE Forensics reads these recordings after the event: captures of the ship 
 
 *A synthetic case. A computer that is not on the list of the ship sets the propulsion from 1 to 0, and the shaft slows down at about the same time. Run `node examples/network.mjs --stranger` to print this page.*
 
-**Version 0.10.0 · core 0.9.23-lab · API contract 2.0.0 · [Apache License 2.0](LICENSE)**
+**Version 0.10.1 · core 0.9.23-lab · API contract 2.0.0 · [Apache License 2.0](LICENSE)**
 
 [Examples](examples/README.md) · [Methods](docs/METHODS.md) · [Glossary](docs/GLOSSARY.md) · [Limitations](docs/LIMITATIONS.md) · [API contract](core/contracts/README.md) · [Reproduction](docs/REPRODUCTION.md)
 
@@ -45,6 +45,7 @@ If you use an AI assistant that can run commands, let it read [AGENTS.md](AGENTS
 | Marks for unusual commands | [Three laboratory recordings](docs/ATTACK_CHECK.md) in which an attacker writes to a controller, with a plan written before the run: the attacker was named at all six moments within 5 minutes of the first command. **After 14.5 minutes one of the three recordings was called usual.** The usual computer was marked wrongly once. In normal recordings nothing was marked at 24 moments in each of two, but [8 of 36 other files](docs/NETWORK.md#how-it-was-checked) had false marks | A ship, and an intruder on the usual computer |
 | List of the ship and common time line | Synthetic recordings | Recordings of a real event |
 | Navigation messages | [Published recordings](docs/FIELD_CHECKS.md) of five research vessels and a short log of a merchant ship. 12.5 million pairs equal to a separate program. [One recording of a collision](docs/FIELD_CHECKS.md#a-voyage-data-recorder-and-a-collision) | A recording of an accident with rudder and engine |
+| Logger times with a space or `T` before the hour and a comma after the time | [117 private logs from one ship](docs/IMPORT.md#one-ship-with-two-timestamp-formats). All 2,307 blocks were read by the core. Only totals are public. | The clock offset, sensor identities and the order of physical events |
 | Text of a voyage data recorder with a channel in each line | 12 hours of a real recorder, equal to a separate program | Other makers |
 | Exports of voyage data recorders: two FURUNO layouts and [five of JRC and Danelec](docs/IMPORT.md#jrc-and-danelec) | Synthetic files | A real export |
 

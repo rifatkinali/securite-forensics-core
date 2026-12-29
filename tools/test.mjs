@@ -87,6 +87,26 @@ try {
   assert.equal(readFileSync(join(out, r.blocks[0].name), 'latin1'), `2023-07-18T00:00:01Z S: ${heading(1)}\n2023-07-18T00:00:02.007Z S: ${heading(2)}\n`);
   assert.throws(() => importLogs({ output: fresh(), sources: [{ label: 'S', path: join(root, 'blank.log') }] }), /time zone/);
 
+  // T alone does not mean UTC. Convert the local line across midnight and leave the Z line as recorded.
+  const local = `2023-07-18T00:00:01, ${heading(1)}`, utc = `2023-07-17T21:00:01.007Z ${heading(2)}`;
+  const sources = [{ label: 'S', path: put('local.log', [local, utc, '2023-07-18T00:00:02, logger started']) }];
+  assert.throws(() => importLogs({ output: fresh(), sources }), /time zone/);
+  r = importLogs({ output: out = fresh(), sources, zone: '+03:00' });
+  assert.deepEqual(r.sources[0].files[0].setAside, { 'No supported time prefix': 1 });
+  assert.equal(readFileSync(join(out, '2023-07-17T0000.log'), 'latin1'), `2023-07-17T21:00:01Z S: ${heading(1)}\n2023-07-17T21:00:01.007Z S: ${heading(2)}\n`);
+  assert.equal(readFileSync(join(out, '2023-07-17T0000.index.tsv'), 'latin1'), `source\tline\tbyte\n1\t1\t0\n1\t2\t${local.length + 2}\n`);
+
+  // One embedded NUL must not prevent the core from reading either neighbour.
+  const damaged = '2023-07-18T00:00:02, $HEHDT,1\0.4,T*00';
+  const after = `2023-07-18T00:00:03.100,${heading(3)}`;
+  r = importLogs({ output: out = fresh(), sources: [{ label: 'S', path: put('nul.log', [local, damaged, after]) }], zone: '+00:00' });
+  assert.deepEqual(r.sources[0].files[0].setAside, { 'NUL byte in sentence': 1 });
+  const review = readFileSync(join(out, 'set-aside.tsv'), 'latin1').trim().split('\n');
+  assert.equal(review[1], `1\t2\t${local.length + 2}\tNUL byte in sentence\t${damaged.replace('\0', '\\x00')}`);
+  const kept = readFileSync(join(out, r.blocks[0].name));
+  assert.equal((await analyzeSession({ files: [{ name: 'log', bytes: kept }] })).report.counts.eligible, 2);
+  assert.equal(readFileSync(join(out, '2023-07-18T0000.index.tsv'), 'latin1'), `source\tline\tbyte\n1\t1\t0\n1\t3\t${local.length + damaged.length + 4}\n`);
+
   // Nothing is dropped without a record.
   const odd = [...iso.slice(0, 10), iso[4], '2023-07-18T00:00:60.000Z ' + heading(1), '2023-02-30T00:00:00Z ' + heading(1), 'power\x01loss', ...iso.slice(10),
     '2023-07-18T00:01:00Z $HEHDT,12.3'];

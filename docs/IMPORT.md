@@ -24,10 +24,12 @@ node tools/import.mjs ../case-01 --types=GGA --zone=+00:00 GPS1=../logs/gps1 GPS
 | ISO Z | `2024-02-11T00:00:00.010612Z $GPGGA,...` |
 | MM/DD/YYYY or DD/MM/YYYY | `07/17/2023,20:41:25.953,$GPGGA,...` |
 | NAV | `NAV 2025/01/09 14:25:20.432 DPS112 $GPGGA,...` |
-| YYYY-MM-DD | `2026-01-01 00:00:00.000, $GPGGA,...` |
+| YYYY-MM-DD | `2026-01-01 00:00:00.000, $GPGGA,...` or `2026-01-01T00:00:00, $GPGGA,...` |
 | YYYY/MM/DD with a channel | `2026/01/01 00:00:00.100,33,$HEHDT,...` |
 
-The last format comes from the software of a voyage data recorder. The number after the time is the channel, so one file holds several devices. Each channel gets a label of its own, such as `VDR_33` when the source is called `VDR`. Give all files of the recording as one folder.
+In the `YYYY-MM-DD` format with a comma after the time, a space or `T` can separate the date from the time. Both forms accept whole seconds or up to nine digits after the decimal point. The `T` alone gives no time zone. Supply the logger offset with `--zone` or enter it on the page. An ISO Z line keeps its UTC time even in a file that also holds local times.
+
+In the last format, the number after the time is the channel of a voyage data recorder, so one file holds several devices. Each channel gets a label of its own, such as `VDR_33` when the source is called `VDR`. Give all files of the recording as one folder.
 
 **A date such as 02/11/2024 can be read in two ways.** A number above 12 in any file of the device shows the order. Without one the import stops and asks for `--dates=day` or `--dates=month`, and the page asks in its form. The report repeats what was entered.
 
@@ -37,10 +39,10 @@ The last format comes from the software of a voyage data recorder. The number af
 |---|---|
 | `2024-02-11T0000.log` | Merged lines of one time block, ready for `analyzeSession` |
 | `2024-02-11T0000.index.tsv` | Source file, line number and byte offset for each line of that log |
-| `set-aside.tsv` | Every line that was left out because of its time or prefix, with the reason |
+| `set-aside.tsv` | Lines set aside because of the time, prefix or a NUL byte, with the reason |
 | `import.json` | SHA-256 of each original file and log, counts, time range, longest gap and warnings |
 
-Only the time prefix and the line end are rewritten. The sentence keeps its recorded text, damaged sentences included. Sentences of other types are counted by header and not copied. A line with second 60 stays in the log, where the core excludes and counts it.
+Only the time prefix and the line end are rewritten. The sentence keeps its recorded text, including a damaged checksum. If a sentence contains a NUL byte, the importer sets the whole line aside because the core would reject the entire block. The review table shows the byte as `\x00` and gives the original line number and byte offset. Keep this table private. Sentences of other types are counted by header and not copied. A line with second 60 stays in the log, where the core excludes and counts it.
 
 A line ends at a line feed, and at a carriage return that is followed by more text, because the core ends a line there too. This happens when a logger loses a line feed. The text after the return is then read as a line of its own. Without a time it is set aside. The tool warns and gives the number, as `cuts` in `import.json`. The line numbers in the index count these lines, so a program that counts only line feeds gives lower numbers after them. The byte offset is exact in both cases. Several carriage returns directly before a line feed belong to one line end.
 
@@ -73,7 +75,23 @@ The format with a channel was checked on [12 hours of a real recorder](FIELD_CHE
 
 The run on the cruises was made before carriage returns inside a line were handled. [A synthetic test](../tools/test.mjs) covers time zones, damaged lines, carriage returns, clock steps, division and refusals.
 
-Other logger formats were not tested. An unknown format stops the import with a message.
+### One ship with two timestamp formats
+
+Version 0.10.1 read all 117 daily files from one ship. In 114 files a space separated the date and time and the logger wrote milliseconds. In three files it used `T` and whole seconds. Neither form stated a time zone. The files are private. Only combined counts are available, so the check cannot be repeated from this repository alone.
+
+Each file was checked against its earlier digest and passed separately to `importLogs` with the default message types. The single label `LOG` stood for the file. The offset `+00:00` preserved the clock readings for this check. It does not establish that the clock used UTC.
+
+| Where the input lines went | Lines |
+|---|---:|
+| Outside the selected message types | 776,427,169 |
+| Set aside because the sentence contained a NUL byte | 23 |
+| Set aside because the time went backwards among selected messages | 13 |
+| Written to the prepared logs | 129,888,167 |
+| **Total read** | **906,315,372** |
+
+The core ran `analyzeSession` separately on each of the 2,307 prepared blocks. Of the lines in those blocks, **128,014,311** passed the position or heading checks, 53 failed them and 1,873,803 carried other message types. No series were paired. These counts measure what the software could read. They give no independent check of sensor identity, clock accuracy or event order.
+
+The [command-line tests](../tools/test.mjs) and [page tests](../web/test.mjs) use made-up lines to check both timestamp forms and the handling of an embedded NUL byte.
 
 ## Network captures
 

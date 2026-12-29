@@ -170,6 +170,14 @@ try {
     assert.match(result.page, /1 lines set aside: No supported time prefix/);
     assert.match(result.page, /Recording 2: <b>2023-07-18 bridge\.txt/);
 
+    // With T and a comma but no Z, ask for the clock offset and import whole seconds.
+    const local = { name: 'gyro.log', bytes: text(numbers.slice(0, 60).map(s => `2023-07-18T00:00:${two(s)}, ${msg(`HEHDT,${value(s)},T`)}`)) };
+    same(await call({ step: 'start', files: [local] }), { ask: [{ name: local.name, label: 'gyro' }], zone: true, dates: null });
+    assert.match(await logger([local], ['gyro'], '+03:00'), /^1 reports equal/);
+    const damaged = { name: 'broken.log', bytes: text(['2023-07-18T00:00:00, $HEHDT,1\0.4,T*00', `2023-07-18T00:00:01, ${msg('HEHDT,12.0,T')}`]) };
+    await call({ step: 'start', files: [damaged], options: { labels: ['gyro'], zone: '+00:00' } });
+    assert.match((await call({ step: 'report', index: 0 })).page, /1 lines set aside: NUL byte in sentence/);
+
     // The text of a recorder with several channels in each file. The number of the ship in the name does not become a label.
     const channels = [0, 60].map(from => ({ name: `230718,00${two(from / 60)}00,DD,0000000.txt`, bytes: text(numbers.slice(from, from + 60).flatMap(s => ['33', '02'].map((ch, i) => `2023/07/18 00:${two(Math.floor(s / 60))}:${two(s % 60)}.${i + 1}00,${ch},${msg(`HEHDT,${(value(s) + i / 5).toFixed(1)},T`)}`))) }));
     same(await call({ step: 'start', files: channels }), { ask: channels.map(f => ({ name: f.name, label: 'DD' })), zone: true, dates: null });

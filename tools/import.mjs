@@ -10,10 +10,11 @@ const FORMATS = {
   'ISO Z': /^(?<y>\d{4})-(?<m>\d\d)-(?<d>\d\d)T(?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?Z (?<s>.*)$/s,
   'DD or MM first': /^(?<m>\d\d)\/(?<d>\d\d)\/(?<y>\d{4}),(?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?,(?<s>.*)$/s,
   'NAV': /^NAV (?<y>\d{4})\/(?<m>\d\d)\/(?<d>\d\d) (?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})? (?<dev>\S+) (?<s>.*)$/s,
-  'YYYY-MM-DD': /^(?<y>\d{4})-(?<m>\d\d)-(?<d>\d\d) (?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?, ?(?<s>[$!\\].*)$/s,
+  'YYYY-MM-DD': /^(?<y>\d{4})-(?<m>\d\d)-(?<d>\d\d)[ T](?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?, ?(?<s>[$!\\].*)$/s,
   // Written by the software of a voyage data recorder. The number after the time is the channel, so one file holds several devices.
   'YYYY/MM/DD': /^(?<y>\d{4})\/(?<m>\d\d)\/(?<d>\d\d) (?<H>\d\d):(?<M>\d\d):(?<S>\d\d)(?<f>\.\d{1,9})?,(?<ch>\d{1,3}),(?<s>.*)$/s
 };
+const patterns = Object.entries(FORMATS);
 const two = n => String(n).padStart(2, '0');
 
 // Yield [text, line number, byte offset, cut]. One character is one byte. `cut` is true for what follows a single carriage return.
@@ -67,7 +68,7 @@ function orderOf(path) {
 }
 // Split the logger prefix from the sentence. The digits of the second are kept as recorded.
 export function split(text, zone, dates = 'month') {
-  for (const [format, pattern] of Object.entries(FORMATS)) {
+  for (const [format, pattern] of patterns) {
     const g = pattern.exec(text)?.groups;
     if (!g) continue;
     if (format === AMBIGUOUS && dates === 'day') [g.m, g.d] = [g.d, g.m];
@@ -130,6 +131,8 @@ function* read(source, wanted, zone, note) {
       const x = split(text, zone, source.dates), at = { file, line, byte, text };
       if (x.format) note.format(file, x);
       if (x.reason) { note.aside(at, x.reason); continue; }
+      // The core refuses the entire log if it contains a NUL. Preserve the line in the review table.
+      if (x.sentence.includes('\0')) { note.aside(at, 'NUL byte in sentence'); continue; }
       note.line(file, x.sentence);
       if (!wanted.test(x.sentence)) continue;
       const channel = x.g.ch ?? '', leap = x.g.S === '60';          // the core excludes and counts these

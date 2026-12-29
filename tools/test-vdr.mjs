@@ -14,10 +14,14 @@ import { importVdr } from './vdr.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'securite-vdr-'));
 let count = 0;
-function run(files, options) {
+function prepare(files) {
   const folder = join(root, 'in' + ++count), output = join(root, 'out' + count);
   mkdirSync(folder);
   for (const [name, bytes] of files) { mkdirSync(dirname(join(folder, name)), { recursive: true }); writeFileSync(join(folder, name), bytes); }
+  return { folder, output };
+}
+function run(files, options) {
+  const { folder, output } = prepare(files);
   const report = importVdr({ output, folder, ...options });
   return { report, output, log: report.blocks.map(b => readFileSync(join(output, b.name), 'latin1')).join('') };
 }
@@ -205,12 +209,12 @@ try {
   assert.ok(run(settings((name, v) => (name === 'configure.5009' ? v.replace('GPS 1', 'Log') : v))).report.sources.some(s => s.label === 'Port.c9-1'));
   assert.ok(run(settings((name, v) => (name.startsWith('serial') ? v.replaceAll('<c9,100002', '<c9,100010') : v.replace(/(<category id="Serial">.*?)<channel id="2"/s, '$1<channel id="16"')))).report.sources.some(s => s.label === 'GPS_2.c9-16'));
 
-  // Many small files take no longer than their number.
+  // Time the importer separately from the cost of creating 6,000 files.
   x = new Map([['Track.txt', Buffer.from(Array.from({ length: 6000 }, (_, i) => `${i + 1},1,${1767225600 + i * 15}\n`).join(''))]]);
   for (let i = 1; i <= 6000; i++) x.set('serial.1.' + String(i).padStart(9, '0'), Buffer.alloc(0));
-  const began = Date.now();
-  assert.throws(() => run(x), /unknown layout/);
-  assert.ok(Date.now() - began < 5000);
+  const many = prepare(x), began = performance.now();
+  assert.throws(() => importVdr(many), /unknown layout/);
+  assert.ok(performance.now() - began < 5000);
 
   x = syntheticBlocks();
   for (const n of x.keys()) if (n.startsWith('block.')) x.set(n, Buffer.from('x'));

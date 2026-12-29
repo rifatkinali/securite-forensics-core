@@ -23,7 +23,7 @@ Look at the file names and the first lines, not at the whole file.
 |---|---|
 | Network capture of the control system, or a suspicion that a stop came over the network | `node tools/network.mjs --out=REPORT.html --at=TIME FILE...` and again with `--json` instead of `--out`. See “A capture of the control network” below |
 | Text, `2024-02-11T00:00:00.100Z GYRO1: $HEHDT,...` with a label in every line | None, go to the report |
-| Text with `2024-02-11T00:00:00.100Z $...`, `02/11/2024,00:00:00.100,$...`, `NAV 2024/02/11 00:00:00.100 GYRO $...`, `2024-02-11 00:00:00.100, $...` or `2024/02/11 00:00:00.100,33,$...` | `node tools/import.mjs OUT --zone=+00:00 GPS1=PATH GYRO1=PATH` |
+| Text with `2024-02-11T00:00:00.100Z $...`, `02/11/2024,00:00:00.100,$...`, `NAV 2024/02/11 00:00:00.100 GYRO $...`, `2024-02-11 00:00:00.100, $...`, `2024-02-11T00:00:00, $...` or `2024/02/11 00:00:00.100,33,$...` | `node tools/import.mjs OUT --zone=+00:00 GPS1=PATH GYRO1=PATH` |
 | Network capture, PCAP or PCAPNG | `node tools/capture.mjs OUT --text FILE...` |
 | Folder with `Track.txt` and `serial.1.000000001` or `block.1.5000` | `node tools/vdr.mjs OUT FOLDER` |
 | Folder with `202601010200/L0190000.log` or `L_190000.log` (JRC), files `260101,020000,DD,1.dat`, or one `.vee` file (Danelec) | `node tools/vdr.mjs OUT FOLDER`. Say that these layouts were never checked with a real file |
