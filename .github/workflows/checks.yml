@@ -68,6 +68,8 @@ jobs:
         run: node tools/test-capture.mjs
       - name: Recorder import
         run: node tools/test-vdr.mjs
+      - name: JRC and Danelec import
+        run: node tools/test-vdr-raw.mjs
       - name: Relay search
         run: node tools/test-relay.mjs
       - name: Report
