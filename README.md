@@ -46,7 +46,7 @@ If you use an AI assistant that can run commands, let it read [AGENTS.md](AGENTS
 | List of the ship and common time line | Synthetic recordings | Recordings of a real event |
 | Navigation messages | [Published recordings](docs/FIELD_CHECKS.md) of five research vessels and a short log of a merchant ship. 12.5 million pairs equal to a separate program. [One recording of a collision](docs/FIELD_CHECKS.md#a-voyage-data-recorder-and-a-collision) | A recording of an accident with rudder and engine |
 | Text of a voyage data recorder with a channel in each line | 12 hours of a real recorder, equal to a separate program | Other makers |
-| Exports of voyage data recorders, two FURUNO layouts | Synthetic files | A real export |
+| Exports of voyage data recorders: two FURUNO layouts and [five of JRC and Danelec](docs/IMPORT.md#jrc-and-danelec) | Synthetic files | A real export |
 
 The totals and the errors that were found are in [the network report](docs/NETWORK.md#how-it-was-checked), [the field checks](docs/FIELD_CHECKS.md) and [the search for repeats](docs/RELAY.md#how-it-was-checked). This is research software. These checks do not measure how well it tells an intrusion from a fault.
 

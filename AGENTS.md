@@ -26,6 +26,7 @@ Look at the file names and the first lines, not at the whole file.
 | Text with `2024-02-11T00:00:00.100Z $...`, `02/11/2024,00:00:00.100,$...`, `NAV 2024/02/11 00:00:00.100 GYRO $...`, `2024-02-11 00:00:00.100, $...` or `2024/02/11 00:00:00.100,33,$...` | `node tools/import.mjs OUT --zone=+00:00 GPS1=PATH GYRO1=PATH` |
 | Network capture, PCAP or PCAPNG | `node tools/capture.mjs OUT --text FILE...` |
 | Folder with `Track.txt` and `serial.1.000000001` or `block.1.5000` | `node tools/vdr.mjs OUT FOLDER` |
+| Folder with `202601010200/L0190000.log` or `L_190000.log` (JRC), files `260101,020000,DD,1.dat`, or one `.vee` file (Danelec) | `node tools/vdr.mjs OUT FOLDER`. Say that these layouts were never checked with a real file |
 | Another voyage data recorder | Say that it is not supported, and what to ask for by [this table](docs/IMPORT.md#other-recorders). For Danelec, not *Export raw data*, because it leaves out the times |
 | Anything else | Say that it is not supported. Do not guess a format. Ask for a text export from the software of the manufacturer, with the time in every line |
 

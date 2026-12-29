@@ -150,7 +150,7 @@ try {
   r = importLogs({ output: out, sources: [{ label: 'G', path: put('back.txt', [...stamps.slice(2), ...stamps.slice(0, 2)]) }] });
   const page = execFileSync(process.execPath, [fileURLToPath(new URL('report.mjs', import.meta.url)), '--json', join(out, r.blocks[0].name)], { encoding: 'utf8' });
   assert.match(JSON.parse(page).notes.join(), /2 lines whose time runs backwards/);
-  assert.match(render(JSON.parse(page)), /Lines or packets were left out before this report/);
+  assert.match(render(JSON.parse(page)), /Lines, packets or whole files were left out before this report/);
   r = importLogs({ output: fresh(), zone: '-03:30', sources: [{ label: 'A', path: put('west.raw', ['07/18/2023,00:00:00.1,' + heading(1)]) }] });
   assert.match(r.sources[0].first, /^2023-07-18T03:30:00/);
 

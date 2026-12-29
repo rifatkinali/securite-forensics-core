@@ -112,7 +112,7 @@ The boats are yachts and small craft. No capture from the bridge network of a me
 
 ## Voyage data recorders
 
-Every manufacturer exports its recorder (VDR) in its own layout, and most layouts are not published. [vdr.mjs](../tools/vdr.mjs) reads two layouts of FURUNO exports. Both have a folder with the file `Track.txt`.
+Every manufacturer exports its recorder (VDR) in its own layout, and most layouts are not published. [vdr.mjs](../tools/vdr.mjs) reads two layouts of FURUNO exports and [some files of JRC and Danelec](#jrc-and-danelec). A FURUNO export has a folder with the file `Track.txt`.
 
 | Files beside `Track.txt` | Layout |
 |---|---|
@@ -134,6 +134,26 @@ It writes the same files as the other tools: logs within the core limits, an ind
 - **Carriage returns.** One inside a line ends it, as for logger files. The tool gives their number.
 - **Changes after the export.** The export has a list of MD5 digests, and a check file over this list. The tool compares every file it reads and names those that differ. For single files the recorder software reads them as Windows text, so the bytes after the first `1A` are not covered. The digest of a packed block covers all its bytes. MD5 shows accidental changes. Someone who changes a file on purpose can also write a new list.
 
+### JRC and Danelec
+
+Give the folder, or a folder above it. A `.vee` file can also be named itself. The result has the same files as above.
+
+| Files | Recorder | Where the time comes from |
+|---|---|---|
+| `202601010200/L0190000.log` | JRC JCY-1800 and JCY-1850 | The folder gives the date and the hour, the name of the file the minute (here 02:19), and each record the second and steps of 5 ms |
+| `202601010200/L_190000.log` | JRC JCY-1900 | Every record has its full time, to 0.01 s |
+| `260101,020000,DD,1.dat` | Danelec DM100 and others with these names | A line `Time : 2026-01-01 02:00:00.100` or `TIME:2026-01-01 02:00:00 UTC` before the messages. The second one gives whole seconds only |
+| `NAME.vee` | Danelec download, also from the Sperry Marine VoyageMaster IV | Each period of 15 s has a time, and each record in it tenths of a second |
+
+- **Only messages are read.** Sound, pictures, settings, the alarms of the recorder and the names of the inputs are not. An input is called `Port` with the number in the recording, such as `Port.4`. On a JCY-1800 or JCY-1850 the channel on the recorder is one higher, here CH 5. `Port.net-200` is an input from the network in a `.vee` file.
+- **Messages of the maker.** Some recorders store rudder, engine and contacts in messages of their own, such as `$LDXA`, `$PDANA` or `$PRMS`. The report does not know them. `otherSentences` in `import.json` counts them.
+- **Places in the files.** Most of these files are not text. A line number counts the messages and damaged places from the start of the file, and the byte leads to the first letter of the message. In a `.vee` file a message can go on in a later record. It is counted where it ends and gets the time of its last part.
+- **Damage.** A damaged record and a message without an end or without a time are set aside, and the records after them are still read. Files and periods that cannot be read are listed under `closed`, as are messages in a `.vee` file that have lost the start of their period. A file name that leaves the minute open is not guessed. Folders that cannot be opened and links to folders are named and not read.
+- **Wrong times.** A time that jumps ahead and comes back within a minute is set aside, and in a `.vee` file the whole period. A step ahead that lasts longer is kept, because a pause or a clock that was set looks the same. The report names it if it is more than one hour. After a step back, messages are set aside until their time passes the last one before the step. The report counts them and gives the first place and the largest step. It also says if the times differ by more than one hour from the names of the files.
+- **A time that falls back in a `.vee` file.** Such a file can be written in a circle, or the clock was set back. If the file ends with an earlier time than it begins, the tool puts the parts in the order of their time, says so and gives the place. The line numbers then follow this order, so use the byte. Without a directory the messages of the last period before the step are not used, because older ones can stand there. For the same reason a period before a damaged stretch can lose its messages. It is then listed under `closed`.
+- **Checksums.** Newer `.vee` files have checksums, and the tool compares those of the messages. They show accidental damage only. The other layouts have none that the tool knows.
+- **One recording at a time.** Two recordings below one folder, or two `.vee` files, are refused.
+
 ### How the recorder import was checked
 
 **No export of a real FURUNO recorder was available.** The layout was worked out from the synthetic sample of [vdr-review](https://github.com/newqqo/vdr-review) (MIT License) and from its published format notes. Those notes come from real exports. No code was copied and the sample is not included here.
@@ -141,6 +161,8 @@ It writes the same files as the other tools: logs within the core limits, an ind
 All 990 lines of the sample were read. A separate Python reading gave the same counts and times, and all 56 digests in its list agreed. [A synthetic test](../tools/test-vdr.mjs) writes the event of `examples/event.mjs` in this layout and gets the same log back. It also covers date order, changed files, missing blocks, damaged lines and refusals. A made-up recording of 12 hours was read in a few seconds.
 
 **No sample of the packed blocks was available either.** This layout rests on the format notes and the open program of vdr-review alone. That project says that it compared two such exports with the player of the manufacturer. The synthetic test packs the same event into blocks and gets the same log back. It also covers damaged, empty, foreign and missing blocks. The page has its own program to unpack them, because browsers offer none that fits. In a separate run it gave the same bytes as Node.js on 2,008 random files. Of 2,008 damaged, cut or extended files it refused the same ones.
+
+**No real file of JRC or Danelec was available.** These layouts come from the format notes and the open program of vdr-review, as of 28 December 2026. No code was copied. That project says that it compared parts of recordings with the players of the makers: three of the JCY-1800 and JCY-1850, one of the JCY-1900 and three `.vee` files. It compared none of the files with the time before the messages. [A synthetic test](../tools/test-vdr-raw.mjs) writes the same event in all layouts and gets the same log back. It also covers damaged and cut files, wrong times and refusals. The test files were written from the same notes, so they cannot show an error in the notes.
 
 Before relying on a result, compare a few values with the software of the manufacturer. In packed blocks an input carries the number that it has in the settings. If a model numbers its inputs differently, the names could be wrong or missing, while the numbers stay those of the recording.
 
@@ -150,10 +172,10 @@ Many recorders come with a program that converts a recording to open formats. Th
 
 | Recorder | Recognised by | What to ask for |
 |---|---|---|
-| Danelec DM100 to DM500 | `.vee` | In VDR Explorer, *Tools* and *Export Data*, with the serial data as text. **Not *Export raw data*. It leaves out the times** |
-| JRC JCY-1900 | `202601010000/L_000012.log` | The conversion with the JRC software. The file with `DD` in its name holds the messages |
-| JRC JCY-1800 and JCY-1850 | `202601010000/L0000012.log` | The conversion with the JRC software |
-| Several makers | `260101,000000,DD,1234567.txt` | Files with `DD` hold the messages, but every maker writes the lines differently. One layout [can be read](#supported-lines) as logger files, with the channel after the time |
+| Danelec DM100 to DM500 | `.vee` | [Can be read](#jrc-and-danelec). If it is refused: in VDR Explorer, *Tools* and *Export Data*, with the serial data as text. **Not *Export raw data*. It leaves out the times** |
+| JRC JCY-1900 | `202601010000/L_000012.log` | [Can be read](#jrc-and-danelec). If it is refused: the conversion with the JRC software. The file with `DD` in its name holds the messages |
+| JRC JCY-1800 and JCY-1850 | `202601010000/L0010000.log` | [Can be read](#jrc-and-danelec). If it is refused: the conversion with the JRC software |
+| Several makers | `260101,000000,DD,1234567.txt` | Files with `DD` hold the messages, but every maker writes the lines differently. One layout [can be read](#supported-lines) as logger files, with the channel after the time, and one with the ending `.dat` [as recorder files](#jrc-and-danelec) |
 | Consilium F2 | `260101,000000,1234567.zip` | The file with `DD` in each ZIP |
 | AMI X-VDR | `X-VDR.xml`, `Archive/20260101/0000` | The text file in each ZIP below `Archive` |
 | Netwave NW6000 | Not recognised | In the player, the page *options* and *Export Converted Dataset* |

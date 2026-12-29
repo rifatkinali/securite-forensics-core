@@ -88,6 +88,7 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600}li{margin:3px 0}
     <li>Network captures of the bridge network: PCAP and PCAPNG</li>
     <li>Text logs with a time in every line: <code>2024-02-11T00:00:00.100Z $HEHDT,…</code>, <code>02/11/2024,00:00:00.100,$HEHDT,…</code>, <code>NAV 2024/02/11 00:00:00.100 GYRO $HEHDT,…</code>, <code>2024-02-11 00:00:00.100, $HEHDT,…</code> or <code>2024/02/11 00:00:00.100,33,$HEHDT,…</code>. The last one is the text of some voyage data recorders, with the channel after the time</li>
     <li>The export of a FURUNO voyage data recorder (VDR) that has the file <code>Track.txt</code> and files named <code>serial.1.000000001</code> or <code>block.1.5000</code>. Choose the whole folder. Sound and pictures are not used. In packed blocks they are in the same file and are passed over. Both layouts were checked with synthetic files only</li>
+    <li>The raw files of some other voyage data recorders: the folder <code>Log</code> of a JRC JCY-1800, JCY-1850 or JCY-1900, one download of a Danelec recorder with the ending <code>.vee</code>, and files such as <code>260101,000000,DD,1.dat</code> with the time in a line before the messages. Choose the whole folder. They were checked with synthetic files only</li>
     <li>Not other VDR files. The page names some of them and says <a href="https://github.com/rifatkinali/securite-forensics-core/blob/main/docs/IMPORT.md#other-recorders">what to ask for</a></li>
   </ul>
   <p>It reads positions, headings, rudder, steering, engine, thrusters and alarms (GGA, RMC, HDT, THS, RSA, ROR, HTD, ETL, RPM, PRC, TRC, TRD, ALR, ALF). Long captures and logger files are divided into parts, one report for each. Up to 512 MB at once.</p>
@@ -108,6 +109,7 @@ const $ = id => document.getElementById(id), LIMIT = 512 * 1024 * 1024;
 const code = URL.createObjectURL(new Blob([$('engine').textContent], { type: 'text/javascript' }));
 let worker;
 const NEEDED = /* NEEDED */;               // the only files of a voyage data recorder that are read
+const RAW = /* RAW */;                     // the same for the recorders of JRC and Danelec, by their path
 const waiting = new Map();
 let count = 0, chosen = [], options = {}, names = [], shown = null, turn = 0, ship = null;
 // A new worker forgets everything. It takes the place of one that is still busy with a recording that nobody waits for.
@@ -187,18 +189,21 @@ async function open(index, current, keep) {
   $('view').srcdoc = result.page;
   show('result');
 }
+const pathOf = f => f.path || f.webkitRelativePath || f.name;
 const load = (list, size) => Promise.all(list.map(async f => ({ name: f.name, path: f.path || f.webkitRelativePath || undefined, bytes: new Uint8Array(await (size ? f.slice(0, size) : f).arrayBuffer()) })));
 const begin = (extra, ...kept) => run(async current => {
   options = { ...options, ...extra };
+  const track = chosen.some(f => f.name === 'Track.txt'), maybe = track ? [] : chosen.filter(f => RAW.test(pathOf(f)));
+  const sure = maybe.length ? await call({ step: 'exported', files: await load(maybe, 4096) }) : [], own = new Set(track ? chosen.filter(f => NEEDED.test(f.name)) : maybe.filter((f, i) => sure[i]));
   let list = chosen;
-  if (chosen.some(f => f.name === 'Track.txt')) {                         // of the files beside the export only the start is read first
-    const others = chosen.filter(f => !NEEDED.test(f.name)), kinds = await call({ step: 'look', files: await load(others, 32768) }), read = new Set(others.filter((f, i) => kinds[i] !== 'unknown'));
-    list = chosen.filter(f => NEEDED.test(f.name) || read.has(f));
+  if (own.size) {                                                         // of the files beside the export only the start is read first
+    const others = chosen.filter(f => !own.has(f)), kinds = await call({ step: 'look', files: await load(others, 32768) }), read = new Set(others.filter((f, i) => kinds[i] !== 'unknown'));
+    list = chosen.filter(f => own.has(f) || read.has(f));
     options.left = chosen.length - list.length;
   }
   if (list.reduce((n, f) => n + f.size, 0) > LIMIT) {
-    const recorder = list.some(f => f.name === 'Track.txt'), advice = recorder ? null : await call({ step: 'advice', names: list.map(f => f.path || f.webkitRelativePath || f.name) });
-    throw Error('Choose up to 512 MB at once.' + (recorder ? ' Of a longer export choose the file Track.txt and a part of the blocks.' : advice ? ' ' + advice : ''));
+    const advice = own.size ? null : await call({ step: 'advice', names: list.map(pathOf) });
+    throw Error('Choose up to 512 MB at once.' + (track ? ' Of a longer export choose the file Track.txt and a part of the blocks.' : own.size ? ' For a larger recording use tools/vdr.mjs on the command line.' : advice ? ' ' + advice : ''));
   }
   const files = await load(list);
   if (current()) await next(await call({ step: 'start', files, options }), current);

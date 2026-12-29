@@ -259,7 +259,7 @@ try {
     const advice = adviceFor(['readme.txt', name.replaceAll('/', '\\')]);
     assert.match(advice, pattern);
     assert.ok(advice.includes(name) && advice.endsWith('Keep the original files as they are.'));
-    assert.throws(() => run(new Map([[name, Buffer.from('x')]])), e => pattern.test(e.message) && /Only two FURUNO layouts/.test(e.message));
+    assert.throws(() => run(new Map([[name, Buffer.from('x')]])), e => pattern.test(e.message) && /two FURUNO layouts|holds no period/.test(e.message));
     assert.throws(() => importLogs({ output: join(root, 'none'), sources: [{ label: 'A', path: join(root, 'in' + count) }] }), pattern);
   }
   for (const name of ['gyro.log', 'L01.log', 'L_240211.log', '2026-01-01.txt', 'serial.txt', 'MainNMEA.txt', 'block.txt', '20260101000000.dat']) assert.equal(adviceFor([name]), null);
@@ -268,7 +268,7 @@ try {
   writeFileSync(join(root, '2026010100', '20260101000000.dat'), 'x');
   assert.throws(() => importVdr({ output: join(root, 'none'), folder: join(root, '2026010100') }), /Highlander/);
   writeFileSync(join(root, '1.vee'), 'x');
-  assert.throws(() => importVdr({ output: join(root, 'none'), folder: join(root, '1.vee') }), /Danelec.*Name the folder of the export and not a file/);
+  assert.throws(() => importVdr({ output: join(root, 'none'), folder: join(root, '1.vee') }), /holds no period of a known layout\. In the Danelec/);
   // A complete export at another place or for the other import is not called incomplete.
   const whole = join(root, 'whole');
   mkdirSync(join(whole, 'usb'), { recursive: true });
